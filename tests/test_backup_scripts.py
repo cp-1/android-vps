@@ -10,7 +10,7 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[1] / (
     "app/src/main/java/com/karuhundeveloper/androidvps/core/BackupManager.kt"
 )
-SCRIPTS = re.findall(r'val script = """\n(.*?)""".trimIndent\(\)', SOURCE.read_text(), re.S)
+SCRIPTS = re.findall(r'val (?:stageScript|script) = """\n(.*?)""".trimIndent\(\)', SOURCE.read_text(), re.S)
 ARCHIVE = "avps-test.tar.gz"
 
 
@@ -30,12 +30,17 @@ class BackupScripts(unittest.TestCase):
         path.write_text("#!/bin/sh\nset -eu\n" + script)
         path.chmod(0o755)
 
-    def run_script(self, index):
+    def run_script(self, index, include_databases=True):
         script = (
             SCRIPTS[index].replace("${'$'}", "$").replace("${name}", ARCHIVE)
+            .replace("$includeDatabases", str(include_databases).lower())
             .replace("/root/", f"{self.root}/").replace("/mnt/shared/", f"{self.root}/shared/")
         )
         return subprocess.run(["sh", "-eu", "-c", script], env=self.env, capture_output=True, text=True)
+
+    def restore_scripts(self):
+        staged = self.run_script(1)
+        return self.run_script(2) if staged.returncode == 0 else staged
 
     @property
     def archive(self):
@@ -96,11 +101,11 @@ class BackupScripts(unittest.TestCase):
         project = self.root / "projects/demo/index.txt"
         project.unlink()
         (self.root / ".avps/postgres.cnf").unlink()
-        self.assertIn("Install and start PostgreSQL", self.run_script(1).stderr)
+        self.assertIn("Install and start PostgreSQL", self.restore_scripts().stderr)
         self.assertFalse(project.exists())
         self.fake_pg()
         self.command("pg_restore", 'for last do :; done; test -s "$last"')
-        self.assert_ok(self.run_script(1))
+        self.assert_ok(self.restore_scripts())
         self.assertEqual(project.read_text(), "project")
 
     def test_pg_restore_failure_is_reported(self):
@@ -108,9 +113,58 @@ class BackupScripts(unittest.TestCase):
         self.assert_ok(self.run_script(0))
         (self.root / "shared/restore.tar.gz").write_bytes(self.archive.read_bytes())
         self.command("pg_restore", 'test "$1" = --list')
-        result = self.run_script(1)
+        result = self.restore_scripts()
         self.assertNotEqual(0, result.returncode)
         self.assertIn("PostgreSQL restore failed: postgres", result.stderr)
+
+    def test_projects_only_never_calls_configured_databases(self):
+        self.fake_maria()
+        self.fake_pg()
+        self.command("mariadb", "exit 63")
+        self.command("psql", "exit 64")
+        result = self.run_script(0, include_databases=False)
+        self.assert_ok(result)
+        self.assertIn("DBS=0", result.stdout)
+        with tarfile.open(self.archive) as stream:
+            self.assertFalse(any(name.endswith((".sql", ".dump")) for name in stream.getnames()))
+
+    def test_legacy_mariadb_archive_without_pg_folder(self):
+        self.fake_maria()
+        stage = self.root / "old"
+        (stage / "db").mkdir(parents=True)
+        (stage / "manifest.json").write_text("[]")
+        (stage / "db/shop.sql").write_text("SELECT 1;")
+        with tarfile.open(self.root / "shared/restore.tar.gz", "w:gz") as stream:
+            stream.add(stage / "manifest.json", arcname="manifest.json")
+            stream.add(stage / "db", arcname="db")
+        self.assert_ok(self.restore_scripts())
+
+    def test_corrupt_archive_does_not_reach_restore(self):
+        (self.root / "shared/restore.tar.gz").write_bytes(b"invalid gzip")
+        result = self.restore_scripts()
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual((self.root / "projects/demo/index.txt").read_text(), "project")
+
+    def test_staging_rejects_archive_without_manifest(self):
+        with tarfile.open(self.root / "shared/restore.tar.gz", "w:gz") as stream:
+            stream.add(self.root / "projects/demo", arcname="demo")
+        self.assertNotEqual(0, self.run_script(1).returncode)
+
+    def test_staging_is_read_only_for_live_data(self):
+        self.fake_maria()
+        self.assert_ok(self.run_script(0))
+        (self.root / "shared/restore.tar.gz").write_bytes(self.archive.read_bytes())
+        self.command("mariadb", "exit 7")
+        self.assert_ok(self.run_script(1))
+        self.assertTrue((self.root / ".avps/restore/manifest.json").exists())
+        self.assertEqual((self.root / "projects/demo/index.txt").read_text(), "project")
+
+    def test_failed_full_backup_cleans_stage(self):
+        self.fake_maria()
+        self.command("mariadb", "exit 1")
+        result = self.run_script(0)
+        self.assertIn("Cannot list MariaDB databases", result.stderr)
+        self.assertFalse(list(self.archive.parent.iterdir()))
 
 
 if __name__ == "__main__":
