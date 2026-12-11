@@ -83,53 +83,51 @@ class Updater(private val ctx: Context) {
     suspend fun download(release: AppRelease, onProgress: (Float) -> Unit): File =
         withContext(Dispatchers.IO) {
             val asset = release.apk ?: error("This release has no APK asset.")
+            val expected = asset.digest
+                ?.let { SHA256_DIGEST.matchEntire(it) }
+                ?.groupValues?.get(1)
+                ?: error("This APK has no valid SHA-256 digest. Download it from the official release page.")
             val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
             val target = File(dir, asset.name)
-            val temp = File(dir, "${asset.name}.part")
-            temp.delete()
+            require(target.parentFile == dir && asset.name == target.name) { "Invalid APK filename." }
+            val temp = File.createTempFile("apk-", ".part", dir)
 
-            val request = Request.Builder()
-                .url(asset.url)
-                .header("Accept", "application/octet-stream")
-                .header("User-Agent", userAgent())
-                .build()
+            try {
+                val request = Request.Builder()
+                    .url(asset.url)
+                    .header("Accept", "application/octet-stream")
+                    .header("User-Agent", userAgent())
+                    .build()
 
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) error("Download failed: HTTP ${response.code}")
-                val body = response.body ?: error("Download failed: empty response")
-                val total = body.contentLength().takeIf { it > 0 } ?: asset.size
-                var read = 0L
-                body.byteStream().use { input ->
-                    temp.outputStream().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                            read += count
-                            if (total > 0) onProgress((read.toFloat() / total).coerceIn(0f, 1f))
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) error("Download failed: HTTP ${response.code}")
+                    val body = response.body ?: error("Download failed: empty response")
+                    val total = body.contentLength().takeIf { it > 0 } ?: asset.size
+                    var read = 0L
+                    body.byteStream().use { input ->
+                        temp.outputStream().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                                read += count
+                                if (total > 0) onProgress((read.toFloat() / total).coerceIn(0f, 1f))
+                            }
                         }
                     }
                 }
-            }
 
-            if (asset.size > 0 && temp.length() != asset.size) {
-                temp.delete()
-                error("Download incomplete (${temp.length()} of ${asset.size} bytes).")
-            }
-            asset.digest
-                ?.removePrefix("sha256:")
-                ?.takeIf { it.length == 64 }
-                ?.let { expected ->
-                    val actual = sha256(temp)
-                    if (!actual.equals(expected, ignoreCase = true)) {
-                        temp.delete()
-                        error("Checksum mismatch. Try again.")
-                    }
+                val bytes = temp.length()
+                if (bytes == 0L || (asset.size > 0 && bytes != asset.size)) {
+                    error("Download incomplete ($bytes of ${asset.size} bytes).")
                 }
-            target.delete()
-            if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
+                if (!sha256(temp).equals(expected, ignoreCase = true)) {
+                    error("Checksum mismatch. Try again.")
+                }
+                // Same filesystem: publish only the verified APK, with no partial-copy fallback.
+                if (!temp.renameTo(target)) error("Could not save the verified APK.")
+            } finally {
                 temp.delete()
             }
             onProgress(1f)
@@ -180,6 +178,7 @@ class Updater(private val ctx: Context) {
     }.getOrDefault("Changelog is not bundled in this build.")
 
     companion object {
+        private val SHA256_DIGEST = Regex("sha256:([a-fA-F0-9]{64})")
         private const val API = "https://api.github.com/repos/bayurifkialghifari/android-vps"
         private const val RAW_CHANGELOG =
             "https://raw.githubusercontent.com/bayurifkialghifari/android-vps/main/CHANGELOG.md"
