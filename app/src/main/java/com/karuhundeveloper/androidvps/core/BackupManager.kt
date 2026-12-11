@@ -34,13 +34,19 @@ class BackupManager(
     private val backupDir = File(paths.rootfs, "root/.avps/backups")
 
     /** Creates a backup inside Debian and returns the host-side file. */
-    suspend fun create(onLine: (String) -> Unit = {}): Result<BackupResult> =
-        operations.withLock { createLocked(onLine) }
+    suspend fun create(
+        includeDatabases: Boolean = true,
+        onLine: (String) -> Unit = {},
+    ): Result<BackupResult> = operations.withLock { createLocked(includeDatabases, onLine) }
 
-    private suspend fun createLocked(onLine: (String) -> Unit): Result<BackupResult> = withContext(Dispatchers.IO) {
+    private suspend fun createLocked(
+        includeDatabases: Boolean,
+        onLine: (String) -> Unit,
+    ): Result<BackupResult> = withContext(Dispatchers.IO) {
         if (!rootfs.installed) return@withContext Result.failure(IllegalStateException("Install Debian first."))
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val name = "avps-$stamp-${UUID.randomUUID()}.tar.gz"
+        val scope = if (includeDatabases) "full" else "projects"
+        val name = "avps-$scope-$stamp-${UUID.randomUUID()}.tar.gz"
         val manifest = File(paths.shared, "backup-manifest.json")
         manifest.writeText(projects.manifestJson())
 
@@ -59,7 +65,7 @@ class BackupManager(
               case "${'$'}1" in ""|[!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 1 ;; esac
             }
             count=0
-            if [ -f /root/.avps/mariadb.cnf ]; then
+            if [ "$includeDatabases" = true ] && [ -f /root/.avps/mariadb.cnf ]; then
               command -v mariadb-dump >/dev/null || fail 'MariaDB is configured but mariadb-dump is missing.'
               mariadb --defaults-extra-file=/root/.avps/mariadb.cnf --batch --skip-column-names \
                 -e "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME NOT IN ('information_schema','performance_schema','mysql','sys')" \
@@ -73,7 +79,7 @@ class BackupManager(
                 count=${'$'}((count + 1))
               done < "${'$'}S/maria.list"
             fi
-            if [ -f /root/.avps/postgres.cnf ]; then
+            if [ "$includeDatabases" = true ] && [ -f /root/.avps/postgres.cnf ]; then
               export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=avps PGPASSFILE=/root/.pgpass
               command -v pg_dump >/dev/null || fail 'PostgreSQL is configured but pg_dump is missing.'
               psql -X -w -At -v ON_ERROR_STOP=1 -d postgres \
@@ -157,13 +163,32 @@ class BackupManager(
                 return@withContext Result.failure(IllegalStateException("The archive has no project manifest."))
             }
 
-            val script = """
+            val stageScript = """
                 set -eu
                 umask 077
                 R=/root/.avps/restore
-                rm -rf "${'$'}R"
+                rm -rf -- "${'$'}R"
                 mkdir -p "${'$'}R"
                 tar -xzf /mnt/shared/restore.tar.gz -C "${'$'}R"
+                [ -f "${'$'}R/manifest.json" ] && [ ! -L "${'$'}R/manifest.json" ]
+            """.trimIndent()
+            val stageCode = proot.shell(stageScript, onLine)
+            if (stageCode != 0) {
+                return@withContext Result.failure(IllegalStateException("Could not stage the archive or its manifest."))
+            }
+            val manifest = File(paths.rootfs, "root/.avps/restore/manifest.json")
+            if (manifest.length() > 2L * 1024 * 1024) {
+                return@withContext Result.failure(IllegalStateException("The project manifest is too large."))
+            }
+            val manifestText = manifest.readText()
+            val validationError = projects.validateBackupManifest(manifestText)
+            if (validationError != null) {
+                return@withContext Result.failure(IllegalStateException(validationError))
+            }
+
+            val script = """
+                set -eu
+                R=/root/.avps/restore
                 fail() { echo "${'$'}1" >&2; exit 1; }
                 valid_db() {
                   case "${'$'}1" in ""|[!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 1 ;; esac
@@ -233,16 +258,12 @@ class BackupManager(
                 )
             }
 
-            val manifest = File(paths.rootfs, "root/.avps/restore/manifest.json")
-            if (!manifest.exists()) {
-                return@withContext Result.failure(IllegalStateException("The archive has no project manifest."))
-            }
-            val error = projects.importManifest(manifest.readText())
+            val error = projects.importBackupManifest(manifestText)
             if (error != null) return@withContext Result.failure(IllegalStateException(error))
 
             Result.success(Unit)
         } finally {
-            runCatching { File(paths.rootfs, "root/.avps/restore").deleteRecursively() }
+            runCatching { proot.shell("rm -rf -- /root/.avps/restore") {} }
             runCatching { staged.delete() }
         }
     }
