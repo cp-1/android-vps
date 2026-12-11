@@ -19,7 +19,8 @@ save through the system picker is yours to move off the phone.
 ## Create
 
 1. Open **Settings → Backups**.
-2. Tap **Create backup**.
+2. Choose **Full backup** for projects and configured databases, or **Back up projects only**
+   to exclude database dumps. Projects-only mode remains available when database services are off.
 3. Wait for the summary (projects, databases, size), then pick where to save the file.
 
 Start any configured database servers before creating a backup. A failed or empty dump
@@ -30,7 +31,8 @@ letters, digits, and underscores. An unsupported name is reported, not silently 
 ## Restore
 
 1. Tap **Restore** and pick an `androidvps-backup.tar.gz`.
-2. The archive is staged inside Debian and checked for absolute paths or `..` entries.
+2. Confirm the restore. The archive paths and project manifest are checked before databases or
+   project files are changed.
 3. Start the database engines included in the archive. Older MariaDB-only backups still work.
 4. MariaDB dumps can replace existing tables. PostgreSQL restores each database in one
    transaction and fails on conflicts rather than dropping objects. Prefer a fresh target.
