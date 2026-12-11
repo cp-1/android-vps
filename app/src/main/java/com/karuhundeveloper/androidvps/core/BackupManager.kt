@@ -2,10 +2,13 @@ package com.karuhundeveloper.androidvps.core
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 data class BackupResult(
     val file: File,
@@ -15,7 +18,7 @@ data class BackupResult(
 )
 
 /**
- * Archives project files, the project manifest, and MariaDB dumps into one `.tar.gz`.
+ * Archives project files, the project manifest, and MariaDB/PostgreSQL dumps into one `.tar.gz`.
  *
  * Project dependency folders (`node_modules`, `vendor`, `.git`) are skipped because they are
  * large and reproducible. Restoring overwrites project folders with the archive contents and
@@ -27,47 +30,80 @@ class BackupManager(
     private val projects: ProjectManager,
     private val rootfs: Rootfs,
 ) {
+    private val operations = Mutex()
     private val backupDir = File(paths.rootfs, "root/.avps/backups")
 
     /** Creates a backup inside Debian and returns the host-side file. */
-    suspend fun create(onLine: (String) -> Unit = {}): Result<BackupResult> = withContext(Dispatchers.IO) {
+    suspend fun create(onLine: (String) -> Unit = {}): Result<BackupResult> =
+        operations.withLock { createLocked(onLine) }
+
+    private suspend fun createLocked(onLine: (String) -> Unit): Result<BackupResult> = withContext(Dispatchers.IO) {
         if (!rootfs.installed) return@withContext Result.failure(IllegalStateException("Install Debian first."))
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val name = "avps-$stamp.tar.gz"
+        val name = "avps-$stamp-${UUID.randomUUID()}.tar.gz"
         val manifest = File(paths.shared, "backup-manifest.json")
         manifest.writeText(projects.manifestJson())
 
         val script = """
-            set -e
+            set -eu
+            umask 077
             B=/root/.avps/backups
-            rm -rf "${'$'}B/stage"
-            mkdir -p "${'$'}B/stage/db"
-            cp /mnt/shared/backup-manifest.json "${'$'}B/stage/manifest.json"
-            if [ -f /root/.avps/mariadb.cnf ] && command -v mariadb-dump >/dev/null 2>&1; then
-              mariadb --defaults-extra-file=/root/.avps/mariadb.cnf -N -e 'show databases' 2>/dev/null \
-                | grep -Ev '^(information_schema|performance_schema|mysql|sys)${'$'}' \
-                | while IFS= read -r db; do
-                    [ -n "${'$'}db" ] || continue
-                    mariadb-dump --defaults-extra-file=/root/.avps/mariadb.cnf \
-                      --single-transaction --skip-lock-tables "${'$'}db" \
-                      > "${'$'}B/stage/db/${'$'}db.sql" 2>/dev/null || rm -f "${'$'}B/stage/db/${'$'}db.sql"
-                  done
+            mkdir -p "${'$'}B"
+            S=${'$'}(mktemp -d "${'$'}B/stage.XXXXXX")
+            T="${'$'}B/${name}.part"
+            trap 'rm -rf "${'$'}S"; rm -f "${'$'}T"' EXIT
+            mkdir -p "${'$'}S/db" "${'$'}S/pg"
+            cp /mnt/shared/backup-manifest.json "${'$'}S/manifest.json"
+            fail() { echo "${'$'}1" >&2; exit 1; }
+            valid_db() {
+              case "${'$'}1" in ""|[!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 1 ;; esac
+            }
+            count=0
+            if [ -f /root/.avps/mariadb.cnf ]; then
+              command -v mariadb-dump >/dev/null || fail 'MariaDB is configured but mariadb-dump is missing.'
+              mariadb --defaults-extra-file=/root/.avps/mariadb.cnf --batch --skip-column-names \
+                -e "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME NOT IN ('information_schema','performance_schema','mysql','sys')" \
+                > "${'$'}S/maria.list" || fail 'Cannot list MariaDB databases. Start MariaDB and retry.'
+              while IFS= read -r db; do
+                valid_db "${'$'}db" || fail 'Cannot archive an unsupported MariaDB database name.'
+                mariadb-dump --defaults-extra-file=/root/.avps/mariadb.cnf \
+                  --single-transaction --skip-lock-tables -- "${'$'}db" \
+                  > "${'$'}S/db/${'$'}db.sql" || fail "MariaDB dump failed: ${'$'}db"
+                [ -s "${'$'}S/db/${'$'}db.sql" ] || fail "MariaDB dump is empty: ${'$'}db"
+                count=${'$'}((count + 1))
+              done < "${'$'}S/maria.list"
             fi
-            tar -czf "${'$'}B/${name}" \
+            if [ -f /root/.avps/postgres.cnf ]; then
+              export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=avps PGPASSFILE=/root/.pgpass
+              command -v pg_dump >/dev/null || fail 'PostgreSQL is configured but pg_dump is missing.'
+              psql -X -w -At -v ON_ERROR_STOP=1 -d postgres \
+                -c "SELECT CASE WHEN datname ~ '^[A-Za-z_][A-Za-z0-9_]*${'$'}' THEN datname ELSE '-' END FROM pg_database WHERE NOT datistemplate AND datallowconn ORDER BY datname" \
+                > "${'$'}S/pg.list" || fail 'Cannot list PostgreSQL databases. Start PostgreSQL and retry.'
+              while IFS= read -r db; do
+                valid_db "${'$'}db" || fail 'Cannot archive an unsupported PostgreSQL database name.'
+                pg_dump -w -Fc -f "${'$'}S/pg/${'$'}db.dump" -d "${'$'}db" || fail "PostgreSQL dump failed: ${'$'}db"
+                [ -s "${'$'}S/pg/${'$'}db.dump" ] || fail "PostgreSQL dump is empty: ${'$'}db"
+                count=${'$'}((count + 1))
+              done < "${'$'}S/pg.list"
+            fi
+            tar -czf "${'$'}T" \
               --exclude='*/node_modules' --exclude='*/vendor' --exclude='*/.git' \
-              -C /root/projects . \
-              -C "${'$'}B/stage" manifest.json db
-            echo "DBS=${'$'}(ls -1 "${'$'}B/stage/db" 2>/dev/null | wc -l)"
-            rm -rf "${'$'}B/stage"
-            ls -1t "${'$'}B"/avps-*.tar.gz 2>/dev/null | tail -n +4 | xargs -r rm -f
+              -C /root/projects . -C "${'$'}S" manifest.json db pg
+            mv "${'$'}T" "${'$'}B/${name}"
+            echo "DBS=${'$'}count"
+            ls -1t "${'$'}B"/avps-*.tar.gz 2>/dev/null | tail -n +4 | xargs -r rm -f || :
         """.trimIndent()
 
         val output = StringBuilder()
-        val code = proot.shell(script) { line ->
-            if (line.isNotBlank()) {
-                output.appendLine(line)
-                onLine(line)
+        val code = try {
+            proot.shell(script) { line ->
+                if (line.isNotBlank()) {
+                    output.appendLine(line)
+                    onLine(line)
+                }
             }
+        } finally {
+            manifest.delete()
         }
         val file = File(backupDir, name)
         if (code != 0 || !file.exists()) {
@@ -96,78 +132,118 @@ class BackupManager(
      * Restores a previously created archive. The archive is staged inside Debian, validated
      * for path traversal, then project folders are replaced and the manifest is imported.
      */
-    suspend fun restore(archive: File, onLine: (String) -> Unit = {}): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun restore(archive: File, onLine: (String) -> Unit = {}): Result<Unit> =
+        operations.withLock { restoreLocked(archive, onLine) }
+
+    private suspend fun restoreLocked(archive: File, onLine: (String) -> Unit): Result<Unit> = withContext(Dispatchers.IO) {
         if (!rootfs.installed) return@withContext Result.failure(IllegalStateException("Install Debian first."))
         val staged = File(paths.shared, "restore.tar.gz")
-        runCatching { archive.copyTo(staged, overwrite = true) }
-            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            runCatching { archive.copyTo(staged, overwrite = true) }
+                .getOrElse { return@withContext Result.failure(it) }
 
-        val listing = StringBuilder()
-        val listCode = proot.shell("tar -tzf /mnt/shared/restore.tar.gz") { line ->
-            listing.appendLine(line)
-        }
-        if (listCode != 0) {
-            return@withContext Result.failure(IllegalStateException("That file is not a readable .tar.gz archive."))
-        }
-        val entries = listing.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (entries.any { it.startsWith("/") || it.split('/').contains("..") }) {
-            return@withContext Result.failure(IllegalStateException("The archive contains unsafe paths."))
-        }
-        if (entries.none { it == "./manifest.json" || it == "manifest.json" }) {
-            return@withContext Result.failure(IllegalStateException("The archive has no project manifest."))
-        }
-
-        val script = """
-            set -e
-            R=/root/.avps/restore
-            rm -rf "${'$'}R"
-            mkdir -p "${'$'}R"
-            tar -xzf /mnt/shared/restore.tar.gz -C "${'$'}R"
-            mkdir -p /root/projects
-            for d in "${'$'}R"/*; do
-              [ -e "${'$'}d" ] || continue
-              name=${'$'}(basename "${'$'}d")
-              case "${'$'}name" in
-                manifest.json|db) continue ;;
-              esac
-              mkdir -p "/root/projects/${'$'}name"
-              cp -a "${'$'}d/." "/root/projects/${'$'}name/"
-              rm -rf "${'$'}d"
-            done
-            if [ -d "${'$'}R/db" ] && [ -f /root/.avps/mariadb.cnf ] && command -v mariadb >/dev/null 2>&1; then
-              for f in "${'$'}R"/db/*.sql; do
-                [ -e "${'$'}f" ] || continue
-                db=${'$'}(basename "${'$'}f" .sql)
-                mariadb --defaults-extra-file=/root/.avps/mariadb.cnf \
-                  -e "CREATE DATABASE IF NOT EXISTS \`${'$'}db\`" 2>/dev/null || true
-                mariadb --defaults-extra-file=/root/.avps/mariadb.cnf "${'$'}db" < "${'$'}f" 2>/dev/null || true
-              done
-            fi
-        """.trimIndent()
-
-        val output = StringBuilder()
-        val code = proot.shell(script) { line ->
-            if (line.isNotBlank()) {
-                output.appendLine(line)
-                onLine(line)
+            val listing = StringBuilder()
+            val listCode = proot.shell("tar -tzf /mnt/shared/restore.tar.gz") { line ->
+                listing.appendLine(line)
             }
-        }
-        if (code != 0) {
-            val detail = output.toString().trim().takeLast(300)
-            return@withContext Result.failure(
-                IllegalStateException(if (detail.isBlank()) "Restore failed (exit $code)." else detail),
-            )
-        }
+            if (listCode != 0) {
+                return@withContext Result.failure(IllegalStateException("That file is not a readable .tar.gz archive."))
+            }
+            val entries = listing.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            if (entries.any { it.startsWith("/") || it.split('/').contains("..") }) {
+                return@withContext Result.failure(IllegalStateException("The archive contains unsafe paths."))
+            }
+            if (entries.none { it == "./manifest.json" || it == "manifest.json" }) {
+                return@withContext Result.failure(IllegalStateException("The archive has no project manifest."))
+            }
 
-        val manifest = File(paths.rootfs, "root/.avps/restore/manifest.json")
-        if (!manifest.exists()) {
-            return@withContext Result.failure(IllegalStateException("The archive has no project manifest."))
-        }
-        val error = projects.importManifest(manifest.readText())
-        if (error != null) return@withContext Result.failure(IllegalStateException(error))
+            val script = """
+                set -eu
+                umask 077
+                R=/root/.avps/restore
+                rm -rf "${'$'}R"
+                mkdir -p "${'$'}R"
+                tar -xzf /mnt/shared/restore.tar.gz -C "${'$'}R"
+                fail() { echo "${'$'}1" >&2; exit 1; }
+                valid_db() {
+                  case "${'$'}1" in ""|[!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 1 ;; esac
+                }
+                [ -f "${'$'}R/manifest.json" ] && [ ! -L "${'$'}R/manifest.json" ] || fail 'Invalid project manifest.'
+                for f in "${'$'}R"/db/*.sql; do
+                  [ -e "${'$'}f" ] || continue
+                  db=${'$'}(basename "${'$'}f" .sql)
+                  [ -f "${'$'}f" ] && [ ! -L "${'$'}f" ] && valid_db "${'$'}db" || fail 'Invalid MariaDB dump entry.'
+                  [ -f /root/.avps/mariadb.cnf ] && command -v mariadb >/dev/null \
+                    || fail 'Install and start MariaDB before restoring its dumps.'
+                  mariadb --defaults-extra-file=/root/.avps/mariadb.cnf \
+                    -e 'SELECT 1' >/dev/null || fail 'Start MariaDB before restoring its dumps.'
+                done
+                for f in "${'$'}R"/pg/*.dump; do
+                  [ -e "${'$'}f" ] || continue
+                  db=${'$'}(basename "${'$'}f" .dump)
+                  [ -f "${'$'}f" ] && [ ! -L "${'$'}f" ] && valid_db "${'$'}db" || fail 'Invalid PostgreSQL dump entry.'
+                  [ -f /root/.avps/postgres.cnf ] && command -v pg_restore >/dev/null \
+                    || fail 'Install and start PostgreSQL before restoring its dumps.'
+                  export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=avps PGPASSFILE=/root/.pgpass
+                  psql -X -w -At -v ON_ERROR_STOP=1 -d postgres -c 'SELECT 1' >/dev/null \
+                    || fail 'Start PostgreSQL before restoring its dumps.'
+                  pg_restore --list "${'$'}f" >/dev/null || fail "Unreadable PostgreSQL dump: ${'$'}db"
+                done
+                for f in "${'$'}R"/db/*.sql; do
+                  [ -e "${'$'}f" ] || continue
+                  db=${'$'}(basename "${'$'}f" .sql)
+                  mariadb --defaults-extra-file=/root/.avps/mariadb.cnf \
+                    -e "CREATE DATABASE IF NOT EXISTS \`${'$'}db\`" || fail "Cannot create MariaDB database: ${'$'}db"
+                  mariadb --defaults-extra-file=/root/.avps/mariadb.cnf -- "${'$'}db" < "${'$'}f" \
+                    || fail "MariaDB restore failed: ${'$'}db. Some changes may already have been applied."
+                done
+                for f in "${'$'}R"/pg/*.dump; do
+                  [ -e "${'$'}f" ] || continue
+                  db=${'$'}(basename "${'$'}f" .dump)
+                  exists=${'$'}(psql -X -w -At -v ON_ERROR_STOP=1 -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '${'$'}db'") \
+                    || fail 'Cannot check whether the PostgreSQL database exists.'
+                  if [ "${'$'}exists" != 1 ]; then
+                    createdb -w -- "${'$'}db" || fail "Cannot create PostgreSQL database: ${'$'}db"
+                  fi
+                  pg_restore -w --single-transaction --exit-on-error --no-owner --no-privileges \
+                    -d "${'$'}db" "${'$'}f" || fail "PostgreSQL restore failed: ${'$'}db. Use a destination without conflicting objects."
+                done
+                mkdir -p /root/projects
+                for d in "${'$'}R"/*; do
+                  [ -e "${'$'}d" ] || continue
+                  name=${'$'}(basename "${'$'}d")
+                  case "${'$'}name" in manifest.json|db|pg) continue ;; esac
+                  [ -d "${'$'}d" ] || continue
+                  mkdir -p "/root/projects/${'$'}name"
+                  cp -a "${'$'}d/." "/root/projects/${'$'}name/"
+                done
+            """.trimIndent()
 
-        runCatching { File(paths.rootfs, "root/.avps/restore").deleteRecursively() }
-        runCatching { staged.delete() }
-        Result.success(Unit)
+            val output = StringBuilder()
+            val code = proot.shell(script) { line ->
+                if (line.isNotBlank()) {
+                    output.appendLine(line)
+                    onLine(line)
+                }
+            }
+            if (code != 0) {
+                val detail = output.toString().trim().takeLast(300)
+                return@withContext Result.failure(
+                    IllegalStateException(if (detail.isBlank()) "Restore failed (exit $code)." else detail),
+                )
+            }
+
+            val manifest = File(paths.rootfs, "root/.avps/restore/manifest.json")
+            if (!manifest.exists()) {
+                return@withContext Result.failure(IllegalStateException("The archive has no project manifest."))
+            }
+            val error = projects.importManifest(manifest.readText())
+            if (error != null) return@withContext Result.failure(IllegalStateException(error))
+
+            Result.success(Unit)
+        } finally {
+            runCatching { File(paths.rootfs, "root/.avps/restore").deleteRecursively() }
+            runCatching { staged.delete() }
+        }
     }
 }
