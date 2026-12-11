@@ -92,9 +92,10 @@ class BackupManager(
                 count=${'$'}((count + 1))
               done < "${'$'}S/pg.list"
             fi
+            printf '2\n' > "${'$'}S/format-version"
             tar -czf "${'$'}T" \
               --exclude='*/node_modules' --exclude='*/vendor' --exclude='*/.git' \
-              -C /root/projects . -C "${'$'}S" manifest.json db pg
+              -C /root/ projects -C "${'$'}S" manifest.json db pg format-version
             mv "${'$'}T" "${'$'}B/${name}"
             echo "DBS=${'$'}count"
             ls -1t "${'$'}B"/avps-*.tar.gz 2>/dev/null | tail -n +4 | xargs -r rm -f || :
@@ -186,9 +187,23 @@ class BackupManager(
                 return@withContext Result.failure(IllegalStateException(validationError))
             }
 
+            val legacyPgDumps = entries.any { it == "pg/" || it.startsWith("pg/") }
             val script = """
                 set -eu
                 R=/root/.avps/restore
+                P="${'$'}R"
+                PG="${'$'}R/.no-postgres-dumps"
+                version=1
+                if [ -e "${'$'}R/format-version" ]; then
+                  [ -f "${'$'}R/format-version" ] && [ ! -L "${'$'}R/format-version" ] \
+                    && [ "${'$'}(cat "${'$'}R/format-version")" = 2 ] \
+                    || { echo 'Unsupported backup archive format.' >&2; exit 1; }
+                  version=2
+                  P="${'$'}R/projects"
+                  PG="${'$'}R/pg"
+                elif [ "$legacyPgDumps" = true ]; then
+                  PG="${'$'}R/pg"
+                fi
                 fail() { echo "${'$'}1" >&2; exit 1; }
                 valid_db() {
                   case "${'$'}1" in ""|[!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 1 ;; esac
@@ -203,7 +218,7 @@ class BackupManager(
                   mariadb --defaults-extra-file=/root/.avps/mariadb.cnf \
                     -e 'SELECT 1' >/dev/null || fail 'Start MariaDB before restoring its dumps.'
                 done
-                for f in "${'$'}R"/pg/*.dump; do
+                for f in "${'$'}PG"/*.dump; do
                   [ -e "${'$'}f" ] || continue
                   db=${'$'}(basename "${'$'}f" .dump)
                   [ -f "${'$'}f" ] && [ ! -L "${'$'}f" ] && valid_db "${'$'}db" || fail 'Invalid PostgreSQL dump entry.'
@@ -222,7 +237,7 @@ class BackupManager(
                   mariadb --defaults-extra-file=/root/.avps/mariadb.cnf -- "${'$'}db" < "${'$'}f" \
                     || fail "MariaDB restore failed: ${'$'}db. Some changes may already have been applied."
                 done
-                for f in "${'$'}R"/pg/*.dump; do
+                for f in "${'$'}PG"/*.dump; do
                   [ -e "${'$'}f" ] || continue
                   db=${'$'}(basename "${'$'}f" .dump)
                   exists=${'$'}(psql -X -w -At -v ON_ERROR_STOP=1 -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '${'$'}db'") \
@@ -234,10 +249,15 @@ class BackupManager(
                     -d "${'$'}db" "${'$'}f" || fail "PostgreSQL restore failed: ${'$'}db. Use a destination without conflicting objects."
                 done
                 mkdir -p /root/projects
-                for d in "${'$'}R"/*; do
+                for d in "${'$'}P"/*; do
                   [ -e "${'$'}d" ] || continue
                   name=${'$'}(basename "${'$'}d")
-                  case "${'$'}name" in manifest.json|db|pg) continue ;; esac
+                  if [ "${'$'}version" = 1 ]; then
+                    case "${'$'}name" in
+                      manifest.json|db) continue ;;
+                      pg) [ "$legacyPgDumps" != true ] || continue ;;
+                    esac
+                  fi
                   [ -d "${'$'}d" ] || continue
                   mkdir -p "/root/projects/${'$'}name"
                   cp -a "${'$'}d/." "/root/projects/${'$'}name/"
