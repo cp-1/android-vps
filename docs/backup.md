@@ -7,8 +7,8 @@ AndroidVPS can archive every project into one `.tar.gz` and restore it later. Se
 
 - Every folder under `/root/projects/<slug>`.
 - `manifest.json`: the project list (name, runtime, version, port, command, web root, mode).
-- `db/<database>.sql`: a `mariadb-dump` of each application database, when MariaDB is
-  installed and running.
+- `db/<database>.sql`: SQL dumps for configured MariaDB application databases.
+- `pg/<database>.dump`: PostgreSQL custom-format dumps for configured non-template databases.
 
 `node_modules`, `vendor`, and `.git` are skipped. They are large and reproducible, so a
 backup of a Laravel app is a few hundred kilobytes instead of tens of megabytes.
@@ -22,19 +22,20 @@ save through the system picker is yours to move off the phone.
 2. Tap **Create backup**.
 3. Wait for the summary (projects, databases, size), then pick where to save the file.
 
-The database dump runs with the local admin file `/root/.avps/mariadb.cnf`. If MariaDB is
-stopped, the backup still succeeds and simply contains no database files.
+Start any configured database servers before creating a backup. A failed or empty dump
+causes the whole backup to fail; an incomplete archive is not shown as successful.
+Database names must start with an ASCII letter or underscore and contain only ASCII
+letters, digits, and underscores. An unsupported name is reported, not silently skipped.
 
 ## Restore
 
 1. Tap **Restore** and pick an `androidvps-backup.tar.gz`.
 2. The archive is staged inside Debian and checked for absolute paths or `..` entries.
-3. Project files are **merged** into their folders. Existing files with the same name are
-   replaced; files that are not in the archive (for example `vendor/`) are kept.
-4. The archived manifest is imported, so nginx/Caddy/supervisor configs are regenerated and
-   enabled projects start again.
-5. MariaDB dumps are replayed into databases with the same name. Existing tables are
-   overwritten by the dump.
+3. Start the database engines included in the archive. Older MariaDB-only backups still work.
+4. MariaDB dumps can replace existing tables. PostgreSQL restores each database in one
+   transaction and fails on conflicts rather than dropping objects. Prefer a fresh target.
+5. On database success, project files are merged and the archived manifest is imported.
+   Existing files with matching names are replaced; other files are kept.
 
 Restoring on a fresh install leaves each project without its dependencies. Run the usual
 install command in the Terminal, for example:
@@ -52,7 +53,9 @@ reserved ports, and duplicate ports before replacing the list.
 
 ## Limits
 
-- The archive is not encrypted. Store it somewhere you trust.
-- MariaDB users and grants are not included; only database contents are dumped.
+- The archive is not encrypted. It may contain secrets from project files. Store it somewhere
+  you trust, and only restore archives you created or explicitly trust.
+- A restore across several databases is not one transaction. Back up the destination first.
+- Database users, roles, ownership, and grants are not portable in these backups.
 - A restore replaces the current project list. Export the current manifest first if you are
   experimenting.
