@@ -34,6 +34,7 @@ class BackupScripts(unittest.TestCase):
         script = (
             SCRIPTS[index].replace("${'$'}", "$").replace("${name}", ARCHIVE)
             .replace("$includeDatabases", str(include_databases).lower())
+            .replace("$legacyPgDumps", "false")
             .replace("/root/", f"{self.root}/").replace("/mnt/shared/", f"{self.root}/shared/")
         )
         return subprocess.run(["sh", "-eu", "-c", script], env=self.env, capture_output=True, text=True)
@@ -65,7 +66,7 @@ class BackupScripts(unittest.TestCase):
         self.assert_ok(result)
         self.assertIn("DBS=0", result.stdout)
         with tarfile.open(self.archive) as stream:
-            self.assertIn("./demo/index.txt", stream.getnames())
+            self.assertIn("projects/demo/index.txt", stream.getnames())
 
     def test_backup_collects_both_engines(self):
         self.fake_maria()
@@ -165,6 +166,19 @@ class BackupScripts(unittest.TestCase):
         result = self.run_script(0)
         self.assertIn("Cannot list MariaDB databases", result.stderr)
         self.assertFalse(list(self.archive.parent.iterdir()))
+
+    def test_projects_named_db_or_pg_are_not_confused_with_dump_folders(self):
+        for name in ("db", "pg"):
+            path = self.root / "projects" / name
+            path.mkdir()
+            (path / "index.html").write_text(name)
+        self.assert_ok(self.run_script(0))
+        (self.root / "shared/restore.tar.gz").write_bytes(self.archive.read_bytes())
+        for name in ("db", "pg"):
+            (self.root / "projects" / name / "index.html").unlink()
+        self.assert_ok(self.restore_scripts())
+        for name in ("db", "pg"):
+            self.assertEqual(name, (self.root / "projects" / name / "index.html").read_text())
 
 
 if __name__ == "__main__":
