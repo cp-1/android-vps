@@ -75,7 +75,10 @@ import com.karuhundeveloper.androidvps.ui.theme.Line
 import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val PHANTOM_COMMAND =
@@ -130,68 +133,110 @@ fun SettingsScreen(state: ServerState, controller: ServerController) {
     var backupBusy by remember { mutableStateOf(false) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
     var pendingBackup by remember { mutableStateOf<File?>(null) }
+    var pendingRestore by remember { mutableStateOf<Uri?>(null) }
 
     val saveBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/gzip"),
     ) { uri ->
         val file = pendingBackup
         pendingBackup = null
-        if (uri == null || file == null) return@rememberLauncherForActivityResult
-        val result = runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                file.inputStream().use { it.copyTo(out) }
-            } ?: error("Could not open the selected file.")
+        if (uri == null || file == null) {
+            backupBusy = false
+            backupMessage = "Export canceled."
+            return@rememberLauncherForActivityResult
         }
-        backupMessage = result.fold(
-            onSuccess = { "Backup saved." },
-            onFailure = { "Save failed: ${it.message}" },
-        )
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        file.inputStream().use { it.copyTo(out) }
+                    } ?: error("Could not open the selected file.")
+                }
+                backupMessage = "Backup saved."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                backupMessage = "Save failed: ${e.message}"
+            } finally {
+                backupBusy = false
+            }
+        }
     }
 
     val pickRestore = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri == null || backupBusy) return@rememberLauncherForActivityResult
+        if (uri != null && !backupBusy) pendingRestore = uri
+    }
+
+    fun restoreBackup(uri: Uri) {
+        if (backupBusy) return
         backupBusy = true
         backupMessage = "Restoring…"
         scope.launch {
-            val result = runCatching {
-                val staged = File(context.cacheDir, "avps-restore.tar.gz")
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    staged.outputStream().use { input.copyTo(it) }
-                } ?: error("Could not read the selected file.")
-                controller.backups.restore(staged).getOrThrow()
+            try {
+                withContext(Dispatchers.IO) {
+                    val staged = File.createTempFile("avps-restore-", ".tar.gz", context.cacheDir)
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            staged.outputStream().use { input.copyTo(it) }
+                        } ?: error("Could not read the selected file.")
+                        controller.backups.restore(staged).getOrThrow()
+                    } finally {
+                        staged.delete()
+                    }
+                }
+                backupMessage = "Backup restored. Project files were merged into their folders."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                backupMessage = "Restore failed: ${e.message}"
+            } finally {
+                backupBusy = false
             }
-            backupBusy = false
-            backupMessage = result.fold(
-                onSuccess = { "Backup restored. Project files were merged into their folders." },
-                onFailure = { "Restore failed: ${it.message}" },
-            )
         }
     }
 
-    fun createBackup() {
+    fun createBackup(includeDatabases: Boolean) {
         if (backupBusy) return
         backupBusy = true
         backupMessage = "Creating backup…"
         scope.launch {
-            controller.backups.create().fold(
-                onSuccess = { result ->
-                    pendingBackup = result.file
-                    backupMessage = buildString {
-                        append("${result.projects} project(s)")
-                        if (result.databases > 0) append(", ${result.databases} database(s)")
-                        append(", ${bytes(result.bytes)}. Choose where to save it.")
-                    }
-                    backupBusy = false
-                    saveBackup.launch("androidvps-backup.tar.gz")
-                },
-                onFailure = {
-                    backupBusy = false
-                    backupMessage = "Backup failed: ${it.message}"
-                },
-            )
+            try {
+                val result = controller.backups.create(includeDatabases = includeDatabases).getOrThrow()
+                pendingBackup = result.file
+                backupMessage = buildString {
+                    append("${result.projects} project(s)")
+                    if (includeDatabases) append(", ${result.databases} database(s)")
+                    else append(", databases excluded")
+                    append(", ${bytes(result.bytes)}. Choose where to save it.")
+                }
+                val name = if (includeDatabases) "androidvps-backup.tar.gz" else "androidvps-projects.tar.gz"
+                saveBackup.launch(name)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                pendingBackup = null
+                backupBusy = false
+                backupMessage = "Backup failed: ${e.message}"
+            }
         }
+    }
+
+    pendingRestore?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text("Restore this backup?") },
+            text = {
+                Text("Matching project files and MariaDB tables can be overwritten. Only restore a backup you trust.")
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingRestore = null; restoreBackup(uri) }) { Text("Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestore = null }) { Text("Cancel") }
+            },
+        )
     }
 
     val updater = remember { Updater(context) }
@@ -382,14 +427,14 @@ fun SettingsScreen(state: ServerState, controller: ServerController) {
             Text("Project backup", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
             Spacer(Modifier.height(4.dp))
             Text(
-                "One .tar.gz with every project folder, the manifest, and MariaDB dumps. node_modules, vendor and .git are skipped because they can be reinstalled.",
+                "Full backup includes projects and configured MariaDB/PostgreSQL databases. Projects-only backup works with database services stopped.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
             )
             Spacer(Modifier.height(6.dp))
             Row {
-                TextButton(onClick = { createBackup() }, enabled = !backupBusy) {
-                    Text(if (backupBusy) "Working…" else "Create backup", color = Accent)
+                TextButton(onClick = { createBackup(includeDatabases = true) }, enabled = !backupBusy) {
+                    Text("Full backup", color = Accent)
                 }
                 TextButton(
                     onClick = { pickRestore.launch(arrayOf("application/gzip", "application/x-gzip", "*/*")) },
@@ -397,6 +442,9 @@ fun SettingsScreen(state: ServerState, controller: ServerController) {
                 ) {
                     Text("Restore", color = Accent)
                 }
+            }
+            TextButton(onClick = { createBackup(includeDatabases = false) }, enabled = !backupBusy) {
+                Text("Back up projects only", color = Accent)
             }
             if (backupBusy) {
                 Spacer(Modifier.height(8.dp))
