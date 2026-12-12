@@ -2,6 +2,21 @@
 
 A Debian server that lives inside an Android app. No root, no Termux, no aaPanel.
 
+[Quick start](#first-run) · [Backups and restore](#backups-and-restore) · [Build and verify](#build-and-verify) · [Fork change log](log.md)
+
+## Fork status
+
+This development branch of [`cp-1/android-vps`](https://github.com/cp-1/android-vps)
+is based on upstream AndroidVPS v0.6.0. It adds project-only backups, PostgreSQL dumps,
+restore confirmation and validation, stricter download checks, and Compose state fixes.
+See [log.md](log.md) for the commit-by-commit history.
+
+**Verified:** [GitHub Actions run #2](https://github.com/cp-1/android-vps/actions/runs/48904306113)
+passed 13 simulated backup/restore tests, the debug APK build, and Android lint.
+The backup tests use simulated database commands. This branch has not been tested on a
+physical Android device or with live databases, and no fork APK release was published
+as part of this verification.
+
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ Android app (Kotlin + Compose)                               │
@@ -40,13 +55,15 @@ A Debian server that lives inside an Android app. No root, no Termux, no aaPanel
   again from Services → Databases.
 - **Health checks**: running projects show an HTTP status code and latency.
 - **Operations**: disk usage per project, size-based log rotation, project manifest
-  export/import, and one-file backups of project folders plus MariaDB dumps.
+  export/import, and full or project-only archives. Full backups include configured MariaDB
+  and PostgreSQL databases.
 - **Scheduled jobs**: cron commands managed from Services → Schedules, with presets,
   pause/resume, run now, and per-job logs.
 - **PostgreSQL**: supervised on `127.0.0.1:5432` under the `postgres` user, with a local
   `avps` superuser and credentials in `/root/.avps/postgres.cnf`.
-- **In-app updates**: check GitHub Releases, download the APK, verify its checksum, and
-  open the system installer. Settings also shows the changelog.
+- **In-app updates**: check upstream GitHub Releases, require valid SHA-256 metadata and
+  verify the APK before opening the system installer. The Debian installer rejects incomplete
+  downloads and discards stale partial archives; it does not yet pin a Debian archive SHA-256.
 - **Battery/Wi-Fi locks** so the server keeps running with the screen off.
 
 ## Requirements
@@ -59,12 +76,14 @@ A Debian server that lives inside an Android app. No root, no Termux, no aaPanel
 
 ## Install
 
-Download the APK from [Releases](https://github.com/bayurifkialghifari/android-vps/releases)
-and sideload it, or build it yourself.
+For a prebuilt upstream APK, use [upstream Releases](https://github.com/bayurifkialghifari/android-vps/releases).
+For the changes in this fork, [build the development branch](#build-and-verify); the upstream
+APK does not include the fork changes.
 
-Releases from v0.6.0 are signed with the AndroidVPS release key. If you are on a
-debug-signed build (v0.5.0 or older), export a project backup, uninstall the app, then
-install v0.6.0. Uninstalling deletes Debian, projects, and databases.
+Android will not install an update over an app signed with a different key. For testing
+this fork, prefer a separate device or test profile. **Do not uninstall a working copy until
+its backup is saved outside the app and you've checked it.** Uninstalling removes the
+Debian installation, project files, and databases.
 
 ## First run
 
@@ -78,17 +97,45 @@ install v0.6.0. Uninstalling deletes Debian, projects, and databases.
 6. **Tunnel** — paste the connector token, or add an API token and pick a tunnel then tap
    **Use this tunnel for the connector**. Add hostname → port routes and apply them.
 
-## Build
+## Backups and restore
+
+Open **Settings → Backups** and choose:
+
+| Mode | Includes | Use it when |
+| --- | --- | --- |
+| **Full backup** | Project files, project manifest, and dumps from configured MariaDB/PostgreSQL | You need the application data and the configured database services are running. |
+| **Back up projects only** | Project files and manifest, without database dumps | Database services are stopped, or you only need the code and project setup. |
+
+Keep an exported copy outside the app. Restore checks the archive and project manifest before
+changing project files or databases, and it asks for confirmation first. Matching files
+and MariaDB tables can be overwritten. Test an important backup on a disposable destination
+before relying on it. See [the full backup and restore guide](docs/backup.md).
+
+## Build and verify
+
+Use JDK 21 and the Android SDK with Android platform 36 and build-tools 36.0.0.
+Set `ANDROID_HOME` or point `local.properties` at the SDK. For the fork changes, check
+out `improve/backup-and-downloads` before building.
+
+Linux/macOS:
+
+```sh
+python3 -m unittest discover -s tests -v
+bash ./gradlew assembleDebug lintDebug
+```
+
+Windows PowerShell:
 
 ```powershell
 $env:JAVA_HOME = "C:\path\to\jdk-21"
 $env:Path = "$env:JAVA_HOME\bin;$env:Path"
-.\gradlew.bat assembleDebug
-adb install -r app\build\outputs\apk\debug\app-debug.apk
+.\gradlew.bat assembleDebug lintDebug
 ```
 
-`local.properties` must point at an Android SDK with platform 36 and build-tools 36.
-See [docs/building.md](docs/building.md) for release signing and CI.
+The local debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The branch [verification workflow](.github/workflows/verify-androidvps.yml) runs simulation,
+compilation, and lint; it does not publish a release. See [docs/building.md](docs/building.md)
+for upstream build and signing details.
 
 The APK bundles `libproot.so`, `libproot-loader.so` and `libcloudflared.so` from
 [Homedroid](https://github.com/sudiptacmd/homedroid) and Cloudflare. They are real
@@ -113,7 +160,8 @@ are required for that.
 | [docs/building.md](docs/building.md) | Build, sign, CI, project layout |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Common failures and fixes |
 | [docs/roadmap.md](docs/roadmap.md) | Planned releases |
-| [CHANGELOG.md](CHANGELOG.md) | Release history |
+| [log.md](log.md) | Fork changes and evidence for each commit |
+| [CHANGELOG.md](CHANGELOG.md) | Upstream release history |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development guidelines |
 
 ## Layout
