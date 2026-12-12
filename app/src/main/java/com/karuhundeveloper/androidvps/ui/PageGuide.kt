@@ -20,9 +20,9 @@ private fun pageGuide(page: AppPage): Guide = when (page) {
     AppPage.HOME -> Guide(
         intro = "Siapkan Debian dan cek apakah server siap dipakai.",
         steps = listOf(
-            "Pilih Set up Debian, lalu tunggu sampai instalasi selesai.",
-            "Pilih Install the stack. Aktifkan Include MariaDB hanya jika proyek membutuhkannya.",
-            "Jalankan server. Buka alamat lokal yang tampil dari HP atau perangkat satu jaringan.",
+            "Tekan Install Debian, lalu tunggu sampai instalasi selesai.",
+            "Tekan Install stack. Aktifkan Include MariaDB hanya jika proyek membutuhkannya.",
+            "Tekan Start server. Buka alamat lokal yang tampil dari HP atau perangkat satu jaringan.",
             "Cek Activity untuk pesan terbaru. Buka Services untuk melihat log layanan tertentu.",
         ),
         tip = "Kalau layar mati dan layanan berhenti, cek izin baterai di Settings. Android tetap bisa menghentikan proses.",
@@ -52,7 +52,7 @@ private fun pageGuide(page: AppPage): Guide = when (page) {
         steps = listOf(
             "Selesaikan instalasi Debian di Home sebelum membuka Terminal.",
             "Coba pwd dan ls untuk memastikan folder sebelum menjalankan perintah lain.",
-            "Pakai tombol Ctrl, panah, dan Paste untuk navigasi. Gunakan A− dan A+ untuk ukuran teks.",
+            "Pakai tombol Ctrl, panah, dan Paste untuk navigasi. Gunakan A- dan A+ untuk ukuran teks.",
             "Pilih sebagian output atau salin seluruh transkrip sebelum menutup sesi.",
         ),
         tip = "Restart sesi mengganti shell aktif. Periksa perintah yang ditempel dan jangan bagikan token dari log.",
