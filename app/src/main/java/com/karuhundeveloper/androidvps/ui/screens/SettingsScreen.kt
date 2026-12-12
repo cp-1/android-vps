@@ -763,7 +763,7 @@ internal fun SettingsScreen(
                                     TextButton(
                                         onClick = {
                                             val token = controller.regenerateMcpToken()
-                                            copy(context, token, stringResource(R.string.ui_mcp_token))
+                                            copy(context, token, context.getString(R.string.ui_mcp_token))
                                         },
                                     ) {
                                         Text(stringResource(R.string.ui_new_token), color = TextSecondary)
