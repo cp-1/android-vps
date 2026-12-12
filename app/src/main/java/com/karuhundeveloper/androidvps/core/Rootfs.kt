@@ -41,10 +41,8 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
             var last: Exception? = null
             repeat(2) { attempt ->
                 try {
-                    if (!archive.exists() || archive.length() < MIN_ARCHIVE) {
-                        archive.delete()
-                        download(archive, report)
-                    }
+                    // A previous process may have been killed mid-download. Never unpack its cache.
+                    download(archive, report)
                     unpack(archive, report)
                     archive.delete()
                     report(Phase.Ready)
@@ -100,7 +98,9 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
                             }
                         }
                     }
-                    if (dest.length() < MIN_ARCHIVE) throw IOException("Download truncated")
+                    if (done < MIN_ARCHIVE || (total >= 0 && done != total)) {
+                        throw IOException("Incomplete Debian archive ($done of $total bytes)")
+                    }
                     report(Phase.Downloading(done, if (total > 0) total else done))
                     return
                 }
