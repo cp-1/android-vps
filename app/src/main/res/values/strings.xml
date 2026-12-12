@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AndroidVPS</string>
+    <string name="app_name" translatable="false">AndroidVPS</string>
     <string name="guide_line_01">"Set up Debian and check whether the server is ready."</string>
     <string name="guide_line_02">"Tap Install Debian and wait for setup to finish."</string>
     <string name="guide_line_03">"Tap Install stack. Include MariaDB only if your project uses it."</string>

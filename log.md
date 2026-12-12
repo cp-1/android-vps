@@ -2,6 +2,7 @@
 
 ## APK compile fix (2026-12-12 UTC)
 
+- Keep the AndroidVPS and AndroidVPS Preview brand labels identical in both languages without disabling translation lint.
 - Resolve the localized MCP token label from the Android context when the button is pressed, so Compose compilation succeeds.
 
 ## Interactive Debian terminal (2026-12-12 UTC)
