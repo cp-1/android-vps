@@ -32,7 +32,9 @@ private fun pageGuide(page: AppPage): Guide = when (page) {
         steps = listOf(
             "Buka layanan untuk melihat status dan log. Gunakan Start, Stop, atau Restart sesuai kebutuhan.",
             "Di Runtimes, pasang runtime yang dibutuhkan proyek. Pilih Set default jika ingin menjadikannya bawaan.",
-            "Di Databases, jalankan MariaDB sebelum membuat database atau pengguna. Salin detail koneksi hanya ke proyek yang membutuhkannya.",
+            "Di Runtimes → PHP → PHP Extensions, pilih versi untuk melihat modul CLI dan FPM. Restart PHP-FPM dari Processes setelah mengubah FPM.",
+            "Di Databases, buka Manage databases untuk melihat tabel baca-saja. Save recovery point menyimpan salinan sebelum perubahan.",
+            "Drop wajib menyimpan titik pemulihan dulu. Tab Recovery hanya memulihkan database yang belum ada.",
             "Di Schedules, simpan jadwal, jalankan sekali untuk tes, lalu cek log hasilnya.",
         ),
         tip = "Jangan hapus runtime yang dipakai proyek aktif. Backup data sebelum menghapus database.",

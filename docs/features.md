@@ -26,6 +26,7 @@ Status legend: **Working** · **Beta** · **Planned**
 | nginx on port 8080 | Working | Ports below 1024 are unavailable |
 | PHP-FPM + SQLite | Working | PHP 8.2 from Debian by default |
 | PHP multi-version | Working | Sury repository, 8.1–8.6 catalog |
+| PHP Extensions | Working | Per-version CLI/FPM config and supported optional modules |
 | PHP default switching | Working | Rebuilds the stable socket link |
 | Composer | Working | Checksum-verified install with every PHP version |
 | Node demo on port 3000 | Working | Serves a small JSON status page |
@@ -78,6 +79,8 @@ Status legend: **Working** · **Beta** · **Planned**
 | --- | --- | --- |
 | Install MariaDB | Working | Optional during stack install |
 | Install PostgreSQL | Working | Starts with the server, local `avps` superuser |
+| MariaDB table browser | Read-only | Bounded sample, no editing or SQL console |
+| MariaDB recovery points | Working | Local dump before panel drop; restore only to a missing schema |
 | Create database/user | Working | Services → Databases |
 | Connection details + copy | Working | Generated password, loopback by default |
 | Backup/restore | Working | Settings → Backups & projects |

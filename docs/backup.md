@@ -3,6 +3,9 @@
 AndroidVPS can archive every project into one `.tar.gz` and restore it later. Settings →
 **Backups & projects** has both actions.
 
+For a single MariaDB database, use [the local recovery panel](mariadb-recovery.md).
+Its checkpoints are separate from exported archives and do not replace an external backup.
+
 ## What is in a backup
 
 - App-storage project folders under `/root/projects/<slug>` and registered shared-storage

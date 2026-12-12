@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -32,6 +35,7 @@ data class DatabaseState(
     val message: String? = null,
     val error: String? = null,
     val log: List<String> = emptyList(),
+    val recoveryPoints: List<MariaDbPoint> = emptyList(),
 )
 
 /**
@@ -45,6 +49,9 @@ class DatabaseManager(
 ) {
     private val _state = MutableStateFlow(DatabaseState(installed = installed()))
     val state: StateFlow<DatabaseState> = _state.asStateFlow()
+
+    private val operations = Mutex()
+    private val recovery = MariaDbRecovery(paths, proot)
 
     private val secrets by lazy {
         val key = MasterKey.Builder(ctx)
@@ -65,11 +72,15 @@ class DatabaseManager(
 
     fun installed(): Boolean = File(paths.rootfs, "usr/sbin/mariadbd").exists()
 
-    suspend fun refresh(): Unit = withContext(Dispatchers.IO) {
+    suspend fun refresh(): Unit = operations.withLock {
+        withContext(Dispatchers.IO) { refreshLocked() }
+    }
+
+    private fun refreshLocked() {
         val installed = installed()
         if (!installed) {
-            _state.value = DatabaseState(installed = false, credentials = loadCredentials())
-            return@withContext
+            _state.value = DatabaseState(installed = false, credentials = loadCredentials(), recoveryPoints = recovery.points())
+            return
         }
         _state.value = _state.value.copy(installed = true, busy = true, error = null)
         var failure: String? = null
@@ -88,19 +99,30 @@ class DatabaseManager(
             running = code == 0,
             databases = if (code == 0) databases else _state.value.databases,
             credentials = loadCredentials(),
+            recoveryPoints = recovery.points(),
             busy = false,
             error = if (code == 0) null else failure ?: "MariaDB is not running.",
         )
     }
 
     suspend fun create(name: String, user: String, password: String): String? =
-        withContext(Dispatchers.IO) {
+        operations.withLock { createLocked(name, user, password) }
+
+    private suspend fun createLocked(name: String, user: String, password: String): String? =
+        withContext(Dispatchers.IO + NonCancellable) {
             val db = name.trim()
             val dbUser = user.trim()
-            if (!validName(db)) return@withContext "Use letters, digits and _ (max 32)."
-            if (!validName(dbUser)) return@withContext "User must be letters, digits and _ (max 32)."
-            if (password.length < 8) return@withContext "Use a password with at least 8 characters."
-            if (_state.value.databases.any { it == db }) return@withContext "Database $db already exists."
+            val invalid = when {
+                !validName(db) || db.lowercase() in systemDatabases -> "Use letters, digits and _ (max 32), not a system database name."
+                !validName(dbUser) -> "User must be letters, digits and _ (max 32)."
+                password.length < 8 || password.any { it.isISOControl() } -> "Use at least 8 characters with no control characters."
+                _state.value.databases.any { it == db } -> "Database $db already exists."
+                else -> null
+            }
+            if (invalid != null) {
+                _state.value = _state.value.copy(error = invalid, message = null)
+                return@withContext invalid
+            }
 
             _state.value = _state.value.copy(busy = true, error = null, message = null)
             val escapedPassword = password.replace("\\", "\\\\").replace("'", "''")
@@ -122,7 +144,7 @@ class DatabaseManager(
                     message = "Created $db.",
                     log = log.takeLast(12),
                 )
-                refresh()
+                refreshLocked()
                 null
             } else {
                 _state.value = _state.value.copy(
@@ -134,37 +156,42 @@ class DatabaseManager(
             }
         }
 
-    suspend fun drop(name: String): String? = withContext(Dispatchers.IO) {
-        if (!validName(name)) return@withContext "Invalid database name."
-        val credentials = loadCredentials().firstOrNull { it.name == name }
-        _state.value = _state.value.copy(busy = true, error = null, message = null)
-        val sql = buildString {
-            appendLine("DROP DATABASE IF EXISTS `$name`;")
-            if (credentials != null) {
-                appendLine("DROP USER IF EXISTS '${credentials.user}'@'localhost';")
-            }
-            appendLine("FLUSH PRIVILEGES;")
-        }
-        var failure: String? = null
-        val log = mutableListOf<String>()
-        val code = runSql(sql, lines = log) { failure = it }
-        if (code == 0) {
-            saveCredentials(loadCredentials().filterNot { it.name == name })
+    suspend fun checkpoint(name: String) = protect {
+        val point = recovery.create(name)
+        "Recovery point saved for ${point.database}."
+    }
+
+    suspend fun drop(name: String) = protect {
+        val point = recovery.drop(name)
+        "Removed ${point.database}. Its recovery point and existing database user were kept."
+    }
+
+    suspend fun restore(id: String) = protect {
+        val point = recovery.restore(id)
+        "Restored ${point.database}."
+    }
+
+    private suspend fun protect(action: () -> String): Unit = operations.withLock {
+        // A confirmed operation must finish reporting even if the user leaves the screen.
+        withContext(Dispatchers.IO + NonCancellable) {
+            _state.value = _state.value.copy(busy = true, error = null, message = null)
+            val result = runCatching(action)
+            refreshLocked()
             _state.value = _state.value.copy(
+                recoveryPoints = recovery.points(),
                 busy = false,
-                message = "Removed $name.",
-                log = log.takeLast(12),
+                message = result.getOrNull(),
+                error = result.exceptionOrNull()?.message ?: _state.value.error,
             )
-            refresh()
-            null
-        } else {
-            _state.value = _state.value.copy(
-                busy = false,
-                error = failure ?: "MariaDB rejected the statement.",
-                log = log.takeLast(12),
-            )
-            _state.value.error
         }
+    }
+
+    suspend fun tables(name: String): List<String> = operations.withLock {
+        withContext(Dispatchers.IO) { recovery.tables(name) }
+    }
+
+    suspend fun preview(name: String, table: String): MariaDbPreview = operations.withLock {
+        withContext(Dispatchers.IO) { recovery.preview(name, table) }
     }
 
     fun generatePassword(): String {
@@ -195,8 +222,9 @@ class DatabaseManager(
         -1
     }
 
-    private fun validName(value: String): Boolean =
-        value.length in 1..32 && value.all { it.isLetterOrDigit() || it == '_' }
+    private val systemDatabases = setOf("mysql", "sys", "information_schema", "performance_schema")
+
+    private fun validName(value: String): Boolean = value.matches(Regex("[A-Za-z0-9_]{1,32}"))
 
     private fun loadCredentials(): List<DatabaseCredentials> = runCatching {
         val raw = secrets.getString("databases", "").orEmpty()

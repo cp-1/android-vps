@@ -138,7 +138,7 @@ fun AppRoot(controller: ServerController) {
                     onServices = { choosePage(AppPage.SERVICES) },
                     onTunnel = { choosePage(AppPage.TUNNEL) },
                 )
-                AppPage.SERVICES -> ServicesScreen(state, controller)
+                AppPage.SERVICES -> ServicesScreen(state, controller, allowBack = !drawer.isOpen)
                 AppPage.PROJECTS -> ProjectsScreen(state, controller)
                 AppPage.TERMINAL -> TerminalScreen(controller)
                 AppPage.TUNNEL -> TunnelScreen(state, controller)

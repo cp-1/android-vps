@@ -5,6 +5,14 @@ runs at a time; the log panel shows the installer output.
 
 ## PHP
 
+To manage extensions, open **Services → Runtimes → PHP → PHP Extensions** and select an
+installed version. CLI and FPM are reported separately. The panel can install supported
+packages from the configured APT sources and enable or disable supported optional
+extensions per runtime. Installing a Debian package may enable it for both runtimes.
+The FPM column reads the configuration on disk, not the memory of the existing
+worker. For PHP sites, stop and start the appropriate FPM service under **Processes**
+after a change. Other extensions still require the Terminal.
+
 - Versions: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6 (Sury repository for bookworm).
 - The Debian stack installs 8.2 first. Add others as needed.
 - Each version has its own FPM pool and listens on `/run/php/php<version>-fpm.sock`.
@@ -84,6 +92,8 @@ The import line lets project sites live in `/etc/caddy/conf.d/`.
 
 ## MariaDB
 
+See [MariaDB table browser and recovery](mariadb-recovery.md) for per-database checkpoints.
+
 - Install from Runtimes or check the box during stack installation.
 - Bound to `127.0.0.1:3306`.
 - `innodb_use_native_aio=0` is required under proot.
@@ -91,7 +101,7 @@ The import line lets project sites live in `/etc/caddy/conf.d/`.
 - The installer creates a local `avps` admin user. Its credentials live in
   `/root/.avps/mariadb.cnf` (mode 600) because Debian's `unix_socket` root login cannot
   see proot's fake uid 0.
-- **Services → Databases** creates and drops application databases and users, generates
+- **Services → Databases** creates application databases and their users, generates
   passwords, and copies a ready-to-use connection URL.
 
 ```sh

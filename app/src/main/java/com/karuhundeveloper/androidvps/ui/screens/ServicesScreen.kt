@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,8 +76,15 @@ import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
 
 @Composable
-fun ServicesScreen(state: ServerState, controller: ServerController) {
+fun ServicesScreen(state: ServerState, controller: ServerController, allowBack: Boolean = true) {
     var mode by rememberSaveable { mutableIntStateOf(0) }
+    var phpExtensionsOpen by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler(enabled = allowBack && phpExtensionsOpen) { phpExtensionsOpen = false }
+    if (phpExtensionsOpen) {
+        PhpExtensionsScreen(controller, onBack = { phpExtensionsOpen = false })
+        return
+    }
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -86,7 +94,7 @@ fun ServicesScreen(state: ServerState, controller: ServerController) {
         }
         when (mode) {
             0 -> ServicesList(state, controller)
-            1 -> RuntimesList(controller)
+            1 -> RuntimesList(controller, onPhpExtensions = { phpExtensionsOpen = true })
             2 -> DatabasesList(state, controller)
             else -> SchedulesSection(state, controller)
         }
@@ -226,7 +234,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
 }
 
 @Composable
-private fun RuntimesList(controller: ServerController) {
+private fun RuntimesList(controller: ServerController, onPhpExtensions: () -> Unit) {
     val runtimes by controller.runtimes.state.collectAsStateWithLifecycle()
     val busy by controller.runtimes.busy.collectAsStateWithLifecycle()
     val log by controller.runtimes.log.collectAsStateWithLifecycle()
@@ -258,6 +266,7 @@ private fun RuntimesList(controller: ServerController) {
                 entries = runtimes.filter { it.kind == kind },
                 busyId = busy,
                 controller = controller,
+                onPhpExtensions = onPhpExtensions,
             )
         }
         if (log.isNotEmpty()) {
@@ -291,6 +300,7 @@ private fun RuntimeCard(
     entries: List<RuntimeUi>,
     busyId: String?,
     controller: ServerController,
+    onPhpExtensions: () -> Unit,
 ) {
     val busy = busyId != null
     val default = controller.runtimes.defaultVersion(kind)
@@ -355,6 +365,10 @@ private fun RuntimeCard(
                     Text("Remove", style = MaterialTheme.typography.labelSmall, color = Danger)
                 }
             }
+        }
+
+        if (kind == RuntimeKind.PHP && entries.isNotEmpty()) {
+            TextButton(onClick = onPhpExtensions) { Text("PHP Extensions", color = Accent) }
         }
 
         if (available.isNotEmpty()) {

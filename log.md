@@ -1,5 +1,12 @@
 # AndroidVPS fork change log
 
+## PHP Extensions and MariaDB recovery (2026-12-12 UTC)
+
+- Added a PHP Extensions subpage with installed version selection, separate CLI and FPM inventory, and package or configuration actions for supported optional extensions.
+- Added a bounded read-only MariaDB table browser and manual recovery points. Before a panel drop, a database dump must be written and synced; database users and grants are kept.
+- Restore checks the recovery checksum and recreates the original schema only if its name is free. A failed import is reported without deleting the recovery point.
+- Documented the local storage, external-writer, and FPM restart limits. APK build workflow remains unchanged.
+
 ## Settings and Terminal cleanup (2026-12-12 UTC)
 
 - Replaced the long Settings scroll with nine focused subpages. Backup, restore and manifest import/export share one data page; SSH, MCP, updates and Debian removal have separate destinations.

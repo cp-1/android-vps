@@ -110,6 +110,16 @@ Settings opens a short menu. Choose **Backups & projects** for archives or the p
 **SSH** or **MCP** for remote access, and **Debian storage** for removal. The app keeps updates,
 diagnostics, web server, device, and license information on their own pages.
 
+## MariaDB and PHP
+
+**Services → Databases → Manage databases** has a read-only table browser and local
+recovery points. Dropping a database requires a saved point first; restoring a point
+does not overwrite an existing database. [MariaDB recovery guide](docs/mariadb-recovery.md).
+
+**Services → Runtimes → PHP → PHP Extensions** shows CLI and FPM separately for each
+installed version and manages supported optional modules. After changing FPM, restart
+its service under **Processes**. [PHP runtime guide](docs/runtimes.md#php).
+
 ## Backups and restore
 
 Open **Settings → Backups & projects** and choose:

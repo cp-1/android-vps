@@ -6,8 +6,11 @@
 | --- | --- | --- |
 | Layanan | Pilih proses yang diperlukan dan jalankan, hentikan, atau restart. | Lihat status dan log saat proses keluar. |
 | **Runtimes** | Pasang versi yang dibutuhkan proyek. Gunakan **Set default** jika perlu. | Buka proyek dan pastikan versi runtime yang dipilih sesuai. |
-| **Databases** | Jalankan MariaDB, lalu buat database dan pengguna proyek. | Pakai detail koneksi di aplikasi yang membutuhkannya. Jangan gunakan akun admin untuk proyek. |
+| **Databases** | Jalankan MariaDB, lalu buka **Manage databases**. | Buat database, lihat tabel baca-saja, dan simpan atau pulihkan titik pemulihan. Lihat [cara pemulihan MariaDB](../mariadb-recovery.md). |
 | **Schedules** | Buat jadwal, lalu tes sekali sebelum membiarkannya aktif. | Baca waktu eksekusi dan log pekerjaan. |
+
+Untuk PHP, buka **Runtimes → PHP → PHP Extensions**. Pilih versi lalu cek kolom CLI
+versus FPM. Untuk situs, restart PHP-FPM lewat **Processes** setelah mengubah FPM.
 
 Hentikan layanan yang tidak dipakai untuk mengurangi beban perangkat. Backup database sebelum
 menghapus data. Jangan hapus versi runtime yang masih dipakai proyek aktif.
