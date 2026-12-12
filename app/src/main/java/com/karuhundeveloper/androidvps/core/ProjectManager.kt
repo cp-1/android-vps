@@ -811,33 +811,46 @@ class ProjectManager(
      * Running processes are stopped and generated configs are rewritten. Returns an error
      * message, or null on success.
      */
-    fun importManifest(text: String): String? {
-        if (!rootfs.installed) return "Install Debian first."
+    internal fun backupManifestProjects(text: String): List<Project> =
+        checkedManifest(text, allowEmpty = true)
+
+    fun importManifest(text: String): String? = importManifest(text, allowEmpty = false)
+
+    internal fun importBackupManifest(text: String): String? = importManifest(text, allowEmpty = true)
+
+    private fun checkedManifest(text: String, allowEmpty: Boolean): List<Project> {
+        check(rootfs.installed) { "Install Debian first." }
         val imported = runCatching { parse(text) }
-            .getOrElse { return "That file is not a valid AndroidVPS manifest." }
-        if (imported.isEmpty()) return "The manifest has no projects."
-        if (imported.any { it.name.isBlank() || it.slug.isBlank() }) {
-            return "The manifest has a project without a name or folder."
+            .getOrElse { throw IllegalArgumentException("That file is not a valid AndroidVPS manifest.", it) }
+        require(allowEmpty || imported.isNotEmpty()) { "The manifest has no projects." }
+        require(imported.none { it.name.isBlank() || it.slug.isBlank() }) {
+            "The manifest has a project without a name or folder."
         }
-        if (imported.map { it.slug }.distinct().size != imported.size) {
-            return "The manifest has duplicate project folders."
+        require(imported.map { it.slug }.distinct().size == imported.size) {
+            "The manifest has duplicate project folders."
         }
-        if (imported.any { !it.slug.matches(SLUG_PATTERN) }) {
-            return "The manifest has an invalid project folder name."
+        require(imported.none { !it.slug.matches(SLUG_PATTERN) }) {
+            "The manifest has an invalid project folder name."
         }
-        if (imported.any { it.path != guestProjectPath(it.slug, it.storage) }) {
-            return "The manifest points a project outside the project folders."
+        require(imported.none { it.path != guestProjectPath(it.slug, it.storage) }) {
+            "The manifest points a project outside the project folders."
         }
-        if (imported.any { it.storage == ProjectStorage.SHARED } && !sharedStorageReady()) {
-            return "This manifest uses shared storage. Allow all-files access in Settings → Projects first."
+        require(sharedStorageReady() || imported.none { it.storage == ProjectStorage.SHARED }) {
+            "This manifest uses shared storage. Allow all-files access in Settings → Projects first."
         }
         val ports = imported.filter { it.mode != ProjectMode.SUPERVISOR }.map { it.port }
-        if (ports.any { it !in 1024..65535 || it in RESERVED_PORTS }) {
-            return "The manifest has an invalid or reserved port."
+        require(ports.none { it !in 1024..65535 || it in RESERVED_PORTS }) {
+            "The manifest has an invalid or reserved port."
         }
-        if (ports.distinct().size != ports.size) {
-            return "Two projects in the manifest use the same port."
-        }
+        require(ports.distinct().size == ports.size) { "Two projects in the manifest use the same port." }
+        return imported
+    }
+
+    private fun importManifest(text: String, allowEmpty: Boolean): String? {
+        val imported = runCatching { checkedManifest(text, allowEmpty) }
+            .getOrElse { return it.message ?: "Invalid project manifest." }
+        // A database-only archive must not replace projects already on the destination.
+        if (imported.isEmpty()) return null
 
         for (project in _projects.value) {
             if (project.enabled && project.hasProcess) onStopService?.invoke(project.serviceId)
