@@ -16,8 +16,8 @@ Status legend: **Working** · **Beta** · **Planned**
 | Terminal with a real PTY | Working | `script` + bash, ANSI colours and styles |
 | Terminal IME layout | Working | Keyboard sits above the input |
 | Terminal keys and font | Working | Ctrl C/D/Z/L, Tab, Esc, arrows, Home/End, PgUp/PgDn, paste, 9–22 sp |
-| Terminal copy and scrollback | Working | Copy the whole transcript; follows output at the bottom |
-| Full reset | Working | Deletes the rootfs and every project |
+| Terminal copy and scrollback | Working | Copy or clear the buffer, pause auto-scroll, and jump to latest |
+| Full reset | Working | Settings → Debian storage; deletes the rootfs and projects stored inside Debian |
 
 ## Web stack
 
@@ -80,7 +80,7 @@ Status legend: **Working** · **Beta** · **Planned**
 | Install PostgreSQL | Working | Starts with the server, local `avps` superuser |
 | Create database/user | Working | Services → Databases |
 | Connection details + copy | Working | Generated password, loopback by default |
-| Backup/restore | Working | Part of Settings → Backups |
+| Backup/restore | Working | Settings → Backups & projects |
 
 ## Operations
 
@@ -88,7 +88,7 @@ Status legend: **Working** · **Beta** · **Planned**
 | --- | --- | --- |
 | Disk usage per project | Working | `du` inside Debian; total in the Projects header |
 | Log rotation | Working | 2 MB per file, one `.1` kept |
-| Manifest export/import | Working | Settings → Projects, JSON |
+| Manifest export/import | Working | Settings → Backups & projects → Project manifest (JSON) |
 | Project backup | Working | `.tar.gz` with manifest, MariaDB dumps, and shared projects |
 | Restore | Working | Validates paths, merges files, reimports the manifest |
 | Scheduled jobs | Working | Services → Schedules, backed by Debian cron |
@@ -104,7 +104,7 @@ Status legend: **Working** · **Beta** · **Planned**
 | In-app update check | Working | GitHub Releases API, APK download and installer |
 | Changelog viewer | Working | Fetched from GitHub, bundled fallback |
 | Diagnostics export | Working | Share activity and service logs |
-| MCP server | Working | Settings → MCP server, HTTP JSON-RPC, bearer token, opt-in shell tool |
+| MCP server | Working | Settings → MCP, HTTP JSON-RPC, bearer token, opt-in shell tool |
 | Crash reporting | Not planned | No telemetry by design |
 
 ## Known limits

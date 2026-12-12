@@ -52,8 +52,9 @@ private fun pageGuide(page: AppPage): Guide = when (page) {
         steps = listOf(
             "Selesaikan instalasi Debian di Home sebelum membuka Terminal.",
             "Coba pwd dan ls untuk memastikan folder sebelum menjalankan perintah lain.",
-            "Pakai tombol Ctrl, panah, dan Paste untuk navigasi. Gunakan A- dan A+ untuk ukuran teks.",
-            "Pilih sebagian output atau salin seluruh transkrip sebelum menutup sesi.",
+            "Pakai Ctrl+C, Tab, dan panah. Untuk pintasan tambahan, pilih Show extra keys di menu ⋮.",
+            "Menu ⋮ juga berisi Paste into command, ukuran teks, dan salin transkrip.",
+            "Gulir untuk membaca riwayat, lalu ketuk Jump to latest untuk mengikuti output baru.",
         ),
         tip = "Restart sesi mengganti shell aktif. Periksa perintah yang ditempel dan jangan bagikan token dari log.",
     )
@@ -71,12 +72,12 @@ private fun pageGuide(page: AppPage): Guide = when (page) {
         intro = "Atur perangkat, kelola manifest dan backup, serta periksa konfigurasi akses.",
         steps = listOf(
             "Di Device, cek pengaturan baterai jika layanan berhenti saat layar mati.",
-            "Di Backups, pilih Full backup untuk menyertakan database, atau Back up projects only untuk file dan manifest.",
+            "Di Backups & projects, pilih Full backup untuk menyertakan database, atau Back up projects only untuk file dan manifest.",
             "Simpan backup di luar aplikasi. Pulihkan hanya arsip tepercaya dan cek konfirmasi sebelum menimpa data.",
-            "Di Projects, Export hanya membuat manifest konfigurasi, bukan salinan file proyek.",
+            "Di Backups & projects, bagian Project manifest mengekspor konfigurasi saja, bukan file proyek.",
             "Biarkan SSH atau MCP mati jika tidak digunakan. Di Updates, lihat Changelog sebelum mengganti versi.",
         ),
-        tip = "Remove Debian menghapus data di Debian. Pastikan backup eksternal tersedia dan bisa dibaca dulu.",
+        tip = "Remove Debian ada di Debian storage. Verifikasi backup eksternal sebelum menghapus data Debian.",
     )
 }
 

@@ -1,18 +1,20 @@
 # Settings
 
-**Fungsi:** pengaturan HP, data proyek, backup, akses jarak jauh, dan versi aplikasi.
+**Fungsi:** pengaturan AndroidVPS dibagi menjadi halaman khusus. Buka **Settings** dari sidebar,
+pilih salah satu kategori, dan gunakan panah kembali untuk kembali ke daftar.
 
-1. **Device:** cek optimasi baterai saat proses berhenti dalam kondisi layar terkunci. Izin baterai
-   membantu, tetapi tidak menjamin Android tidak akan menghentikan proses.
-2. **Projects:** **Export** menyimpan manifest konfigurasi saja, bukan source code atau database.
-3. **Backups:** **Full backup** menyertakan database yang dikonfigurasi dan harus berjalan.
-   **Back up projects only** tidak mengambil isi database. Simpan hasilnya di luar aplikasi.
-4. **Restore:** gunakan arsip tepercaya. Beri izin penyimpanan bila arsip berisi proyek bersama.
-   Konfirmasi hanya setelah siap mengganti file yang sama namanya atau data MariaDB.
-5. **Remote access / MCP server:** biarkan mati jika tidak dibutuhkan. Jangan bagikan token atau
-   buka endpoint MCP ke internet.
-6. **Updates:** baca **Changelog** sebelum mengganti versi. Paket dengan tanda tangan berbeda tidak
-   bisa dipasang sebagai update langsung.
+| Halaman | Cara pakai |
+| --- | --- |
+| **Device** | Cek optimasi baterai bila layanan berhenti ketika layar mati. Pengecualian baterai membantu, tetapi Android masih bisa menghentikan proses. |
+| **Server diagnostics** | Lihat alamat lokal dan ekspor log jika perlu memeriksa masalah. Periksa log sebelum membagikannya. |
+| **Web server** | Pilih nginx atau Caddy. Caddy harus diinstal dari **Services → Runtimes** dahulu. |
+| **Backups & projects** | Pilih **Full backup** untuk proyek dan database yang dikonfigurasi, atau **Back up projects only** untuk file proyek dan manifest saja. Bagian manifest menyediakan ekspor/impor JSON tanpa file proyek. |
+| **SSH** | Atur server SSH, port, dan kunci akses. Matikan jika tidak digunakan. |
+| **MCP** | Kelola MCP secara terpisah. Matikan jika tidak digunakan dan jangan bagikan token atau buka endpoint ke internet. |
+| **Updates** | Periksa versi dan baca **Changelog** sebelum memperbarui. Tanda tangan APK yang berbeda tidak bisa dipasang sebagai update langsung. |
+| **About** | Lihat versi dan informasi lisensi. |
+| **Debian storage** | **Remove Debian** menghapus data di lingkungan Debian. Verifikasi bahwa backup eksternal bisa dibaca sebelum melanjutkan. |
 
-**Remove Debian** menghapus data di dalam lingkungan Debian. Verifikasi backup eksternal sebelum
-menghapusnya. Rujukan: [backup dan restore](../backup.md), [batas Android](../android.md).
+Simpan backup di luar aplikasi. **Restore** hanya untuk arsip tepercaya: file yang namanya sama
+dan data dalam database yang diarsipkan bisa tertimpa. Beri izin penyimpanan jika arsip berisi
+proyek bersama. Lihat [backup dan restore](../backup.md) dan [batas Android](../android.md).

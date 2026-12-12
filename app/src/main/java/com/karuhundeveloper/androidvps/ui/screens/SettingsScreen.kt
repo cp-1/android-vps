@@ -7,9 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +27,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -40,15 +48,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -84,8 +95,24 @@ import java.io.File
 private const val PHANTOM_COMMAND =
     "adb shell device_config put activity_manager max_phantom_processes 2147483647"
 
+
+private enum class SettingsPage(val title: String, val description: String) {
+    DEVICE("Device", "Battery optimization and Android background limits"),
+    SERVER("Server diagnostics", "Local address and diagnostic logs"),
+    BACKUPS("Backups & projects", "Backup, restore, and import or export the project manifest"),
+    SSH("SSH", "Configure remote shell access and authorized keys"),
+    MCP("MCP", "Manage the optional MCP endpoint and token"),
+    WEB("Web server", "Choose nginx or Caddy"),
+    UPDATES("Updates", "Check for new versions and read the changelog"),
+    ABOUT("About", "App version and open-source licenses"),
+    DEBIAN("Debian storage", "Manage the Debian installation and its data"),
+}
+
 @Composable
-fun SettingsScreen(state: ServerState, controller: ServerController) {
+fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: Boolean = true) {
+    var pageKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val page = SettingsPage.entries.firstOrNull { it.name == pageKey }
+    BackHandler(enabled = allowBack && page != null) { pageKey = null }
     val context = LocalContext.current
     val power = context.getSystemService(PowerManager::class.java)
     var ignoring by remember {
@@ -229,7 +256,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController) {
             onDismissRequest = { pendingRestore = null },
             title = { Text("Restore this backup?") },
             text = {
-                Text("Matching project files and MariaDB tables can be overwritten. Only restore a backup you trust.")
+                Text("Matching files and data in the archived databases can be overwritten. Only restore a backup you trust.")
             },
             confirmButton = {
                 TextButton(onClick = { pendingRestore = null; restoreBackup(uri) }) { Text("Restore") }
@@ -296,590 +323,614 @@ fun SettingsScreen(state: ServerState, controller: ServerController) {
         ignoring = power.isIgnoringBatteryOptimizations(context.packageName)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        ScreenTitle("Settings", "Keep the server alive and manage its storage.")
-
-        SectionHeader("Device")
-        Panel {
-            Text("Battery optimization", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (ignoring) {
-                    "Exempt. Android will not freeze the server when the screen is off."
-                } else {
-                    "Not exempt. Some phones stop background processes after a while."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-            )
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                Uri.parse("package:${context.packageName}"),
-                            )
-                        )
-                    }
-                },
-                enabled = !ignoring,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
-            ) {
-                Text(if (ignoring) "Already exempt" else "Request exemption")
-            }
-        }
-
-        Panel {
-            Text("Phantom process killer", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Android 12+ may kill child processes with signal 9 when more than 32 are running. If services die without a log, raise the limit once from a computer with ADB:",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-            )
-            Spacer(Modifier.height(10.dp))
+    Column(Modifier.fillMaxSize()) {
+        if (page != null) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(SurfaceRaised)
-                    .padding(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    PHANTOM_COMMAND,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                    color = TextPrimary,
-                )
-                Spacer(Modifier.width(8.dp))
-                TextButton(onClick = { copy(context, PHANTOM_COMMAND) }) {
-                    Text("Copy", color = Accent)
+                IconButton(onClick = { pageKey = null }) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to settings")
                 }
+                Text("All settings", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
             }
+            HorizontalDivider(color = Line)
         }
-
-        SectionHeader("Server")
-        Panel {
-            Row {
-                Column(Modifier.weight(1f)) {
-                    Text("Local address", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Text(
-                        state.localIp?.let { "http://$it:8080" } ?: "Not connected to Wi-Fi",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                    )
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            TextButton(
-                onClick = {
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "AndroidVPS diagnostics")
-                        putExtra(Intent.EXTRA_TEXT, controller.exportLogs())
-                    }
-                    runCatching {
-                        context.startActivity(Intent.createChooser(intent, "Export logs"))
-                    }
-                },
+        key(page) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text("Export logs", color = Accent)
-            }
-        }
+                if (page == null) {
+                    ScreenTitle("Settings", "Choose what you want to manage.")
+                    SettingsIndex { pageKey = it.name }
+                } else {
+                    ScreenTitle(page.title, page.description)
+                }
+                when (page) {
+                    null -> Unit
+                    SettingsPage.DEVICE -> {
+                        Panel {
+                            Text("Battery optimization", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                if (ignoring) {
+                                    "Exempt from battery optimization. Android may still stop background processes."
+                                } else {
+                                    "Not exempt. Some phones stop background processes after a while."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                                Uri.parse("package:${context.packageName}"),
+                                            )
+                                        )
+                                    }
+                                },
+                                enabled = !ignoring,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
+                            ) {
+                                Text(if (ignoring) "Already exempt" else "Request exemption")
+                            }
+                        }
 
-        SectionHeader("Projects")
-        Panel {
-            Text("Project manifest", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Export the project list — name, runtime, port, command and web root — as JSON, or import it on another install. Project files are not included.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-            )
-            Spacer(Modifier.height(6.dp))
-            Row {
-                TextButton(onClick = { exportManifest.launch("androidvps-projects.json") }) {
-                    Text("Export", color = Accent)
-                }
-                TextButton(
-                    onClick = { importManifest.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                ) {
-                    Text("Import", color = Accent)
-                }
-            }
-            manifestMessage?.let {
-                Spacer(Modifier.height(4.dp))
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-            }
-        }
-
-        SectionHeader("Backups")
-        Panel {
-            Text("Project backup", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Full backup includes projects and configured MariaDB/PostgreSQL databases. Projects-only backup works with database services stopped.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-            )
-            Spacer(Modifier.height(6.dp))
-            Row {
-                TextButton(onClick = { createBackup(includeDatabases = true) }, enabled = !backupBusy) {
-                    Text("Full backup", color = Accent)
-                }
-                TextButton(
-                    onClick = { pickRestore.launch(arrayOf("application/gzip", "application/x-gzip", "*/*")) },
-                    enabled = !backupBusy,
-                ) {
-                    Text("Restore", color = Accent)
-                }
-            }
-            TextButton(onClick = { createBackup(includeDatabases = false) }, enabled = !backupBusy) {
-                Text("Back up projects only", color = Accent)
-            }
-            if (backupBusy) {
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Accent,
-                    trackColor = TextSecondary.copy(alpha = 0.15f),
-                )
-            }
-            backupMessage?.let {
-                Spacer(Modifier.height(6.dp))
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Restoring merges files into the project folders and imports the archived manifest. Backups skip node_modules, vendor and .git, so reinstall dependencies if you restore onto a new install.",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-            )
-        }
-
-        SectionHeader("Remote access")
-        Panel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("SSH server", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Text(
-                        when {
-                            !sshInstalled -> "Install OpenSSH from Services → Runtimes first."
-                            state.sshEnabled -> "Listening on port ${state.sshPort}. Key auth is enabled."
-                            else -> "Installed but stopped."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                    )
-                }
-                Switch(
-                    checked = state.sshEnabled,
-                    onCheckedChange = { controller.setSshEnabled(it) },
-                    modifier = Modifier.semantics {
-                        contentDescription = "Enable SSH server"
-                    },
-                    enabled = sshInstalled,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = AccentInk,
-                        checkedTrackColor = Accent,
-                        uncheckedThumbColor = TextSecondary,
-                        uncheckedTrackColor = SurfaceRaised,
-                    ),
-                )
-            }
-            if (sshInstalled) {
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = portText,
-                    onValueChange = { raw -> portText = raw.filter { it.isDigit() }.take(5) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Port", color = TextSecondary) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Accent,
-                        unfocusedBorderColor = Line,
-                        focusedContainerColor = SurfaceRaised,
-                        unfocusedContainerColor = SurfaceRaised,
-                        cursorColor = Accent,
-                    ),
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Password sign-in", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                        Text(
-                            if (state.sshPasswordAuth) {
-                                "Allowed. Set a root password in the terminal with passwd."
-                            } else {
-                                "Disabled. Use a key in ~/.ssh/authorized_keys."
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary,
-                        )
-                    }
-                    Switch(
-                        checked = state.sshPasswordAuth,
-                        onCheckedChange = { controller.setSshPasswordAuth(it) },
-                        modifier = Modifier.semantics {
-                            contentDescription = "Allow SSH password sign-in"
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = AccentInk,
-                            checkedTrackColor = Accent,
-                            uncheckedThumbColor = TextSecondary,
-                            uncheckedTrackColor = SurfaceRaised,
-                        ),
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Allowed range: 1024–65535. Put your public key in ~/.ssh/authorized_keys.",
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
-                    )
-                    TextButton(
-                        onClick = { portText.toIntOrNull()?.let(controller::setSshPort) },
-                        enabled = (portText.toIntOrNull() ?: 0) in 1024..65535 &&
-                            portText.toIntOrNull() != state.sshPort,
-                    ) {
-                        Text("Apply", color = Accent)
-                    }
-                }
-            }
-        }
-
-        SectionHeader("MCP server")
-        Panel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("MCP server", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Text(
-                        when {
-                            !state.mcpEnabled -> "Off. Let AI clients manage projects and services over HTTP."
-                            state.mcpRunning -> "Listening on ${state.mcpEndpoint ?: "port ${state.mcpPort}"}."
-                            else -> "Enabled but not listening. Check the error below."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                    )
-                }
-                Switch(
-                    checked = state.mcpEnabled,
-                    onCheckedChange = { controller.setMcpEnabled(it) },
-                    modifier = Modifier.semantics {
-                        contentDescription = "Enable MCP server"
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = AccentInk,
-                        checkedTrackColor = Accent,
-                        uncheckedThumbColor = TextSecondary,
-                        uncheckedTrackColor = SurfaceRaised,
-                    ),
-                )
-            }
-            if (state.mcpEnabled) {
-                state.mcpEndpoint?.let { endpoint ->
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            endpoint,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                            color = Accent,
-                        )
-                        TextButton(onClick = { copy(context, endpoint, "MCP endpoint") }) {
-                            Text("Copy", color = TextSecondary)
+                        Panel {
+                            Text("Phantom process killer", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Android 12+ may kill child processes with signal 9 when more than 32 are running. If services die without a log, raise the limit once from a computer with ADB:",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(SurfaceRaised)
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    PHANTOM_COMMAND,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    color = TextPrimary,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                TextButton(onClick = { copy(context, PHANTOM_COMMAND) }) {
+                                    Text("Copy", color = Accent)
+                                }
+                            }
                         }
                     }
-                    Text(
-                        "MCP client URL. Add the bearer token below as an Authorization header.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
-                    )
-                }
-                state.mcpError?.let { error ->
-                    Spacer(Modifier.height(6.dp))
-                    Text(error, style = MaterialTheme.typography.labelSmall, color = Danger)
-                }
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = mcpPortText,
-                    onValueChange = { raw -> mcpPortText = raw.filter { it.isDigit() }.take(5) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Port", color = TextSecondary) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Accent,
-                        unfocusedBorderColor = Line,
-                        focusedContainerColor = SurfaceRaised,
-                        unfocusedContainerColor = SurfaceRaised,
-                        cursorColor = Accent,
-                    ),
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Allowed range: 1024–65535. Outbound connections are not affected.",
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
-                    )
-                    TextButton(
-                        onClick = { mcpPortText.toIntOrNull()?.let(controller::setMcpPort) },
-                        enabled = (mcpPortText.toIntOrNull() ?: 0) in 1024..65535 &&
-                            mcpPortText.toIntOrNull() != state.mcpPort,
-                    ) {
-                        Text("Apply", color = Accent)
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                ToggleRow(
-                    title = "Allow LAN access",
-                    detail = if (state.mcpAllowLan) {
-                        "Listening on all interfaces. Any device on the network needs the token."
-                    } else {
-                        "Loopback only. Use 127.0.0.1 from this phone or an ADB port forward."
-                    },
-                    checked = state.mcpAllowLan,
-                    description = "Allow MCP connections from the local network",
-                    onCheckedChange = { controller.setMcpAllowLan(it) },
-                )
-                Spacer(Modifier.height(10.dp))
-                ToggleRow(
-                    title = "Shell command tool",
-                    detail = if (state.mcpAllowShell) {
-                        "run_command can execute anything as root inside Debian. Keep the token private."
-                    } else {
-                        "Disabled. Management tools can still start and stop projects and services."
-                    },
-                    checked = state.mcpAllowShell,
-                    description = "Allow the MCP shell command tool",
-                    onCheckedChange = { controller.setMcpAllowShell(it) },
-                )
-                Spacer(Modifier.height(12.dp))
-                Text("Bearer token", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                Text(
-                    "Every request must send this token. Rotate it if you share the endpoint by mistake.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { copy(context, controller.mcpToken(), "MCP token") }) {
-                        Text("Copy token", color = Accent)
-                    }
-                    TextButton(
-                        onClick = {
-                            val token = controller.regenerateMcpToken()
-                            copy(context, token, "MCP token")
-                        },
-                    ) {
-                        Text("New token", color = TextSecondary)
-                    }
-                }
-                Text(
-                    "MCP runs while the AndroidVPS process is alive. Keep the server running to stay reachable when the app is in the background.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
-                )
-            }
-        }
-
-        SectionHeader("Web server")
-        Panel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("nginx", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Text(
-                        "Installed with the stack. Listens on port 8080.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                    )
-                }
-                RadioButton(
-                    selected = state.webServer == "nginx",
-                    onClick = { controller.setWebServer("nginx") },
-                    modifier = Modifier.semantics {
-                        contentDescription = "Use nginx as the web server"
-                    },
-                    colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = TextSecondary),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Caddy", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Text(
-                        if (caddyInstalled) {
-                            "Installed. Uses /etc/caddy/Caddyfile and port 8080."
-                        } else {
-                            "Install Caddy from Services → Runtimes to use it."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                    )
-                }
-                RadioButton(
-                    selected = state.webServer == "caddy",
-                    onClick = { controller.setWebServer("caddy") },
-                    modifier = Modifier.semantics {
-                        contentDescription = "Use Caddy as the web server"
-                    },
-                    enabled = caddyInstalled,
-                    colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = TextSecondary),
-                )
-            }
-        }
-
-        Panel {
-            Text("Debian root filesystem", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                when {
-                    state.installing -> "Working…"
-                    state.phase is Rootfs.Phase.Ready -> "Installed in app storage. Removing it deletes every file inside Debian."
-                    else -> "Not installed."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-            )
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = { confirmReset = true },
-                enabled = state.phase is Rootfs.Phase.Ready && !state.installing,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = SurfaceRaised,
-                    contentColor = Danger,
-                ),
-            ) {
-                Text("Remove Debian")
-            }
-        }
-
-        SectionHeader("Updates")
-        Panel {
-            Text(
-                "AndroidVPS ${updater.currentVersion}",
-                style = MaterialTheme.typography.titleMedium,
-                color = TextPrimary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                when {
-                    checking -> "Checking GitHub releases…"
-                    updateError != null -> updateError!!
-                    latest == null -> "No release found yet."
-                    hasUpdate -> "${latest.name} is available. You have ${updater.currentVersion}."
-                    else -> "You are on the latest release."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (updateError != null) Danger else TextSecondary,
-            )
-            if (hasUpdate && latest != null) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    buildString {
-                        append(latest.tag)
-                        latest.apk?.size?.takeIf { it > 0 }?.let {
-                            append(" · ")
-                            append("%.1f MB".format(it / 1024.0 / 1024.0))
+                    SettingsPage.SERVER -> {
+                        Panel {
+                            Row {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Local address", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(
+                                        state.localIp?.let { "http://$it:8080" } ?: "Not connected to Wi-Fi",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = TextSecondary,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            TextButton(
+                                onClick = {
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "AndroidVPS diagnostics")
+                                        putExtra(Intent.EXTRA_TEXT, controller.exportLogs())
+                                    }
+                                    runCatching {
+                                        context.startActivity(Intent.createChooser(intent, "Export logs"))
+                                    }
+                                },
+                            ) {
+                                Text("Export logs", color = Accent)
+                            }
                         }
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
-                )
-            }
-            if (downloading) {
-                Spacer(Modifier.height(12.dp))
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Accent,
-                    trackColor = TextSecondary.copy(alpha = 0.15f),
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Downloading ${(progress * 100).toInt()}%…",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = { checkForUpdates() },
-                enabled = !checking && !downloading,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SurfaceRaised, contentColor = Accent),
-            ) {
-                Text(if (checking) "Checking…" else "Check for updates")
-            }
-            if (hasUpdate && latest != null) {
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { downloadAndInstall(latest) },
-                    enabled = !downloading,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
-                ) {
-                    Text(if (downloading) "Downloading…" else "Download and install")
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { openChangelog() }) {
-                    Text("Changelog", color = Accent)
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse(
-                                        latest?.let {
-                                            "https://github.com/bayurifkialghifari/android-vps/releases/tag/${it.tag}"
-                                        } ?: "https://github.com/bayurifkialghifari/android-vps/releases",
-                                    ),
-                                ),
+                    }
+                    SettingsPage.BACKUPS -> {
+                        Panel {
+                            Text("Project backup", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Full backup includes projects and configured MariaDB/PostgreSQL databases. Projects-only backup works with database services stopped.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row {
+                                TextButton(onClick = { createBackup(includeDatabases = true) }, enabled = !backupBusy) {
+                                    Text("Full backup", color = Accent)
+                                }
+                                TextButton(
+                                    onClick = { pickRestore.launch(arrayOf("application/gzip", "application/x-gzip", "*/*")) },
+                                    enabled = !backupBusy,
+                                ) {
+                                    Text("Restore", color = Accent)
+                                }
+                            }
+                            TextButton(onClick = { createBackup(includeDatabases = false) }, enabled = !backupBusy) {
+                                Text("Back up projects only", color = Accent)
+                            }
+                            if (backupBusy) {
+                                Spacer(Modifier.height(8.dp))
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Accent,
+                                    trackColor = TextSecondary.copy(alpha = 0.15f),
+                                )
+                            }
+                            backupMessage?.let {
+                                Spacer(Modifier.height(6.dp))
+                                Text(it, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Restoring merges files into the project folders and imports the archived manifest. Backups skip node_modules, vendor and .git, so reinstall dependencies if you restore onto a new install.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
                             )
                         }
-                    },
-                ) {
-                    Text("GitHub", color = TextSecondary)
+                        SectionHeader("Project manifest")
+                        Panel {
+                            Text("Project manifest", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Export the project list — name, runtime, port, command and web root — as JSON, or import it on another install. Project files are not included.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row {
+                                TextButton(onClick = { exportManifest.launch("androidvps-projects.json") }) {
+                                    Text("Export", color = Accent)
+                                }
+                                TextButton(
+                                    onClick = { importManifest.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                                ) {
+                                    Text("Import", color = Accent)
+                                }
+                            }
+                            manifestMessage?.let {
+                                Spacer(Modifier.height(4.dp))
+                                Text(it, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                            }
+                        }
+                    }
+                    SettingsPage.SSH -> {
+                        Panel {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("SSH server", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(
+                                        when {
+                                            !sshInstalled -> "Install OpenSSH from Services → Runtimes first."
+                                            state.sshEnabled -> "Listening on port ${state.sshPort}. Key auth is enabled."
+                                            else -> "Installed but stopped."
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = TextSecondary,
+                                    )
+                                }
+                                Switch(
+                                    checked = state.sshEnabled,
+                                    onCheckedChange = { controller.setSshEnabled(it) },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Enable SSH server"
+                                    },
+                                    enabled = sshInstalled,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = AccentInk,
+                                        checkedTrackColor = Accent,
+                                        uncheckedThumbColor = TextSecondary,
+                                        uncheckedTrackColor = SurfaceRaised,
+                                    ),
+                                )
+                            }
+                            if (sshInstalled) {
+                                Spacer(Modifier.height(12.dp))
+                                OutlinedTextField(
+                                    value = portText,
+                                    onValueChange = { raw -> portText = raw.filter { it.isDigit() }.take(5) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Port", color = TextSecondary) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Accent,
+                                        unfocusedBorderColor = Line,
+                                        focusedContainerColor = SurfaceRaised,
+                                        unfocusedContainerColor = SurfaceRaised,
+                                        cursorColor = Accent,
+                                    ),
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Password sign-in", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                                        Text(
+                                            if (state.sshPasswordAuth) {
+                                                "Allowed. Set a root password in the terminal with passwd."
+                                            } else {
+                                                "Disabled. Use a key in ~/.ssh/authorized_keys."
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextSecondary,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = state.sshPasswordAuth,
+                                        onCheckedChange = { controller.setSshPasswordAuth(it) },
+                                        modifier = Modifier.semantics {
+                                            contentDescription = "Allow SSH password sign-in"
+                                        },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = AccentInk,
+                                            checkedTrackColor = Accent,
+                                            uncheckedThumbColor = TextSecondary,
+                                            uncheckedTrackColor = SurfaceRaised,
+                                        ),
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "Allowed range: 1024–65535. Put your public key in ~/.ssh/authorized_keys.",
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary,
+                                    )
+                                    TextButton(
+                                        onClick = { portText.toIntOrNull()?.let(controller::setSshPort) },
+                                        enabled = (portText.toIntOrNull() ?: 0) in 1024..65535 &&
+                                            portText.toIntOrNull() != state.sshPort,
+                                    ) {
+                                        Text("Apply", color = Accent)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    SettingsPage.MCP -> {
+                        Panel {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("MCP server", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(
+                                        when {
+                                            !state.mcpEnabled -> "Off. Let AI clients manage projects and services over HTTP."
+                                            state.mcpRunning -> "Listening on ${state.mcpEndpoint ?: "port ${state.mcpPort}"}."
+                                            else -> "Enabled but not listening. Check the error below."
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = TextSecondary,
+                                    )
+                                }
+                                Switch(
+                                    checked = state.mcpEnabled,
+                                    onCheckedChange = { controller.setMcpEnabled(it) },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Enable MCP server"
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = AccentInk,
+                                        checkedTrackColor = Accent,
+                                        uncheckedThumbColor = TextSecondary,
+                                        uncheckedTrackColor = SurfaceRaised,
+                                    ),
+                                )
+                            }
+                            if (state.mcpEnabled) {
+                                state.mcpEndpoint?.let { endpoint ->
+                                    Spacer(Modifier.height(12.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            endpoint,
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                            color = Accent,
+                                        )
+                                        TextButton(onClick = { copy(context, endpoint, "MCP endpoint") }) {
+                                            Text("Copy", color = TextSecondary)
+                                        }
+                                    }
+                                    Text(
+                                        "MCP client URL. Add the bearer token below as an Authorization header.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary,
+                                    )
+                                }
+                                state.mcpError?.let { error ->
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(error, style = MaterialTheme.typography.labelSmall, color = Danger)
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                OutlinedTextField(
+                                    value = mcpPortText,
+                                    onValueChange = { raw -> mcpPortText = raw.filter { it.isDigit() }.take(5) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Port", color = TextSecondary) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Accent,
+                                        unfocusedBorderColor = Line,
+                                        focusedContainerColor = SurfaceRaised,
+                                        unfocusedContainerColor = SurfaceRaised,
+                                        cursorColor = Accent,
+                                    ),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "Allowed range: 1024–65535. Outbound connections are not affected.",
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary,
+                                    )
+                                    TextButton(
+                                        onClick = { mcpPortText.toIntOrNull()?.let(controller::setMcpPort) },
+                                        enabled = (mcpPortText.toIntOrNull() ?: 0) in 1024..65535 &&
+                                            mcpPortText.toIntOrNull() != state.mcpPort,
+                                    ) {
+                                        Text("Apply", color = Accent)
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                ToggleRow(
+                                    title = "Allow LAN access",
+                                    detail = if (state.mcpAllowLan) {
+                                        "Listening on all interfaces. Any device on the network needs the token."
+                                    } else {
+                                        "Loopback only. Use 127.0.0.1 from this phone or an ADB port forward."
+                                    },
+                                    checked = state.mcpAllowLan,
+                                    description = "Allow MCP connections from the local network",
+                                    onCheckedChange = { controller.setMcpAllowLan(it) },
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                ToggleRow(
+                                    title = "Shell command tool",
+                                    detail = if (state.mcpAllowShell) {
+                                        "run_command can execute anything as root inside Debian. Keep the token private."
+                                    } else {
+                                        "Disabled. Management tools can still start and stop projects and services."
+                                    },
+                                    checked = state.mcpAllowShell,
+                                    description = "Allow the MCP shell command tool",
+                                    onCheckedChange = { controller.setMcpAllowShell(it) },
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Text("Bearer token", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                                Text(
+                                    "Every request must send this token. Rotate it if you share the endpoint by mistake.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { copy(context, controller.mcpToken(), "MCP token") }) {
+                                        Text("Copy token", color = Accent)
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            val token = controller.regenerateMcpToken()
+                                            copy(context, token, "MCP token")
+                                        },
+                                    ) {
+                                        Text("New token", color = TextSecondary)
+                                    }
+                                }
+                                Text(
+                                    "MCP runs while the AndroidVPS process is alive. Keep the server running to stay reachable when the app is in the background.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                )
+                            }
+                        }
+                    }
+                    SettingsPage.WEB -> {
+                        Panel {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("nginx", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(
+                                        "Installed with the stack. Listens on port 8080.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = TextSecondary,
+                                    )
+                                }
+                                RadioButton(
+                                    selected = state.webServer == "nginx",
+                                    onClick = { controller.setWebServer("nginx") },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Use nginx as the web server"
+                                    },
+                                    colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = TextSecondary),
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Caddy", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(
+                                        if (caddyInstalled) {
+                                            "Installed. Uses /etc/caddy/Caddyfile and port 8080."
+                                        } else {
+                                            "Install Caddy from Services → Runtimes to use it."
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = TextSecondary,
+                                    )
+                                }
+                                RadioButton(
+                                    selected = state.webServer == "caddy",
+                                    onClick = { controller.setWebServer("caddy") },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Use Caddy as the web server"
+                                    },
+                                    enabled = caddyInstalled,
+                                    colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = TextSecondary),
+                                )
+                            }
+                        }
+                    }
+                    SettingsPage.UPDATES -> {
+                        Panel {
+                            Text(
+                                "AndroidVPS ${updater.currentVersion}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                when {
+                                    checking -> "Checking GitHub releases…"
+                                    updateError != null -> updateError!!
+                                    latest == null -> "No release found yet."
+                                    hasUpdate -> "${latest.name} is available. You have ${updater.currentVersion}."
+                                    else -> "You are on the latest release."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (updateError != null) Danger else TextSecondary,
+                            )
+                            if (hasUpdate && latest != null) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    buildString {
+                                        append(latest.tag)
+                                        latest.apk?.size?.takeIf { it > 0 }?.let {
+                                            append(" · ")
+                                            append("%.1f MB".format(it / 1024.0 / 1024.0))
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                )
+                            }
+                            if (downloading) {
+                                Spacer(Modifier.height(12.dp))
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Accent,
+                                    trackColor = TextSecondary.copy(alpha = 0.15f),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "Downloading ${(progress * 100).toInt()}%…",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = { checkForUpdates() },
+                                enabled = !checking && !downloading,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = SurfaceRaised, contentColor = Accent),
+                            ) {
+                                Text(if (checking) "Checking…" else "Check for updates")
+                            }
+                            if (hasUpdate && latest != null) {
+                                Spacer(Modifier.height(8.dp))
+                                Button(
+                                    onClick = { downloadAndInstall(latest) },
+                                    enabled = !downloading,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
+                                ) {
+                                    Text(if (downloading) "Downloading…" else "Download and install")
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { openChangelog() }) {
+                                    Text("Changelog", color = Accent)
+                                }
+                                Spacer(Modifier.weight(1f))
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse(
+                                                        latest?.let {
+                                                            "https://github.com/bayurifkialghifari/android-vps/releases/tag/${it.tag}"
+                                                        } ?: "https://github.com/bayurifkialghifari/android-vps/releases",
+                                                    ),
+                                                ),
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    Text("GitHub", color = TextSecondary)
+                                }
+                            }
+                        }
+                    }
+                    SettingsPage.ABOUT -> {
+                        Panel {
+                            Text("AndroidVPS ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Debian runs under proot. proot and its loader are bundled from Homedroid (GPL-2.0-or-later). cloudflared is bundled from Cloudflare (Apache-2.0). The app itself is GPL-3.0.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
+                    SettingsPage.DEBIAN -> {
+                        Panel {
+                            Text("Debian root filesystem", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                when {
+                                    state.installing -> "Working…"
+                                    state.phase is Rootfs.Phase.Ready -> "Installed in app storage. Removing it deletes every file inside Debian."
+                                    else -> "Not installed."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = { confirmReset = true },
+                                enabled = state.phase is Rootfs.Phase.Ready && !state.installing && !backupBusy,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SurfaceRaised,
+                                    contentColor = Danger,
+                                ),
+                            ) {
+                                Text("Remove Debian")
+                            }
+                        }
+                    }
                 }
             }
         }
-
-        SectionHeader("About")
-        Panel {
-            Text("AndroidVPS ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Debian runs under proot. proot and its loader are bundled from Homedroid (GPL-2.0-or-later). cloudflared is bundled from Cloudflare (Apache-2.0). The app itself is GPL-3.0.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
     }
 
     if (confirmReset) {
@@ -888,10 +939,10 @@ fun SettingsScreen(state: ServerState, controller: ServerController) {
             title = { Text("Remove Debian?") },
             text = { Text("Every file, database and site inside Debian will be deleted. This cannot be undone.") },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmReset = false
-                    controller.reset()
-                }) {
+                TextButton(
+                    onClick = { confirmReset = false; controller.reset() },
+                    enabled = !backupBusy && !state.installing,
+                ) {
                     Text("Remove", color = Danger)
                 }
             },
@@ -941,6 +992,47 @@ fun SettingsScreen(state: ServerState, controller: ServerController) {
             titleContentColor = TextPrimary,
             textContentColor = TextSecondary,
         )
+    }
+}
+
+
+@Composable
+private fun SettingsIndex(onSelect: (SettingsPage) -> Unit) {
+    SettingsGroup("System", listOf(SettingsPage.DEVICE, SettingsPage.SERVER, SettingsPage.WEB), onSelect)
+    SettingsGroup("Data", listOf(SettingsPage.BACKUPS), onSelect)
+    SettingsGroup("Remote access", listOf(SettingsPage.SSH, SettingsPage.MCP), onSelect)
+    SettingsGroup("Application", listOf(SettingsPage.UPDATES, SettingsPage.ABOUT), onSelect)
+    SettingsGroup("Maintenance", listOf(SettingsPage.DEBIAN), onSelect)
+}
+
+@Composable
+private fun SettingsGroup(
+    title: String,
+    pages: List<SettingsPage>,
+    onSelect: (SettingsPage) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionHeader(title)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SurfaceRaised),
+        ) {
+            pages.forEachIndexed { index, page ->
+                if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = Line)
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(role = Role.Button) { onSelect(page) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(page.title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                        Text(page.description, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = TextSecondary)
+                }
+            }
+        }
     }
 }
 

@@ -1,15 +1,19 @@
 # Terminal
 
-**Fungsi:** menjalankan perintah Debian di dalam lingkungan AndroidVPS, bukan di shell Android host.
+**Fungsi:** menjalankan perintah di shell Debian AndroidVPS, bukan di shell Android host.
 
-1. Pasang Debian di [Home](home.md), lalu buka **Terminal**.
-2. Ketik perintah dan kirim dari keyboard. Mulai dengan `pwd` dan `ls` untuk memeriksa lokasi.
-3. Gunakan baris tombol tambahan untuk panah, Ctrl, **Paste**, dan **A− / A+** untuk ukuran font.
-4. Blok sebagian output untuk disalin atau gunakan aksi salin transkrip. Aksi restart mengganti
-   sesi shell saat ini; simpan output yang penting dulu.
+1. Pasang Debian di [Home](home.md), lalu buka **Terminal**. Jika sesi sudah berhenti, ketuk **Start**.
+2. Isi kolom **Command**, periksa isinya, lalu tekan **Send command** atau tombol kirim keyboard.
+   Coba pwd untuk melihat folder aktif dan ls untuk melihat isinya.
+3. Baris pintasan punya **Ctrl+C**, **Tab**, panah, dan **Esc**. Geser baris untuk melihat
+   tombol lain, atau pilih **⋮ → Show extra keys** untuk Ctrl+D, Ctrl+Z, Ctrl+L, Home, End,
+   PgUp, dan PgDn. Pintasan dikirim ke shell, bukan untuk mengedit draf di kolom Command.
+4. Geser output untuk membaca riwayat. Ketuk **Jump to latest** untuk melanjutkan gulir otomatis.
+   Menu **⋮** juga menyediakan opsi untuk menjeda gulir.
+5. Dari **⋮**, tempel satu baris ke draf, atur ukuran teks, salin transkrip, atau bersihkan
+   tampilan dengan konfirmasi. Tempel tidak langsung menjalankan perintah.
+6. Gunakan **Restart shell** hanya jika perlu. Setelah dikonfirmasi, sesi lama berhenti dan
+   perintah yang sedang berjalan bisa terputus. **Clear transcript** tidak menghentikan shell.
 
-Untuk memeriksa proyek, buka folder yang ditampilkan di kartu proyek. Proyek internal berada di
-`/root/projects`; proyek penyimpanan bersama muncul di `/mnt/projects`. Periksa perintah yang
-ditempel sebelum dijalankan dan hapus rahasia sebelum membagikan transkrip.
-
-Rujukan: [panduan terminal teknis](../terminal.md).
+Proyek internal ada di /root/projects; proyek penyimpanan bersama muncul di /mnt/projects.
+Jangan bagikan transkrip yang berisi token atau rahasia. Lihat [panduan terminal teknis](../terminal.md).

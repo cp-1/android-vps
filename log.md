@@ -1,5 +1,12 @@
 # AndroidVPS fork change log
 
+## Settings and Terminal cleanup (2026-12-12 UTC)
+
+- Replaced the long Settings scroll with nine focused subpages. Backup, restore and manifest import/export share one data page; SSH, MCP, updates and Debian removal have separate destinations.
+- Reworked Terminal with visible shell state, a command bar, two shortcut groups and an overflow menu. Added manual scrollback resume, restart/clear confirmation, and draft retention when a shell write fails.
+- Kept UTF-8 decoding and CRLF handling across stream reads; output from an old reader no longer changes the new session.
+- Updated README and the in-app and Markdown guides. APK workflow and build settings are unchanged.
+
 ## Bottom navigation (2026-12-12 UTC)
 
 - Added a compact-screen bottom bar for Home, Services, Projects, and Terminal. It shares the selected screen with the sidebar and hides while the keyboard is open. Tunnel and Settings remain available through the menu.

@@ -44,8 +44,8 @@ on-device testing or tests against live databases.
 - **Supervisor** in a foreground service: start/stop/restart with backoff, per-service
   logs, whole-process-tree kill, and orphan cleanup after a force-stop.
 - **Terminal** with a real PTY (`script`), so bash line editing, ANSI colours, 256-colour
-  output, and true colour work. The keyboard sits directly above the input field; extra keys
-  cover Ctrl C/D/Z/L, Tab, Esc, arrows, Home/End, PgUp/PgDn, paste, and font sizing.
+  output, and true colour work. The terminal has a dedicated command bar, common and extra
+  shortcut keys, selectable scrollback, and a Jump to latest button when auto-scroll is paused.
 - **System monitoring**: CPU, RAM, swap, storage, network rates and totals, uptime, process
   count, and a 60-second CPU sparkline.
 - **SSH server** with a configurable port, key auth by default, optional password auth.
@@ -106,9 +106,13 @@ On phones, the bottom navigation opens Home, Services, Projects, and Terminal; t
 [Indonesian page guides](docs/pages/README.md) cover Home, Services, Projects, Terminal,
 Tunnel, and Settings separately.
 
+Settings opens a short menu. Choose **Backups & projects** for archives or the project manifest,
+**SSH** or **MCP** for remote access, and **Debian storage** for removal. The app keeps updates,
+diagnostics, web server, device, and license information on their own pages.
+
 ## Backups and restore
 
-Open **Settings → Backups** and choose:
+Open **Settings → Backups & projects** and choose:
 
 | Mode | Includes | Use it when |
 | --- | --- | --- |
@@ -216,6 +220,8 @@ app/src/main/java/com/karuhundeveloper/androidvps/
   battery redundancy.
 
 ## Screenshots
+
+These upstream screenshots may show older Terminal and Settings layouts.
 
 | Home | Projects |
 | --- | --- |

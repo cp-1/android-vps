@@ -3,14 +3,14 @@ package com.karuhundeveloper.androidvps.core
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import java.io.File
 
 /**
  * Interactive login shell inside Debian.
  *
  * The shell runs under `script`, which gives it a real PTY even though the app talks to it
- * through pipes. Line editing, colours and curses programs therefore behave normally.
+ * through pipes. Bash gets normal line editing and colours. The UI renders scrollback,
+not a full cursor-addressable screen for interactive programs such as curses.
  * ANSI sequences are kept in the buffer and rendered by the terminal view; only the current
  * line is rewritten on `\r` so progress bars do not flood the transcript.
  */
@@ -22,8 +22,9 @@ class TerminalSession(private val proot: Proot, private val paths: Paths) {
     val running: StateFlow<Boolean> = _running.asStateFlow()
 
     private val lock = Any()
-    private var process: Process? = null
-    private var reader: Thread? = null
+    private val writeLock = Any()
+    @Volatile private var process: Process? = null
+    private val output = TerminalBuffer(MAX_LINES)
 
     fun pid(): Int? = process?.let { Proc.pidOf(it) }
 
@@ -36,14 +37,16 @@ class TerminalSession(private val proot: Proot, private val paths: Paths) {
 
     fun restart() {
         synchronized(lock) {
-            process?.let { p -> Proc.killTree(p) }
+            val previous = process
             process = null
             _running.value = false
+            previous?.let { Proc.killTree(it) }
             start()
         }
     }
 
     private fun start() {
+        output.reset()
         if (!File(paths.rootfs, "bin/bash").exists()) {
             appendLine("Debian is not installed yet.")
             return
@@ -62,92 +65,74 @@ class TerminalSession(private val proot: Proot, private val paths: Paths) {
         }
         process = p
         _running.value = true
-        appendLine("— new session —")
-        reader = Thread({ readLoop(p) }, "avps-terminal").apply {
+        append("\n— new session —\n")
+        Thread({ readLoop(p) }, "avps-terminal").apply {
             isDaemon = true
             start()
         }
     }
 
     private fun readLoop(p: Process) {
-        val buf = ByteArray(8192)
+        val buf = CharArray(4096)
         try {
-            p.inputStream.use { input ->
+            // The reader keeps incomplete UTF-8 sequences between reads.
+            p.inputStream.reader(Charsets.UTF_8).use { input ->
                 while (true) {
                     val n = input.read(buf)
                     if (n < 0) break
-                    append(String(buf, 0, n, Charsets.UTF_8))
+                    synchronized(lock) {
+                        if (process === p) append(String(buf, 0, n))
+                    }
                 }
             }
         } catch (_: Exception) {
         }
         val code = runCatching { p.waitFor() }.getOrDefault(-1)
-        append("\n[shell exited: $code]\n")
-        _running.value = false
         synchronized(lock) {
-            if (process === p) process = null
+            // The reader for an old shell must not modify a replacement session.
+            if (process === p) {
+                append("\n[shell exited: $code]\n")
+                process = null
+                _running.value = false
+            }
         }
     }
 
+    // Call only while holding lock, which also serializes clear and session changes.
     private fun appendLine(text: String) = append("$text\n")
 
-    /**
-     * Applies raw PTY output to the line buffer.
-     *
-     * `\r` rewrites the current line (progress output), `\b` deletes the last character, and
-     * `\n` starts a new line. ANSI escape sequences stay in the buffer for the view to parse.
-     */
     private fun append(chunk: String) {
-        if (chunk.isEmpty()) return
-        val text = chunk.replace("\r\n", "\n")
-        _lines.update { old ->
-            val out = ArrayList<String>(old.size + 8)
-            if (old.isEmpty()) out.add("") else out.addAll(old)
-            val current = StringBuilder(out.last())
-            for (ch in text) {
-                when (ch) {
-                    '\n' -> {
-                        out[out.lastIndex] = current.toString()
-                        out.add("")
-                        current.setLength(0)
-                    }
-                    '\r' -> current.setLength(0)
-                    '\b' -> if (current.isNotEmpty()) current.setLength(current.length - 1)
-                    else -> current.append(ch)
-                }
-            }
-            out[out.lastIndex] = current.toString()
-            if (out.size > MAX_LINES) out.subList(0, out.size - MAX_LINES).clear()
-            out
-        }
+        _lines.value = output.append(_lines.value, chunk)
     }
 
     /** Sends one or more lines to the shell. Newlines are converted to carriage returns. */
-    fun sendLine(line: String) {
+    fun sendLine(line: String): Boolean {
         val text = line.replace("\r\n", "\n").replace('\r', '\n')
-        if (text.isEmpty()) {
-            write("\r")
-            return
-        }
-        write(text.replace("\n", "\r") + "\r")
+        return write(text.replace("\n", "\r") + "\r")
     }
 
-    fun sendRaw(data: String) = write(data)
+    fun sendRaw(data: String): Boolean = write(data)
 
     fun clear() {
-        _lines.value = listOf("")
+        synchronized(lock) {
+            output.reset()
+            _lines.value = listOf("")
+        }
     }
 
     /** Whole transcript without escape sequences, for the copy action. */
     fun transcript(): String =
         _lines.value.joinToString("\n") { stripAnsi(it) }.trimEnd()
 
-    private fun write(data: String) {
-        val p = process ?: return
+    private fun write(data: String): Boolean = synchronized(writeLock) {
+        val p = process ?: return@synchronized false
+        if (!p.isAlive) return@synchronized false
         try {
             p.outputStream.write(data.toByteArray(Charsets.UTF_8))
             p.outputStream.flush()
+            true
         } catch (_: Exception) {
+            false
         }
     }
 

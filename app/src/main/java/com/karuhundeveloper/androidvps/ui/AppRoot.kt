@@ -142,7 +142,7 @@ fun AppRoot(controller: ServerController) {
                 AppPage.PROJECTS -> ProjectsScreen(state, controller)
                 AppPage.TERMINAL -> TerminalScreen(controller)
                 AppPage.TUNNEL -> TunnelScreen(state, controller)
-                AppPage.SETTINGS -> SettingsScreen(state, controller)
+                AppPage.SETTINGS -> SettingsScreen(state, controller, allowBack = !drawer.isOpen)
             }
         }
     }

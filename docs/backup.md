@@ -1,7 +1,7 @@
 # Backups and restore
 
 AndroidVPS can archive every project into one `.tar.gz` and restore it later. Settings →
-**Backups** has both actions.
+**Backups & projects** has both actions.
 
 ## What is in a backup
 
@@ -19,7 +19,7 @@ save through the system picker is yours to move off the phone.
 
 ## Create
 
-1. Open **Settings → Backups**.
+1. Open **Settings → Backups & projects**.
 2. Choose **Full backup** for projects and configured databases, or **Back up projects only**
    to exclude database dumps. Projects-only mode remains available when database services are off.
 3. Wait for the summary (projects, databases, size), then pick where to save the file.
@@ -51,7 +51,7 @@ cd /root/projects/node-app && npm install
 
 ## Manifest only
 
-**Settings → Projects → Export** writes just the project list as JSON. Import it on another
+**Settings → Backups & projects → Project manifest → Export** writes just the project list as JSON. Import it on another
 phone to recreate the definitions without copying files. Import validates duplicate folders,
 reserved ports, and duplicate ports before replacing the list.
 
