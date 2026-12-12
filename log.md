@@ -10,6 +10,7 @@ for diffs. Dates below are UTC, newest first.
 
 | Date | Commit | Area | Change |
 | --- | --- | --- | --- |
+| 2026-12-12 | [6cef4b6](https://github.com/cp-1/android-vps/commit/6cef4b69bbef83c9c71a7aafbeb44c36ab3c03e3) | CI | Added a downloadable debug APK and SHA-256 checksum to successful verification runs. CI checks the APK signature before upload; it does not create a GitHub Release. |
 | 2026-12-12 | This entry | Docs | Created this fork log with per-commit notes and test evidence. |
 | 2026-12-12 | [b22bd96](https://github.com/cp-1/android-vps/commit/b22bd96fea1eda91d28076b65739dd03992e5820) | Docs | Updated README with fork status, backup and restore instructions, and local build and validation commands. |
 | 2026-12-12 | [69382b3](https://github.com/cp-1/android-vps/commit/69382b36755b39b57510788c2709ebbf716b7407) | Compose | Replaced direct StateFlow reads in the Projects dialog with lifecycle-aware collection; the follow-up run passed compilation and lint. |
@@ -34,8 +35,7 @@ for diffs. Dates below are UTC, newest first.
 - [Follow-up CI run](https://github.com/cp-1/android-vps/actions/runs/48904306113):
   13 simulations, `assembleDebug`, and `lintDebug` passed after the Compose changes.
   The simulation suite uses fake database commands, not live databases.
-- Physical Android testing and live-database verification are still pending. This workflow
-  does not publish an APK release.
+- Physical Android testing and live-database verification are still pending. CI can attach a debug APK to a successful workflow run, but it does not create a GitHub Release.
 
 ## Maintaining this log
 
