@@ -1,5 +1,9 @@
 # AndroidVPS fork change log
 
+## APK compile fix (2026-12-12 UTC)
+
+- Resolve the localized MCP token label from the Android context when the button is pressed, so Compose compilation succeeds.
+
 ## Interactive Debian terminal (2026-12-12 UTC)
 
 - Replaced the line renderer and command bar with the vendored Termux screen engine, view, and native PTY. Nano and other cursor-addressed apps can redraw the screen without a separate Termux install.
