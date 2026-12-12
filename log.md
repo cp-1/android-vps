@@ -1,0 +1,53 @@
+# AndroidVPS fork change log
+
+## Integration: upstream v0.8.0 (2026-12-12 UTC)
+
+- Upstream [v0.7.0](https://github.com/bayurifkialghifari/android-vps/releases/tag/v0.7.0) supplies shared-storage projects and the updated terminal. [v0.8.0](https://github.com/bayurifkialghifari/android-vps/releases/tag/v0.8.0) adds the optional MCP server.
+- Integrated the fork's full/project-only backups, PostgreSQL dumps, restore confirmation, manifest preflight, APK checksum requirement, and Debian download checks.
+- Archive format v3 stores shared project files separately. The restore path also handles older layout v1 and v2 archives.
+- Added regression simulations for shared projects and configured this branch's CI to verify and attach the debug APK. See [Actions](https://github.com/cp-1/android-vps/actions/workflows/verify-androidvps.yml?query=branch%3Aintegrate%2Fupstream-v0.8.0).
+
+## Previous branch: v0.6.0 base
+
+Development history for `cp-1/android-vps`, branch `improve/backup-and-downloads`.
+Base: [upstream v0.6.0](https://github.com/bayurifkialghifari/android-vps/releases/tag/v0.6.0).
+See [CHANGELOG.md](CHANGELOG.md) for upstream releases and the
+[GitHub comparison](https://github.com/cp-1/android-vps/compare/main...improve/backup-and-downloads)
+for diffs. Dates below are UTC, newest first.
+
+## Changes
+
+| Date | Commit | Area | Change |
+| --- | --- | --- | --- |
+| 2026-12-12 | [6cef4b6](https://github.com/cp-1/android-vps/commit/6cef4b69bbef83c9c71a7aafbeb44c36ab3c03e3) | CI | Added a downloadable debug APK and SHA-256 checksum to successful verification runs. CI checks the APK signature before upload; it does not create a GitHub Release. |
+| 2026-12-12 | This entry | Docs | Created this fork log with per-commit notes and test evidence. |
+| 2026-12-12 | [b22bd96](https://github.com/cp-1/android-vps/commit/b22bd96fea1eda91d28076b65739dd03992e5820) | Docs | Updated README with fork status, backup and restore instructions, and local build and validation commands. |
+| 2026-12-12 | [69382b3](https://github.com/cp-1/android-vps/commit/69382b36755b39b57510788c2709ebbf716b7407) | Compose | Replaced direct StateFlow reads in the Projects dialog with lifecycle-aware collection; the follow-up run passed compilation and lint. |
+| 2026-12-11 | [6d8aa88](https://github.com/cp-1/android-vps/commit/6d8aa8859ce8a9c59e06f77f0c54d9e8d3c4500a) | CI | Added GitHub Actions verification for the simulation suite, debug compilation and Android lint. No APK release is published by this workflow. |
+| 2026-12-11 | [a2870af](https://github.com/cp-1/android-vps/commit/a2870afbe40bb85cbe108815dc9c9b1e03a52a13) | Tests | Added a round-trip regression for projects named `db` and `pg`, raising the suite to 13 cases. |
+| 2026-12-11 | [5129fa0](https://github.com/cp-1/android-vps/commit/5129fa09172a23dbd9011ab991bcfd2061a15471) | Backup format | Separated project files from database dumps in the archive so project folders cannot collide with dump directories. |
+| 2026-12-11 | [afc89e6](https://github.com/cp-1/android-vps/commit/afc89e65daaf261dbdaf65a4492e0ec8c8466d10) | Tests | Raised the simulation suite to 12 cases, including damaged archives and older backups. |
+| 2026-12-11 | [5a95f65](https://github.com/cp-1/android-vps/commit/5a95f655fdc9048504225bac6f20ba8cc8f1e58f) | Docs | Expanded the guide to cover the two backup modes and restore side effects. |
+| 2026-12-11 | [943771e](https://github.com/cp-1/android-vps/commit/943771e9496a9e9939a624b3da6f93ee91d9c3be) | Settings | Added Full backup and Back up projects only, a restore confirmation dialog, and background file copying. |
+| 2026-12-11 | [c29cd18](https://github.com/cp-1/android-vps/commit/c29cd18630068153f343e695ecb34c5e7f635845) | Backups | Added project-only backups and validated staged restore manifests before applying files or database dumps. |
+| 2026-12-11 | [fdb50d0](https://github.com/cp-1/android-vps/commit/fdb50d0ac715cb804ac29fed4405a2925dd9cc47) | Restore | Split manifest validation from applying changes; an empty backup manifest does not clear existing projects. |
+| 2026-12-11 | [82c05f8](https://github.com/cp-1/android-vps/commit/82c05f85bccfa4da24a34f08c734a77576bdcc3a) | Debian installer | Rejected incomplete downloads and stopped reusing an archive left by an interrupted download. No Debian SHA-256 pin was added. |
+| 2026-12-11 | [ce90493](https://github.com/cp-1/android-vps/commit/ce904932f25e15d31626a25156558c5e929d9225) | APK updater | Required valid SHA-256 metadata and verified the downloaded APK before making it available to the system installer. |
+| 2026-12-11 | [3d23b03](https://github.com/cp-1/android-vps/commit/3d23b039b2cf72862882539ca57b705d979ad6ba) | Tests | Added the first six shell simulations using fake database commands. |
+| 2026-12-11 | [ad18f95](https://github.com/cp-1/android-vps/commit/ad18f95a1e47f01232090778d105e9c403068504) | Docs | Documented MariaDB and PostgreSQL archives, compatibility, and restore limitations. |
+| 2026-12-11 | [d7c0999](https://github.com/cp-1/android-vps/commit/d7c099976754dc9b5b2c5b791a5fea8504cb1672) | Backup / restore | Added PostgreSQL dumps and restore, serialized backup operations, and made database failures visible instead of accepting incomplete backups. |
+
+## Verification
+
+- [First CI run](https://github.com/cp-1/android-vps/actions/runs/48819772249):
+  13 shell simulations and debug assembly passed; Android lint reported two errors.
+- [Follow-up CI run](https://github.com/cp-1/android-vps/actions/runs/48904306113):
+  13 simulations, `assembleDebug`, and `lintDebug` passed after the Compose changes.
+  The simulation suite uses fake database commands, not live databases.
+- Physical Android testing and live-database verification are still pending. CI can attach a debug APK to a successful workflow run, but it does not create a GitHub Release.
+
+## Maintaining this log
+
+For each future change, add a dated row with its area, commit or PR link, and a short
+summary of what changed. Update the verification section when there is new test evidence;
+keep simulated tests separate from on-device testing.
