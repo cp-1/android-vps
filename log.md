@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## Bottom navigation (2026-12-12 UTC)
+
+- Added a compact-screen bottom bar for Home, Services, Projects, and Terminal. It shares the selected screen with the sidebar and hides while the keyboard is open. Tunnel and Settings remain available through the menu.
+- Kept a permanent sidebar on wide screens; updated the page guide and navigation checks. APK builds remain opt-in.
+
 ## Sidebar and page guides (2026-12-12 UTC)
 
 - [Manual APK builds only](https://github.com/cp-1/android-vps/commit/bc47b9cca24747afffc9304eba6ccb9d81af4e6f): removed the push trigger from Android APK verification.
