@@ -1,11 +1,5 @@
 name: Verify AndroidVPS
 on:
-  push:
-    branches: ['integrate/upstream-v0.8.0']
-    paths-ignore:
-      - 'README.md'
-      - 'log.md'
-      - 'docs/**'
   workflow_dispatch:
 permissions:
   contents: read
