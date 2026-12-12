@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +78,7 @@ import com.karuhundeveloper.androidvps.ui.screens.SettingsScreen
 import com.karuhundeveloper.androidvps.ui.screens.TerminalScreen
 import com.karuhundeveloper.androidvps.ui.screens.TunnelScreen
 import com.karuhundeveloper.androidvps.ui.theme.Accent
+import com.karuhundeveloper.androidvps.ui.theme.AccentInk
 import com.karuhundeveloper.androidvps.ui.theme.Ink
 import com.karuhundeveloper.androidvps.ui.theme.Line
 import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
@@ -89,6 +95,13 @@ internal enum class AppPage(val label: String, val icon: ImageVector, val subtit
     SETTINGS("Settings", Icons.Outlined.Settings, "Backup dan pengaturan perangkat"),
 }
 
+private val bottomNavPages = listOf(
+    AppPage.HOME,
+    AppPage.SERVICES,
+    AppPage.PROJECTS,
+    AppPage.TERMINAL,
+)
+
 @Composable
 fun AppRoot(controller: ServerController) {
     val state by controller.state.collectAsStateWithLifecycle()
@@ -99,6 +112,7 @@ fun AppRoot(controller: ServerController) {
     val drawer = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     LaunchedEffect(Unit) {
@@ -176,6 +190,8 @@ fun AppRoot(controller: ServerController) {
                     modifier = Modifier.fillMaxSize(),
                     page = page,
                     onMenu = { scope.launch { drawer.open() } },
+                    showBottomNav = !imeVisible,
+                    onSelectPage = choosePage,
                     onGuide = { guideVisible = true },
                     content = renderPage,
                 )
@@ -227,12 +243,15 @@ private fun PageScaffold(
     page: AppPage,
     onMenu: (() -> Unit)?,
     onGuide: () -> Unit,
+    showBottomNav: Boolean = false,
+    onSelectPage: (AppPage) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     Scaffold(
         modifier = modifier.navigationBarsPadding(),
         containerColor = Ink,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = { if (showBottomNav) PageBottomNav(page, onSelectPage) },
         topBar = {
             Column(Modifier.statusBarsPadding()) {
                 Row(
@@ -261,5 +280,36 @@ private fun PageScaffold(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) { content() }
+    }
+}
+
+@Composable
+private fun PageBottomNav(active: AppPage, onSelect: (AppPage) -> Unit) {
+    Column {
+        HorizontalDivider(color = Line)
+        NavigationBar(
+            containerColor = Ink,
+            tonalElevation = 0.dp,
+            // PageScaffold already applies the Android navigation-bar insets.
+            windowInsets = WindowInsets(0, 0, 0, 0),
+        ) {
+            bottomNavPages.forEach { page ->
+                NavigationBarItem(
+                    selected = active == page,
+                    onClick = { onSelect(page) },
+                    icon = { Icon(page.icon, contentDescription = null) },
+                    label = {
+                        Text(page.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = AccentInk,
+                        selectedTextColor = Accent,
+                        indicatorColor = Accent,
+                        unselectedIconColor = TextSecondary,
+                        unselectedTextColor = TextSecondary,
+                    ),
+                )
+            }
+        }
     }
 }
