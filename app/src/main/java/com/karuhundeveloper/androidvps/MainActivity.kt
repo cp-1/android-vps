@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -8,10 +9,15 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.karuhundeveloper.androidvps.core.ServerController
+import com.karuhundeveloper.androidvps.ui.AppLanguage
 import com.karuhundeveloper.androidvps.ui.AppRoot
 import com.karuhundeveloper.androidvps.ui.theme.AndroidVpsTheme
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -19,12 +25,15 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         val controller = (application as AndroidVpsApp).controller
+        val language = AppLanguage.current(this)
         setContent {
             AndroidVpsTheme {
-                AppRoot(controller)
+                AppRoot(controller, language) { next ->
+                    if (next != language && next.save(this)) recreate()
+                }
             }
         }
-        handleIntent(intent, controller)
+        if (savedInstanceState == null) handleIntent(intent, controller)
     }
 
     override fun onNewIntent(intent: Intent) {

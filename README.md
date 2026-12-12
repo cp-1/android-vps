@@ -32,6 +32,12 @@ on-device testing or tests against live databases.
 
 ## What works
 
+- **English and Bahasa Indonesia**: choose the app language in **Settings → Language**.
+  The choice is remembered; Debian commands and raw logs are unchanged.
+- **Copy logs**: copy buffered output from Activity, individual services, package installs,
+  projects, scheduled jobs, and Tunnel. Use **Settings → Server diagnostics → Copy logs**
+  for a diagnostic summary. Very large logs only copy their newest portion.
+
 - **Debian 12 arm64** downloaded once, unpacked into app storage, run with proot.
 - **Base CLI tools**: `sudo`, `curl`, `wget`, `nano`, `git`, `unzip`, `zip`, `xz`,
   `less`, and `procps`, so you can install and manage custom apps from the terminal.

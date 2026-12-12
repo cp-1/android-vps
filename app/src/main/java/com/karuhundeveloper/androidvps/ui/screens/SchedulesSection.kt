@@ -34,11 +34,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.ScheduledJob
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
@@ -88,9 +90,9 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Scheduled jobs", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(stringResource(R.string.ui_scheduled_jobs), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                         Text(
-                            "Cron runs shell commands inside Debian while the server is up. Each job keeps its own output log.",
+                            stringResource(R.string.ui_cron_runs_shell_commands_inside),
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary,
                         )
@@ -103,7 +105,7 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
                 if (jobs.isEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "No jobs yet. Add one for nightly backups, queue work, or cache cleanup.",
+                        stringResource(R.string.ui_no_jobs_yet_add_one),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )
@@ -132,11 +134,12 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
                                 maxLines = 2,
                             )
                         }
+                        val enableDescription = stringResource(R.string.ui_enable_1_s, job.name)
                         Switch(
                             checked = job.enabled,
                             onCheckedChange = { controller.schedules.setEnabled(job.id, it) },
                             modifier = Modifier.semantics {
-                                contentDescription = "Enable ${job.name}"
+                                contentDescription = enableDescription
                             },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = AccentInk,
@@ -152,22 +155,22 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
                             enabled = busy == null,
                         ) {
                             Text(
-                                if (busy == job.id) "Running…" else "Run now",
+                                if (busy == job.id) stringResource(R.string.ui_running_7ef25a7) else stringResource(R.string.ui_run_now),
                                 color = if (busy == null) Accent else TextSecondary,
                             )
                         }
                         TextButton(onClick = { logJob = job }) {
-                            Text("Log", color = TextSecondary)
+                            Text(stringResource(R.string.ui_log), color = TextSecondary)
                         }
                         TextButton(onClick = { deleteJob = job }) {
-                            Text("Delete", color = Danger)
+                            Text(stringResource(R.string.ui_delete), color = Danger)
                         }
                     }
                 }
 
                 Spacer(Modifier.height(6.dp))
                 TextButton(onClick = { showJobDialog = true }, enabled = busy == null) {
-                    Text(if (busy == "cron") "Installing cron…" else "Add job", color = Accent)
+                    Text(if (busy == "cron") stringResource(R.string.ui_installing_cron) else stringResource(R.string.ui_add_job), color = Accent)
                 }
                 if (busy != null) {
                     Spacer(Modifier.height(8.dp))
@@ -184,7 +187,7 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
                 if (jobs.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Cron rereads /etc/cron.d within a minute. Logs live in /root/.avps/logs/jobs.",
+                        stringResource(R.string.ui_cron_rereads_etc_cron_d),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                     )
@@ -216,7 +219,7 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
             },
             confirmButton = {
                 TextButton(onClick = { logJob = null }) {
-                    Text("Close", color = Accent)
+                    Text(stringResource(R.string.ui_close), color = Accent)
                 }
             },
             containerColor = SurfaceRaised,
@@ -228,19 +231,19 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
     deleteJob?.let { job ->
         AlertDialog(
             onDismissRequest = { deleteJob = null },
-            title = { Text("Delete ${job.name}?") },
-            text = { Text("The schedule and its log are removed. Files the command created are kept.") },
+            title = { Text(stringResource(R.string.ui_delete_1_s, (job.name).toString())) },
+            text = { Text(stringResource(R.string.ui_the_schedule_and_its_log)) },
             confirmButton = {
                 TextButton(onClick = {
                     controller.schedules.remove(job.id)
                     deleteJob = null
                 }) {
-                    Text("Delete", color = Danger)
+                    Text(stringResource(R.string.ui_delete), color = Danger)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteJob = null }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                 }
             },
             containerColor = SurfaceRaised,
@@ -261,17 +264,17 @@ private fun JobDialog(controller: ServerController, onDismiss: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val presets = listOf(
-        "* * * * *" to "Every minute",
-        "*/5 * * * *" to "Every 5 min",
-        "0 * * * *" to "Hourly",
-        "0 3 * * *" to "Daily 03:00",
-        "0 3 * * 1" to "Weekly",
-        "0 3 1 * *" to "Monthly",
+        "* * * * *" to stringResource(R.string.ui_every_minute),
+        "*/5 * * * *" to stringResource(R.string.ui_every_5_min),
+        "0 * * * *" to stringResource(R.string.ui_hourly),
+        "0 3 * * *" to stringResource(R.string.ui_daily_03_00),
+        "0 3 * * 1" to stringResource(R.string.ui_weekly),
+        "0 3 1 * *" to stringResource(R.string.ui_monthly),
     )
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("New scheduled job") },
+        title = { Text(stringResource(R.string.ui_new_scheduled_job)) },
         text = {
             Column(
                 Modifier
@@ -279,14 +282,14 @@ private fun JobDialog(controller: ServerController, onDismiss: () -> Unit) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                JobLabel("Name")
+                JobLabel(stringResource(R.string.ui_name))
                 JobField(
                     value = name,
                     onValueChange = { name = it.take(48) },
                     placeholder = "nightly-backup",
                 )
 
-                JobLabel("Schedule")
+                JobLabel(stringResource(R.string.ui_schedule))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -312,12 +315,12 @@ private fun JobDialog(controller: ServerController, onDismiss: () -> Unit) {
                     monospace = true,
                 )
                 Text(
-                    "Five fields: minute hour day month weekday. Asterisk means every.",
+                    stringResource(R.string.ui_five_fields_minute_hour_day),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                 )
 
-                JobLabel("Command")
+                JobLabel(stringResource(R.string.ui_command))
                 JobField(
                     value = command,
                     onValueChange = { command = it.take(1000); error = null },
@@ -326,7 +329,7 @@ private fun JobDialog(controller: ServerController, onDismiss: () -> Unit) {
                     minLines = 2,
                 )
 
-                JobLabel("Working directory")
+                JobLabel(stringResource(R.string.ui_working_directory))
                 JobField(
                     value = workdir,
                     onValueChange = { workdir = it.take(200); error = null },
@@ -352,12 +355,12 @@ private fun JobDialog(controller: ServerController, onDismiss: () -> Unit) {
                     }
                 },
             ) {
-                Text(if (saving) "Saving…" else "Create", color = Accent)
+                Text(if (saving) stringResource(R.string.ui_saving) else stringResource(R.string.ui_create), color = Accent)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !saving) {
-                Text("Cancel", color = TextSecondary)
+                Text(stringResource(R.string.ui_cancel), color = TextSecondary)
             }
         },
         containerColor = SurfaceRaised,

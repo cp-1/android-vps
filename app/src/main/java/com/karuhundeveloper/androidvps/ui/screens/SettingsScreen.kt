@@ -7,7 +7,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -23,19 +22,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -53,12 +52,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -69,6 +68,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karuhundeveloper.androidvps.BuildConfig
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.AppRelease
 import com.karuhundeveloper.androidvps.core.Rootfs
 import com.karuhundeveloper.androidvps.core.RuntimeKind
@@ -76,6 +76,8 @@ import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.Updater
+import com.karuhundeveloper.androidvps.ui.AppLanguage
+import com.karuhundeveloper.androidvps.ui.CopyLogsButton
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.ScreenTitle
 import com.karuhundeveloper.androidvps.ui.SectionHeader
@@ -87,33 +89,38 @@ import com.karuhundeveloper.androidvps.ui.theme.Line
 import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private const val PHANTOM_COMMAND =
     "adb shell device_config put activity_manager max_phantom_processes 2147483647"
 
 
-private enum class SettingsPage(val title: String, val description: String) {
-    DEVICE("Device", "Battery optimization and Android background limits"),
-    SERVER("Server diagnostics", "Local address and diagnostic logs"),
-    BACKUPS("Backups & projects", "Backup, restore, and import or export the project manifest"),
-    SSH("SSH", "Configure remote shell access and authorized keys"),
-    MCP("MCP", "Manage the optional MCP endpoint and token"),
-    WEB("Web server", "Choose nginx or Caddy"),
-    UPDATES("Updates", "Check for new versions and read the changelog"),
-    ABOUT("About", "App version and open-source licenses"),
-    DEBIAN("Debian storage", "Manage the Debian installation and its data"),
+internal enum class SettingsPage(val title: Int, val description: Int) {
+    DEVICE(R.string.settings_device, R.string.settings_device_description),
+    SERVER(R.string.settings_server, R.string.settings_server_description),
+    BACKUPS(R.string.settings_backups, R.string.settings_backups_description),
+    SSH(R.string.settings_ssh, R.string.settings_ssh_description),
+    MCP(R.string.settings_mcp, R.string.settings_mcp_description),
+    WEB(R.string.settings_web, R.string.settings_web_description),
+    LANGUAGE(R.string.settings_language, R.string.settings_language_description),
+    UPDATES(R.string.settings_updates, R.string.settings_updates_description),
+    ABOUT(R.string.settings_about, R.string.settings_about_description),
+    DEBIAN(R.string.settings_debian, R.string.settings_debian_description),
 }
 
 @Composable
-fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: Boolean = true) {
-    var pageKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val page = SettingsPage.entries.firstOrNull { it.name == pageKey }
-    BackHandler(enabled = allowBack && page != null) { pageKey = null }
+internal fun SettingsScreen(
+    state: ServerState,
+    controller: ServerController,
+    page: SettingsPage?,
+    onSelectPage: (SettingsPage) -> Unit,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
+) {
     val context = LocalContext.current
     val power = context.getSystemService(PowerManager::class.java)
     var ignoring by remember {
@@ -138,11 +145,11 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
         val result = runCatching {
             context.contentResolver.openOutputStream(uri)?.use {
                 it.write(controller.projects.manifestJson().toByteArray())
-            } ?: error("Could not open the selected file.")
+            } ?: error(context.getString(R.string.ui_could_not_open_the_selected))
         }
         manifestMessage = result.fold(
-            onSuccess = { "Manifest exported." },
-            onFailure = { "Export failed: ${it.message}" },
+            onSuccess = { context.getString(R.string.ui_manifest_exported) },
+            onFailure = { context.getString(R.string.ui_export_failed_1_s, (it.message).toString()) },
         )
     }
     val importManifest = rememberLauncherForActivityResult(
@@ -153,12 +160,12 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
             val text = context.contentResolver.openInputStream(uri)
                 ?.bufferedReader()
                 ?.use { it.readText() }
-                ?: error("Could not read the selected file.")
+                ?: error(context.getString(R.string.ui_could_not_read_the_selected))
             controller.projects.importManifest(text)
         }
         manifestMessage = result.fold(
-            onSuccess = { it ?: "Manifest imported. Check the Projects tab." },
-            onFailure = { "Import failed: ${it.message}" },
+            onSuccess = { it ?: context.getString(R.string.ui_manifest_imported_check_the_projects) },
+            onFailure = { context.getString(R.string.ui_import_failed_1_s, (it.message).toString()) },
         )
     }
 
@@ -174,7 +181,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
         pendingBackup = null
         if (uri == null || file == null) {
             backupBusy = false
-            backupMessage = "Export canceled."
+            backupMessage = context.getString(R.string.ui_export_canceled)
             return@rememberLauncherForActivityResult
         }
         scope.launch {
@@ -182,13 +189,13 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { out ->
                         file.inputStream().use { it.copyTo(out) }
-                    } ?: error("Could not open the selected file.")
+                    } ?: error(context.getString(R.string.ui_could_not_open_the_selected))
                 }
-                backupMessage = "Backup saved."
+                backupMessage = context.getString(R.string.ui_backup_saved)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                backupMessage = "Save failed: ${e.message}"
+                backupMessage = context.getString(R.string.ui_save_failed_1_s, (e.message).toString())
             } finally {
                 backupBusy = false
             }
@@ -204,7 +211,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     fun restoreBackup(uri: Uri) {
         if (backupBusy) return
         backupBusy = true
-        backupMessage = "Restoring…"
+        backupMessage = context.getString(R.string.ui_restoring)
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -212,17 +219,17 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                     try {
                         context.contentResolver.openInputStream(uri)?.use { input ->
                             staged.outputStream().use { input.copyTo(it) }
-                        } ?: error("Could not read the selected file.")
+                        } ?: error(context.getString(R.string.ui_could_not_read_the_selected))
                         controller.backups.restore(staged).getOrThrow()
                     } finally {
                         staged.delete()
                     }
                 }
-                backupMessage = "Backup restored. Project files were merged into their folders."
+                backupMessage = context.getString(R.string.ui_backup_restored_project_files_were)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                backupMessage = "Restore failed: ${e.message}"
+                backupMessage = context.getString(R.string.ui_restore_failed_1_s, (e.message).toString())
             } finally {
                 backupBusy = false
             }
@@ -232,16 +239,16 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     fun createBackup(includeDatabases: Boolean) {
         if (backupBusy) return
         backupBusy = true
-        backupMessage = "Creating backup…"
+        backupMessage = context.getString(R.string.ui_creating_backup)
         scope.launch {
             try {
                 val result = controller.backups.create(includeDatabases = includeDatabases).getOrThrow()
                 pendingBackup = result.file
                 backupMessage = buildString {
-                    append("${result.projects} project(s)")
-                    if (includeDatabases) append(", ${result.databases} database(s)")
-                    else append(", databases excluded")
-                    append(", ${bytes(result.bytes)}. Choose where to save it.")
+                    append(context.getString(R.string.ui_projects_1_s, (result.projects).toString()))
+                    if (includeDatabases) append(context.getString(R.string.ui_databases_1_s, (result.databases).toString()))
+                    else append(context.getString(R.string.ui_databases_excluded))
+                    append(context.getString(R.string.ui_1_s_choose_where_to, (bytes(result.bytes)).toString()))
                 }
                 val name = if (includeDatabases) "androidvps-backup.tar.gz" else "androidvps-projects.tar.gz"
                 saveBackup.launch(name)
@@ -250,7 +257,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
             } catch (e: Exception) {
                 pendingBackup = null
                 backupBusy = false
-                backupMessage = "Backup failed: ${e.message}"
+                backupMessage = context.getString(R.string.ui_backup_failed_1_s, (e.message).toString())
             }
         }
     }
@@ -258,15 +265,15 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     pendingRestore?.let { uri ->
         AlertDialog(
             onDismissRequest = { pendingRestore = null },
-            title = { Text("Restore this backup?") },
+            title = { Text(stringResource(R.string.ui_restore_this_backup)) },
             text = {
-                Text("Matching files and data in the archived databases can be overwritten. Only restore a backup you trust.")
+                Text(stringResource(R.string.ui_matching_files_and_data_in))
             },
             confirmButton = {
-                TextButton(onClick = { pendingRestore = null; restoreBackup(uri) }) { Text("Restore") }
+                TextButton(onClick = { pendingRestore = null; restoreBackup(uri) }) { Text(stringResource(R.string.ui_restore)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRestore = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingRestore = null }) { Text(stringResource(R.string.ui_cancel)) }
             },
         )
     }
@@ -291,7 +298,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
         scope.launch {
             runCatching { updater.releases() }
                 .onSuccess { releases = it }
-                .onFailure { updateError = it.message ?: "Could not reach GitHub." }
+                .onFailure { updateError = it.message ?: context.getString(R.string.ui_could_not_reach_github) }
             checking = false
         }
     }
@@ -299,7 +306,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     fun downloadAndInstall(release: AppRelease) {
         if (downloading || backupBusy || databaseState.busy || state.installing || !updater.updatesEnabled) return
         if (!updater.canInstallPackages()) {
-            updateError = "Allow this app to install unknown apps, then tap again."
+            updateError = context.getString(R.string.ui_allow_this_app_to_install)
             updater.requestInstallPermission()
             return
         }
@@ -310,14 +317,14 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
             try {
                 val apk = updater.download(release) { value -> progress = value }
                 if (backupBusy || controller.databases.state.value.busy || controller.state.value.installing) {
-                    updateError = "Finish the backup, database operation, or Debian setup before installing."
+                    updateError = context.getString(R.string.ui_finish_the_backup_database_operation)
                 } else {
                     updater.install(apk)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                updateError = e.message ?: "Could not install the update."
+                updateError = e.message ?: context.getString(R.string.ui_could_not_install_the_update)
             } finally {
                 downloading = false
             }
@@ -339,18 +346,6 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (page != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { pageKey = null }) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to settings")
-                }
-                Text("All settings", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
-            }
-            HorizontalDivider(color = Line)
-        }
         key(page) {
             Column(
                 modifier = Modifier
@@ -361,10 +356,10 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (page == null) {
-                    ScreenTitle("Settings", "Choose what you want to manage.")
-                    SettingsIndex { pageKey = it.name }
+                    ScreenTitle(stringResource(R.string.ui_settings), stringResource(R.string.ui_choose_what_you_want_to))
+                    SettingsIndex(onSelectPage)
                 } else {
-                    ScreenTitle(page.title, page.description)
+                    ScreenTitle(stringResource(page.title), stringResource(page.description))
                     if (page == SettingsPage.SSH) sshPortError?.let { Text(it, color = Danger) }
                     if (page == SettingsPage.MCP) mcpPortError?.let { Text(it, color = Danger) }
                 }
@@ -372,13 +367,13 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                     null -> Unit
                     SettingsPage.DEVICE -> {
                         Panel {
-                            Text("Battery optimization", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text(stringResource(R.string.ui_battery_optimization), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 if (ignoring) {
-                                    "Exempt from battery optimization. Android may still stop background processes."
+                                    stringResource(R.string.ui_exempt_from_battery_optimization_android)
                                 } else {
-                                    "Not exempt. Some phones stop background processes after a while."
+                                    stringResource(R.string.ui_not_exempt_some_phones_stop)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
@@ -399,15 +394,15 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                             ) {
-                                Text(if (ignoring) "Already exempt" else "Request exemption")
+                                Text(if (ignoring) stringResource(R.string.ui_already_exempt) else stringResource(R.string.ui_request_exemption))
                             }
                         }
 
                         Panel {
-                            Text("Phantom process killer", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text(stringResource(R.string.ui_phantom_process_killer), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Android 12+ may kill child processes with signal 9 when more than 32 are running. If services die without a log, raise the limit once from a computer with ADB:",
+                                stringResource(R.string.ui_android_12_may_kill_child),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
                             )
@@ -428,7 +423,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 TextButton(onClick = { copy(context, PHANTOM_COMMAND) }) {
-                                    Text("Copy", color = Accent)
+                                    Text(stringResource(R.string.ui_copy), color = Accent)
                                 }
                             }
                         }
@@ -437,9 +432,9 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                         Panel {
                             Row {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Local address", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(stringResource(R.string.ui_local_address), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
-                                        state.localIp?.let { "http://$it:${state.webPort}" } ?: "Not connected to Wi-Fi",
+                                        state.localIp?.let { "http://$it:${state.webPort}" } ?: stringResource(R.string.ui_not_connected_to_wi_fi),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = TextSecondary,
                                     )
@@ -450,41 +445,42 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 onClick = {
                                     val intent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "AndroidVPS diagnostics")
+                                        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.ui_androidvps_diagnostics))
                                         putExtra(Intent.EXTRA_TEXT, controller.exportLogs())
                                     }
                                     runCatching {
-                                        context.startActivity(Intent.createChooser(intent, "Export logs"))
+                                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.ui_export_logs)))
                                     }
                                 },
                             ) {
-                                Text("Export logs", color = Accent)
+                                Text(stringResource(R.string.ui_export_logs), color = Accent)
                             }
+                            CopyLogsButton(hasContent = true) { controller.exportLogs() }
                         }
                     }
                     SettingsPage.BACKUPS -> {
                         Panel {
-                            Text("Project backup", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text(stringResource(R.string.ui_project_backup), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Full backup includes projects and configured MariaDB/PostgreSQL databases. Projects-only backup works with database services stopped.",
+                                stringResource(R.string.ui_full_backup_includes_projects_and),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
                             )
                             Spacer(Modifier.height(6.dp))
                             Row {
                                 TextButton(onClick = { createBackup(includeDatabases = true) }, enabled = !backupBusy) {
-                                    Text("Full backup", color = Accent)
+                                    Text(stringResource(R.string.ui_full_backup), color = Accent)
                                 }
                                 TextButton(
                                     onClick = { pickRestore.launch(arrayOf("application/gzip", "application/x-gzip", "*/*")) },
                                     enabled = !backupBusy,
                                 ) {
-                                    Text("Restore", color = Accent)
+                                    Text(stringResource(R.string.ui_restore), color = Accent)
                                 }
                             }
                             TextButton(onClick = { createBackup(includeDatabases = false) }, enabled = !backupBusy) {
-                                Text("Back up projects only", color = Accent)
+                                Text(stringResource(R.string.ui_back_up_projects_only), color = Accent)
                             }
                             if (backupBusy) {
                                 Spacer(Modifier.height(8.dp))
@@ -500,29 +496,29 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Restoring merges files into the project folders and imports the archived manifest. Backups skip node_modules, vendor and .git, so reinstall dependencies if you restore onto a new install.",
+                                stringResource(R.string.ui_restoring_merges_files_into_the),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
                             )
                         }
-                        SectionHeader("Project manifest")
+                        SectionHeader(stringResource(R.string.ui_project_manifest))
                         Panel {
-                            Text("Project manifest", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text(stringResource(R.string.ui_project_manifest), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Export the project list — name, runtime, port, command and web root — as JSON, or import it on another install. Project files are not included.",
+                                stringResource(R.string.ui_export_the_project_list_name),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
                             )
                             Spacer(Modifier.height(6.dp))
                             Row {
                                 TextButton(onClick = { exportManifest.launch("androidvps-projects.json") }) {
-                                    Text("Export", color = Accent)
+                                    Text(stringResource(R.string.ui_export), color = Accent)
                                 }
                                 TextButton(
                                     onClick = { importManifest.launch(arrayOf("application/json", "text/plain", "*/*")) },
                                 ) {
-                                    Text("Import", color = Accent)
+                                    Text(stringResource(R.string.ui_import), color = Accent)
                                 }
                             }
                             manifestMessage?.let {
@@ -535,12 +531,12 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                         Panel {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("SSH server", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(stringResource(R.string.ui_ssh_server), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
                                         when {
-                                            !sshInstalled -> "Install OpenSSH from Services → Runtimes first."
-                                            state.sshEnabled -> "Listening on port ${state.sshPort}. Key auth is enabled."
-                                            else -> "Installed but stopped."
+                                            !sshInstalled -> stringResource(R.string.ui_install_openssh_from_services_runtimes)
+                                            state.sshEnabled -> stringResource(R.string.ui_listening_on_port_1_s, (state.sshPort).toString())
+                                            else -> stringResource(R.string.ui_installed_but_stopped)
                                         },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = TextSecondary,
@@ -550,7 +546,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                     checked = state.sshEnabled,
                                     onCheckedChange = { controller.setSshEnabled(it) },
                                     modifier = Modifier.semantics {
-                                        contentDescription = "Enable SSH server"
+                                        contentDescription = context.getString(R.string.ui_enable_ssh_server)
                                     },
                                     enabled = sshInstalled,
                                     colors = SwitchDefaults.colors(
@@ -568,7 +564,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                     onValueChange = { raw -> portText = raw.filter { it.isDigit() }.take(5) },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
-                                    label = { Text("Port", color = TextSecondary) },
+                                    label = { Text(stringResource(R.string.ui_port), color = TextSecondary) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     shape = RoundedCornerShape(10.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
@@ -582,12 +578,12 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 Spacer(Modifier.height(10.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text("Password sign-in", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                                        Text(stringResource(R.string.ui_password_sign_in), style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                                         Text(
                                             if (state.sshPasswordAuth) {
-                                                "Allowed. Set a root password in the terminal with passwd."
+                                                stringResource(R.string.ui_allowed_set_a_root_password)
                                             } else {
-                                                "Disabled. Use a key in ~/.ssh/authorized_keys."
+                                                stringResource(R.string.ui_disabled_use_a_key_in)
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = TextSecondary,
@@ -597,7 +593,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                         checked = state.sshPasswordAuth,
                                         onCheckedChange = { controller.setSshPasswordAuth(it) },
                                         modifier = Modifier.semantics {
-                                            contentDescription = "Allow SSH password sign-in"
+                                            contentDescription = context.getString(R.string.ui_allow_ssh_password_sign_in)
                                         },
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = AccentInk,
@@ -610,7 +606,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 Spacer(Modifier.height(6.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        "Allowed range: 1024–65535. Put your public key in ~/.ssh/authorized_keys.",
+                                        stringResource(R.string.ui_allowed_range_1024_65535_put),
                                         modifier = Modifier.weight(1f),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
@@ -628,7 +624,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                         enabled = !savingPort && (portText.toIntOrNull() ?: 0) in 1024..65535 &&
                                             portText.toIntOrNull() != state.sshPort,
                                     ) {
-                                        Text("Apply", color = Accent)
+                                        Text(stringResource(R.string.ui_apply), color = Accent)
                                     }
                                 }
                             }
@@ -638,12 +634,12 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                         Panel {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("MCP server", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(stringResource(R.string.ui_mcp_server), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
                                         when {
-                                            !state.mcpEnabled -> "Off. Let AI clients manage projects and services over HTTP."
-                                            state.mcpRunning -> "Listening on ${state.mcpEndpoint ?: "port ${state.mcpPort}"}."
-                                            else -> "Enabled but not listening. Check the error below."
+                                            !state.mcpEnabled -> stringResource(R.string.ui_off_let_ai_clients_manage)
+                                            state.mcpRunning -> stringResource(R.string.settings_mcp_listening, state.mcpEndpoint ?: state.mcpPort.toString())
+                                            else -> stringResource(R.string.ui_enabled_but_not_listening_check)
                                         },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = TextSecondary,
@@ -653,7 +649,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                     checked = state.mcpEnabled,
                                     onCheckedChange = { controller.setMcpEnabled(it) },
                                     modifier = Modifier.semantics {
-                                        contentDescription = "Enable MCP server"
+                                        contentDescription = context.getString(R.string.ui_enable_mcp_server)
                                     },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = AccentInk,
@@ -673,12 +669,12 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                             color = Accent,
                                         )
-                                        TextButton(onClick = { copy(context, endpoint, "MCP endpoint") }) {
-                                            Text("Copy", color = TextSecondary)
+                                        TextButton(onClick = { copy(context, endpoint, context.getString(R.string.ui_mcp_endpoint)) }) {
+                                            Text(stringResource(R.string.ui_copy), color = TextSecondary)
                                         }
                                     }
                                     Text(
-                                        "MCP client URL. Add the bearer token below as an Authorization header.",
+                                        stringResource(R.string.ui_mcp_client_url_add_the),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
                                     )
@@ -693,7 +689,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                     onValueChange = { raw -> mcpPortText = raw.filter { it.isDigit() }.take(5) },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
-                                    label = { Text("Port", color = TextSecondary) },
+                                    label = { Text(stringResource(R.string.ui_port), color = TextSecondary) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     shape = RoundedCornerShape(10.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
@@ -707,7 +703,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 Spacer(Modifier.height(6.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        "Allowed range: 1024–65535. Outbound connections are not affected.",
+                                        stringResource(R.string.ui_allowed_range_1024_65535_outbound),
                                         modifier = Modifier.weight(1f),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
@@ -725,56 +721,56 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                         enabled = !savingPort && (mcpPortText.toIntOrNull() ?: 0) in 1024..65535 &&
                                             mcpPortText.toIntOrNull() != state.mcpPort,
                                     ) {
-                                        Text("Apply", color = Accent)
+                                        Text(stringResource(R.string.ui_apply), color = Accent)
                                     }
                                 }
                                 Spacer(Modifier.height(10.dp))
                                 ToggleRow(
-                                    title = "Allow LAN access",
+                                    title = stringResource(R.string.ui_allow_lan_access),
                                     detail = if (state.mcpAllowLan) {
-                                        "Listening on all interfaces. Any device on the network needs the token."
+                                        stringResource(R.string.ui_listening_on_all_interfaces_any)
                                     } else {
-                                        "Loopback only. Use 127.0.0.1 from this phone or an ADB port forward."
+                                        stringResource(R.string.ui_loopback_only_use_127_0)
                                     },
                                     checked = state.mcpAllowLan,
-                                    description = "Allow MCP connections from the local network",
+                                    description = stringResource(R.string.ui_allow_mcp_connections_from_the),
                                     onCheckedChange = { controller.setMcpAllowLan(it) },
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 ToggleRow(
-                                    title = "Shell command tool",
+                                    title = stringResource(R.string.ui_shell_command_tool),
                                     detail = if (state.mcpAllowShell) {
-                                        "run_command can execute anything as root inside Debian. Keep the token private."
+                                        stringResource(R.string.ui_run_command_can_execute_anything)
                                     } else {
-                                        "Disabled. Management tools can still start and stop projects and services."
+                                        stringResource(R.string.ui_disabled_management_tools_can_still)
                                     },
                                     checked = state.mcpAllowShell,
-                                    description = "Allow the MCP shell command tool",
+                                    description = stringResource(R.string.ui_allow_the_mcp_shell_command),
                                     onCheckedChange = { controller.setMcpAllowShell(it) },
                                 )
                                 Spacer(Modifier.height(12.dp))
-                                Text("Bearer token", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                                Text(stringResource(R.string.ui_bearer_token), style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                                 Text(
-                                    "Every request must send this token. Rotate it if you share the endpoint by mistake.",
+                                    stringResource(R.string.ui_every_request_must_send_this),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary,
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = { copy(context, controller.mcpToken(), "MCP token") }) {
-                                        Text("Copy token", color = Accent)
+                                    TextButton(onClick = { copy(context, controller.mcpToken(), context.getString(R.string.ui_mcp_token)) }) {
+                                        Text(stringResource(R.string.ui_copy_token), color = Accent)
                                     }
                                     TextButton(
                                         onClick = {
                                             val token = controller.regenerateMcpToken()
-                                            copy(context, token, "MCP token")
+                                            copy(context, token, stringResource(R.string.ui_mcp_token))
                                         },
                                     ) {
-                                        Text("New token", color = TextSecondary)
+                                        Text(stringResource(R.string.ui_new_token), color = TextSecondary)
                                     }
                                 }
                                 Text(
-                                    "MCP runs while the AndroidVPS process is alive. Keep the server running to stay reachable when the app is in the background.",
+                                    stringResource(R.string.ui_mcp_runs_while_the_androidvps),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary,
                                 )
@@ -787,7 +783,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 Column(Modifier.weight(1f)) {
                                     Text("nginx", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
-                                        "Installed with the stack. Listens on port ${state.webPort}.",
+                                        stringResource(R.string.ui_installed_with_the_stack_listens, (state.webPort).toString()),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = TextSecondary,
                                     )
@@ -796,7 +792,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                     selected = state.webServer == "nginx",
                                     onClick = { controller.setWebServer("nginx") },
                                     modifier = Modifier.semantics {
-                                        contentDescription = "Use nginx as the web server"
+                                        contentDescription = context.getString(R.string.ui_use_nginx_as_the_web)
                                     },
                                     colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = TextSecondary),
                                 )
@@ -807,9 +803,9 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                     Text("Caddy", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
                                         if (caddyInstalled) {
-                                            "Installed. Uses /etc/caddy/Caddyfile and port ${state.webPort}."
+                                            stringResource(R.string.ui_installed_uses_etc_caddy_caddyfile, (state.webPort).toString())
                                         } else {
-                                            "Install Caddy from Services → Runtimes to use it."
+                                            stringResource(R.string.ui_install_caddy_from_services_runtimes)
                                         },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = TextSecondary,
@@ -819,11 +815,31 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                     selected = state.webServer == "caddy",
                                     onClick = { controller.setWebServer("caddy") },
                                     modifier = Modifier.semantics {
-                                        contentDescription = "Use Caddy as the web server"
+                                        contentDescription = context.getString(R.string.ui_use_caddy_as_the_web)
                                     },
                                     enabled = caddyInstalled,
                                     colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = TextSecondary),
                                 )
+                            }
+                        }
+                    }
+                    SettingsPage.LANGUAGE -> {
+                        Panel {
+                            Column(Modifier.selectableGroup()) {
+                                AppLanguage.entries.forEach { option ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().selectable(
+                                            selected = language == option,
+                                            role = Role.RadioButton,
+                                            onClick = { if (option != language) onLanguageChange(option) },
+                                        ).heightIn(min = 56.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        RadioButton(selected = language == option, onClick = null)
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(option.displayName, color = TextPrimary)
+                                    }
+                                }
                             }
                         }
                     }
@@ -837,12 +853,12 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 when {
-                                    checking -> "Checking GitHub releases…"
+                                    checking -> stringResource(R.string.ui_checking_github_releases)
                                     updateError != null -> updateError!!
-                                    !updater.updatesEnabled -> "Preview build. Stable updates are disabled."
-                                    latest == null -> "No signed fork release found yet."
-                                    hasUpdate -> "${latest.name} is available. You have ${updater.currentVersion}."
-                                    else -> "You are on the latest release."
+                                    !updater.updatesEnabled -> stringResource(R.string.ui_preview_build_stable_updates_are)
+                                    latest == null -> stringResource(R.string.ui_no_signed_fork_release_found)
+                                    hasUpdate -> stringResource(R.string.ui_1_s_is_available_you, (latest.name).toString(), (updater.currentVersion).toString())
+                                    else -> stringResource(R.string.ui_you_are_on_the_latest)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (updateError != null) Danger else TextSecondary,
@@ -871,7 +887,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    "Downloading ${(progress * 100).toInt()}%…",
+                                    stringResource(R.string.ui_downloading_1_s, ((progress * 100).toInt()).toString()),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary,
                                 )
@@ -884,7 +900,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = SurfaceRaised, contentColor = Accent),
                             ) {
-                                Text(if (checking) "Checking…" else "Check for updates")
+                                Text(if (checking) stringResource(R.string.ui_checking) else stringResource(R.string.ui_check_for_updates))
                             }
                             if (hasUpdate && latest != null) {
                                 Spacer(Modifier.height(8.dp))
@@ -895,12 +911,12 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                                 ) {
-                                    Text(if (downloading) "Downloading…" else "Download and install")
+                                    Text(if (downloading) stringResource(R.string.ui_downloading) else stringResource(R.string.ui_download_and_install))
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { openChangelog() }) {
-                                    Text("Changelog", color = Accent)
+                                    Text(stringResource(R.string.ui_changelog), color = Accent)
                                 }
                                 Spacer(Modifier.weight(1f))
                                 TextButton(
@@ -927,7 +943,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                             Text("AndroidVPS ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Debian runs under proot. proot and its loader are bundled from Homedroid (GPL-2.0-or-later). cloudflared is bundled from Cloudflare (Apache-2.0). The app itself is GPL-3.0.",
+                                stringResource(R.string.ui_debian_runs_under_proot_proot),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
                             )
@@ -935,13 +951,13 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                     }
                     SettingsPage.DEBIAN -> {
                         Panel {
-                            Text("Debian root filesystem", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text(stringResource(R.string.ui_debian_root_filesystem), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 when {
-                                    state.installing -> "Working…"
-                                    state.phase is Rootfs.Phase.Ready -> "Installed in app storage. Removing it deletes every file inside Debian."
-                                    else -> "Not installed."
+                                    state.installing -> stringResource(R.string.ui_working)
+                                    state.phase is Rootfs.Phase.Ready -> stringResource(R.string.ui_installed_in_app_storage_removing)
+                                    else -> stringResource(R.string.ui_not_installed_3f9f25d)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
@@ -956,7 +972,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                     contentColor = Danger,
                                 ),
                             ) {
-                                Text("Remove Debian")
+                                Text(stringResource(R.string.ui_remove_debian))
                             }
                         }
                     }
@@ -968,19 +984,19 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Remove Debian?") },
-            text = { Text("Every file, database and site inside Debian will be deleted. This cannot be undone.") },
+            title = { Text(stringResource(R.string.ui_remove_debian_15f6005)) },
+            text = { Text(stringResource(R.string.ui_every_file_database_and_site)) },
             confirmButton = {
                 TextButton(
                     onClick = { confirmReset = false; controller.reset() },
                     enabled = !backupBusy && !state.installing,
                 ) {
-                    Text("Remove", color = Danger)
+                    Text(stringResource(R.string.ui_remove), color = Danger)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmReset = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                 }
             },
             containerColor = SurfaceRaised,
@@ -992,12 +1008,12 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     if (showChangelog) {
         AlertDialog(
             onDismissRequest = { showChangelog = false },
-            title = { Text("Changelog") },
+            title = { Text(stringResource(R.string.ui_changelog)) },
             text = {
                 Column {
                     if (changelogLoading) {
                         Text(
-                            "Fetching the latest changelog…",
+                            stringResource(R.string.ui_fetching_the_latest_changelog),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                         )
@@ -1005,7 +1021,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                     }
                     SelectionContainer {
                         Text(
-                            changelog.ifBlank { "No changelog yet." },
+                            changelog.ifBlank { stringResource(R.string.ui_no_changelog_yet) },
                             modifier = Modifier
                                 .heightIn(max = 460.dp)
                                 .verticalScroll(rememberScrollState()),
@@ -1017,7 +1033,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
             },
             confirmButton = {
                 TextButton(onClick = { showChangelog = false }) {
-                    Text("Close", color = Accent)
+                    Text(stringResource(R.string.ui_close), color = Accent)
                 }
             },
             containerColor = SurfaceRaised,
@@ -1030,11 +1046,11 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
 
 @Composable
 private fun SettingsIndex(onSelect: (SettingsPage) -> Unit) {
-    SettingsGroup("System", listOf(SettingsPage.DEVICE, SettingsPage.SERVER, SettingsPage.WEB), onSelect)
-    SettingsGroup("Data", listOf(SettingsPage.BACKUPS), onSelect)
-    SettingsGroup("Remote access", listOf(SettingsPage.SSH, SettingsPage.MCP), onSelect)
-    SettingsGroup("Application", listOf(SettingsPage.UPDATES, SettingsPage.ABOUT), onSelect)
-    SettingsGroup("Maintenance", listOf(SettingsPage.DEBIAN), onSelect)
+    SettingsGroup(stringResource(R.string.ui_system), listOf(SettingsPage.DEVICE, SettingsPage.SERVER, SettingsPage.WEB), onSelect)
+    SettingsGroup(stringResource(R.string.ui_data), listOf(SettingsPage.BACKUPS), onSelect)
+    SettingsGroup(stringResource(R.string.ui_remote_access), listOf(SettingsPage.SSH, SettingsPage.MCP), onSelect)
+    SettingsGroup(stringResource(R.string.ui_application), listOf(SettingsPage.LANGUAGE, SettingsPage.UPDATES, SettingsPage.ABOUT), onSelect)
+    SettingsGroup(stringResource(R.string.ui_maintenance), listOf(SettingsPage.DEBIAN), onSelect)
 }
 
 @Composable
@@ -1057,8 +1073,8 @@ private fun SettingsGroup(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(page.title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                        Text(page.description, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        Text(stringResource(page.title), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                        Text(stringResource(page.description), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     }
                     Spacer(Modifier.width(8.dp))
                     Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = TextSecondary)

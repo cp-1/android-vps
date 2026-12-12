@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,6 +29,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Folder
@@ -65,15 +66,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.ui.screens.HomeScreen
 import com.karuhundeveloper.androidvps.ui.screens.ProjectsScreen
 import com.karuhundeveloper.androidvps.ui.screens.ServicesScreen
+import com.karuhundeveloper.androidvps.ui.screens.SettingsPage
 import com.karuhundeveloper.androidvps.ui.screens.SettingsScreen
 import com.karuhundeveloper.androidvps.ui.screens.TerminalScreen
 import com.karuhundeveloper.androidvps.ui.screens.TunnelScreen
@@ -86,13 +90,13 @@ import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
-internal enum class AppPage(val label: String, val icon: ImageVector, val subtitle: String) {
-    HOME("Home", Icons.Outlined.Home, "Status dan pengaturan awal"),
-    SERVICES("Services", Icons.Outlined.Dns, "Layanan, runtime, dan jadwal"),
-    PROJECTS("Projects", Icons.Outlined.Folder, "Kelola situs dan aplikasi"),
-    TERMINAL("Terminal", Icons.Outlined.Terminal, "Jalankan perintah Debian"),
-    TUNNEL("Tunnel", Icons.Outlined.Cloud, "Kelola akses dari luar"),
-    SETTINGS("Settings", Icons.Outlined.Settings, "Backup dan pengaturan perangkat"),
+internal enum class AppPage(val label: Int, val icon: ImageVector, val subtitle: Int) {
+    HOME(R.string.page_home, Icons.Outlined.Home, R.string.page_home_subtitle),
+    SERVICES(R.string.page_services, Icons.Outlined.Dns, R.string.page_services_subtitle),
+    PROJECTS(R.string.page_projects, Icons.Outlined.Folder, R.string.page_projects_subtitle),
+    TERMINAL(R.string.page_terminal, Icons.Outlined.Terminal, R.string.page_terminal_subtitle),
+    TUNNEL(R.string.page_tunnel, Icons.Outlined.Cloud, R.string.page_tunnel_subtitle),
+    SETTINGS(R.string.page_settings, Icons.Outlined.Settings, R.string.page_settings_subtitle),
 }
 
 private val bottomNavPages = listOf(
@@ -103,11 +107,19 @@ private val bottomNavPages = listOf(
 )
 
 @Composable
-fun AppRoot(controller: ServerController) {
+fun AppRoot(controller: ServerController, language: AppLanguage, onLanguageChange: (AppLanguage) -> Unit) {
     val state by controller.state.collectAsStateWithLifecycle()
     var pageKey by rememberSaveable { mutableStateOf(AppPage.HOME.name) }
     var guideVisible by rememberSaveable { mutableStateOf(false) }
     val page = AppPage.entries.firstOrNull { it.name == pageKey } ?: AppPage.HOME
+    var settingsKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val settingsPage = if (page == AppPage.SETTINGS) {
+        SettingsPage.entries.firstOrNull { it.name == settingsKey }
+    } else null
+    val goUp: (() -> Unit)? = if (settingsPage != null) {
+        { settingsKey = null; guideVisible = false }
+    } else null
+    val toolbarTitle = stringResource(settingsPage?.title ?: page.label)
     val pageState = rememberSaveableStateHolder()
     val drawer = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -125,6 +137,7 @@ fun AppRoot(controller: ServerController) {
     }
 
     val choosePage: (AppPage) -> Unit = { next ->
+        if (next == AppPage.SETTINGS) settingsKey = null
         pageKey = next.name
         guideVisible = false
         if (drawer.isOpen) scope.launch { drawer.close() }
@@ -142,11 +155,15 @@ fun AppRoot(controller: ServerController) {
                 AppPage.PROJECTS -> ProjectsScreen(state, controller)
                 AppPage.TERMINAL -> TerminalScreen(controller)
                 AppPage.TUNNEL -> TunnelScreen(state, controller)
-                AppPage.SETTINGS -> SettingsScreen(state, controller, allowBack = !drawer.isOpen)
+                AppPage.SETTINGS -> SettingsScreen(
+                    state, controller, settingsPage, { settingsKey = it.name },
+                    language, onLanguageChange,
+                )
             }
         }
     }
 
+    BackHandler(enabled = goUp != null && !drawer.isOpen) { goUp?.invoke() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 760.dp
         LaunchedEffect(wide) {
@@ -163,6 +180,8 @@ fun AppRoot(controller: ServerController) {
                 PageScaffold(
                     modifier = Modifier.weight(1f),
                     page = page,
+                    title = toolbarTitle,
+                    onBack = goUp,
                     onMenu = null,
                     onGuide = { guideVisible = true },
                     content = renderPage,
@@ -189,6 +208,8 @@ fun AppRoot(controller: ServerController) {
                 PageScaffold(
                     modifier = Modifier.fillMaxSize(),
                     page = page,
+                    title = toolbarTitle,
+                    onBack = goUp,
                     onMenu = { scope.launch { drawer.open() } },
                     showBottomNav = !imeVisible,
                     onSelectPage = choosePage,
@@ -213,7 +234,7 @@ private fun PageSidebar(active: AppPage, onSelect: (AppPage) -> Unit) {
     ) {
         Text("AndroidVPS", modifier = Modifier.padding(start = 12.dp),
             style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-        Text("Navigasi", modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+        Text(stringResource(R.string.ui_navigation), modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
             style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         AppPage.entries.forEach { page ->
             val selected = page == active
@@ -229,8 +250,8 @@ private fun PageSidebar(active: AppPage, onSelect: (AppPage) -> Unit) {
             ) {
                 Icon(page.icon, contentDescription = null, tint = if (selected) Accent else TextSecondary)
                 Column(Modifier.weight(1f)) {
-                    Text(page.label, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                    Text(page.subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text(stringResource(page.label), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                    Text(stringResource(page.subtitle), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                 }
             }
         }
@@ -241,6 +262,8 @@ private fun PageSidebar(active: AppPage, onSelect: (AppPage) -> Unit) {
 private fun PageScaffold(
     modifier: Modifier,
     page: AppPage,
+    title: String,
+    onBack: (() -> Unit)?,
     onMenu: (() -> Unit)?,
     onGuide: () -> Unit,
     showBottomNav: Boolean = false,
@@ -258,13 +281,18 @@ private fun PageScaffold(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (onMenu != null) {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.settings_back), tint = TextPrimary)
+                        }
+                    } else if (onMenu != null) {
                         IconButton(onClick = onMenu) {
-                            Icon(Icons.Outlined.Menu, contentDescription = "Buka sidebar", tint = TextPrimary)
+                            Icon(Icons.Outlined.Menu, contentDescription = stringResource(R.string.ui_open_sidebar), tint = TextPrimary)
                         }
                     }
                     Text(
-                        text = page.label,
+                        text = title,
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -272,7 +300,7 @@ private fun PageScaffold(
                         color = TextPrimary,
                     )
                     IconButton(onClick = onGuide) {
-                        Icon(Icons.Outlined.Info, contentDescription = "Cara pakai ${page.label}", tint = Accent)
+                        Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.page_guide_title, stringResource(page.label)), tint = Accent)
                     }
                 }
                 HorizontalDivider(color = Line)
@@ -299,7 +327,7 @@ private fun PageBottomNav(active: AppPage, onSelect: (AppPage) -> Unit) {
                     onClick = { onSelect(page) },
                     icon = { Icon(page.icon, contentDescription = null) },
                     label = {
-                        Text(page.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(page.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = AccentInk,

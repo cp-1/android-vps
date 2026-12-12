@@ -47,11 +47,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.RuntimeKind
 import com.karuhundeveloper.androidvps.core.RuntimeUi
 import com.karuhundeveloper.androidvps.core.ServerController
@@ -89,9 +91,9 @@ fun ServicesScreen(state: ServerState, controller: ServerController, allowBack: 
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-            ScreenTitle("Services", "Supervised processes, runtimes, databases and schedules.")
+            ScreenTitle(stringResource(R.string.ui_services), stringResource(R.string.ui_supervised_processes_runtimes_databases_and))
             Spacer(Modifier.height(14.dp))
-            SegmentedRow(listOf("Processes", "Runtimes", "Databases", "Schedules"), mode) { mode = it }
+            SegmentedRow(listOf(stringResource(R.string.ui_processes), stringResource(R.string.ui_runtimes), stringResource(R.string.ui_databases), stringResource(R.string.ui_schedules)), mode) { mode = it }
         }
         when (mode) {
             0 -> ServicesList(state, controller)
@@ -147,13 +149,13 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
     ) {
         item {
             Panel {
-                Text("Service ports", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                Text("Change local listeners without reinstalling a service.", color = TextSecondary)
-                TextButton(onClick = { showPorts = true }) { Text("Manage ports") }
+                Text(stringResource(R.string.ui_service_ports), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                Text(stringResource(R.string.ui_change_local_listeners_without_reinstalling), color = TextSecondary)
+                TextButton(onClick = { showPorts = true }) { Text(stringResource(R.string.ui_manage_ports)) }
             }
         }
         if (state.services.isEmpty()) {
-            item { Panel { EmptyHint("No services installed. Install the stack from Home.") } }
+            item { Panel { EmptyHint(stringResource(R.string.ui_no_services_installed_install_the)) } }
         }
         items(state.services, key = { it.id }) { service ->
             Panel {
@@ -188,7 +190,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                         expanded = if (expanded == service.id) null else service.id
                     }) {
                         Text(
-                            if (expanded == service.id) "Hide logs" else "Logs",
+                            if (expanded == service.id) stringResource(R.string.ui_hide_logs) else stringResource(R.string.ui_logs),
                             style = MaterialTheme.typography.labelLarge,
                             color = TextSecondary,
                         )
@@ -205,7 +207,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                         ) {
                             Icon(
                                 Icons.Outlined.Stop,
-                                contentDescription = "Stop ${service.label}",
+                                contentDescription = stringResource(R.string.ui_stop_1_s, (service.label).toString()),
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -220,7 +222,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                         ) {
                             Icon(
                                 Icons.Outlined.PlayArrow,
-                                contentDescription = "Start ${service.label}",
+                                contentDescription = stringResource(R.string.ui_start_1_s, (service.label).toString()),
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -239,7 +241,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                     TextButton(onClick = {
                         if (managedPort != null) editPort = managedPort
                         else projectId = service.id.removePrefix("project:")
-                    }) { Text("Edit port") }
+                    }) { Text(stringResource(R.string.ui_edit_port)) }
                 }
                 if (expanded == service.id) {
                     Spacer(Modifier.height(8.dp))
@@ -253,7 +255,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                     if (service.status == SvcStatus.ERROR && problem != null) {
                         Text(problem, style = MaterialTheme.typography.bodySmall, color = Danger)
                     }
-                    LogText(service.logs.takeLast(16), maxLines = 16)
+                    LogText(service.logs, maxLines = 16)
                 }
             }
         }
@@ -269,10 +271,10 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
             title = port.title,
             current = state.ports.getValue(port),
             note = when (port) {
-                ServicePort.MCP -> "Disable MCP in Settings first if it is running. Enable it again after saving."
+                ServicePort.MCP -> stringResource(R.string.ui_disable_mcp_in_settings_first)
                 ServicePort.MARIADB, ServicePort.POSTGRES ->
-                    "Finish active work, stop the database, save the port, then start it. Local only. Update application connection settings as needed."
-                else -> "Stop the affected service, save the port, then start it. Update any external client or Tunnel route pointing to it."
+                    stringResource(R.string.ui_finish_active_work_stop_the)
+                else -> stringResource(R.string.ui_stop_the_affected_service_save)
             },
             onDismiss = { editPort = null },
             onSave = { controller.changePort(port, it) },
@@ -283,7 +285,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
             EditListenerDialog(
                 title = project.name,
                 current = project.port,
-                note = "The new port is also saved to Projects. Update any client or Tunnel route using the old port.",
+                note = stringResource(R.string.ui_the_new_port_is_also),
                 onDismiss = { projectId = null },
                 onSave = { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     controller.projects.changePort(id, it)
@@ -310,7 +312,7 @@ private fun RuntimesList(controller: ServerController, onPhpExtensions: () -> Un
 
     if (!controller.rootfs.installed) {
         Column(Modifier.padding(horizontal = 20.dp)) {
-            Panel { EmptyHint("Install Debian from Home before adding runtimes.") }
+            Panel { EmptyHint(stringResource(R.string.ui_install_debian_from_home_before_cdca7b2)) }
         }
         return
     }
@@ -333,7 +335,7 @@ private fun RuntimesList(controller: ServerController, onPhpExtensions: () -> Un
             item {
                 Panel {
                     Text(
-                        if (busy != null) "Working…" else "Last operation",
+                        if (busy != null) stringResource(R.string.ui_working) else stringResource(R.string.ui_last_operation),
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
                     )
@@ -346,7 +348,7 @@ private fun RuntimesList(controller: ServerController, onPhpExtensions: () -> Un
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    LogText(log.takeLast(14), maxLines = 14)
+                    LogText(log, maxLines = 14)
                 }
             }
         }
@@ -373,7 +375,7 @@ private fun RuntimeCard(
             Spacer(Modifier.weight(1f))
             if (default != null) {
                 Text(
-                    "default $default",
+                    stringResource(R.string.ui_default_1_s, (default).toString()),
                     style = MaterialTheme.typography.labelSmall,
                     color = Accent,
                     modifier = Modifier
@@ -382,7 +384,7 @@ private fun RuntimeCard(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             } else if (entries.isEmpty()) {
-                Text("not installed", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(stringResource(R.string.ui_not_installed), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
             }
         }
 
@@ -408,13 +410,13 @@ private fun RuntimeCard(
                 }
                 if (supportsDefault(kind)) {
                     if (entry.version == default) {
-                        Text("default", style = MaterialTheme.typography.labelSmall, color = Accent)
+                        Text(stringResource(R.string.ui_default), style = MaterialTheme.typography.labelSmall, color = Accent)
                     } else {
                         TextButton(
                             onClick = { controller.runtimes.setDefault(kind, entry.version) },
                             enabled = !busy,
                         ) {
-                            Text("Set default", style = MaterialTheme.typography.labelSmall, color = Accent)
+                            Text(stringResource(R.string.ui_set_default), style = MaterialTheme.typography.labelSmall, color = Accent)
                         }
                     }
                 }
@@ -422,13 +424,13 @@ private fun RuntimeCard(
                     onClick = { controller.runtimes.uninstall(kind, entry.version) },
                     enabled = !busy,
                 ) {
-                    Text("Remove", style = MaterialTheme.typography.labelSmall, color = Danger)
+                    Text(stringResource(R.string.ui_remove), style = MaterialTheme.typography.labelSmall, color = Danger)
                 }
             }
         }
 
         if (kind == RuntimeKind.PHP && entries.isNotEmpty()) {
-            TextButton(onClick = onPhpExtensions) { Text("PHP Extensions", color = Accent) }
+            TextButton(onClick = onPhpExtensions) { Text(stringResource(R.string.ui_php_extensions), color = Accent) }
         }
 
         if (available.isNotEmpty()) {
@@ -444,9 +446,9 @@ private fun RuntimeCard(
                     ) {
                         Text(
                             when {
-                                installing -> "Installing…"
-                                version.isBlank() -> "Install"
-                                else -> "Install $version"
+                                installing -> stringResource(R.string.runtime_installing)
+                                version.isBlank() -> stringResource(R.string.ui_install)
+                                else -> stringResource(R.string.ui_install_1_s, (version).toString())
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = if (installing) TextSecondary else Accent,
@@ -484,21 +486,23 @@ private fun supportsDefault(kind: RuntimeKind): Boolean = when (kind) {
     else -> false
 }
 
+@Composable
 private fun description(kind: RuntimeKind): String = when (kind) {
-    RuntimeKind.PHP -> "Install several PHP versions side by side from the Sury repository. The default one runs PHP-FPM."
-    RuntimeKind.NODE -> "Node versions come from nvm. The stack's Node 22 at /usr/local/bin/node keeps running the demo app."
-    RuntimeKind.GO -> "Official Go arm64 tarballs, kept in a GVM-style directory."
-    RuntimeKind.PYTHON -> "Optional. Uses uv with python-build-standalone; projects pick their own interpreter."
-    RuntimeKind.CADDY -> "A second web server. Switch to it in Settings; nginx stays installed."
-    RuntimeKind.MARIADB -> "MySQL-compatible database, bound to 127.0.0.1. Experimental under proot."
-    RuntimeKind.POSTGRES -> "Supervised SQL on 127.0.0.1:5432. Credentials are in /root/.avps/postgres.cnf."
-    RuntimeKind.SSH -> "OpenSSH server for remote shell access. Enable and set the port in Settings."
-    RuntimeKind.SUPERVISOR -> "Runs Laravel queue workers and other long-lived commands for projects."
+    RuntimeKind.PHP -> stringResource(R.string.ui_install_several_php_versions_side)
+    RuntimeKind.NODE -> stringResource(R.string.ui_node_versions_come_from_nvm)
+    RuntimeKind.GO -> stringResource(R.string.ui_official_go_arm64_tarballs_kept)
+    RuntimeKind.PYTHON -> stringResource(R.string.ui_optional_uses_uv_with_python)
+    RuntimeKind.CADDY -> stringResource(R.string.ui_a_second_web_server_switch)
+    RuntimeKind.MARIADB -> stringResource(R.string.ui_mysql_compatible_database_bound_to)
+    RuntimeKind.POSTGRES -> stringResource(R.string.ui_supervised_sql_on_the_configured)
+    RuntimeKind.SSH -> stringResource(R.string.ui_openssh_server_for_remote_shell)
+    RuntimeKind.SUPERVISOR -> stringResource(R.string.ui_runs_laravel_queue_workers_and)
 }
 
+@Composable
 private fun statusText(status: SvcStatus): String = when (status) {
-    SvcStatus.RUNNING -> "Process is up"
-    SvcStatus.STARTING -> "Starting"
-    SvcStatus.ERROR -> "Process failed"
-    SvcStatus.STOPPED -> "Stopped"
+    SvcStatus.RUNNING -> stringResource(R.string.ui_process_is_up)
+    SvcStatus.STARTING -> stringResource(R.string.ui_starting)
+    SvcStatus.ERROR -> stringResource(R.string.ui_process_failed)
+    SvcStatus.STOPPED -> stringResource(R.string.ui_stopped)
 }

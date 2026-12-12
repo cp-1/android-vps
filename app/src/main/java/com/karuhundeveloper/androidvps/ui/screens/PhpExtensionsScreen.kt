@@ -32,8 +32,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.PhpExtensionAction
 import com.karuhundeveloper.androidvps.core.PhpExtensionInventory
 import com.karuhundeveloper.androidvps.core.PhpExtensionSapi
@@ -82,9 +84,9 @@ internal fun PhpExtensionsScreen(controller: ServerController, onBack: () -> Uni
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Runtimes")
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.ui_back_to_runtimes))
             }
-            Text("Runtimes", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
+            Text(stringResource(R.string.ui_runtimes), style = MaterialTheme.typography.labelLarge, color = TextSecondary)
         }
 
         LazyColumn(
@@ -93,37 +95,37 @@ internal fun PhpExtensionsScreen(controller: ServerController, onBack: () -> Uni
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                ScreenTitle("PHP Extensions", "Check and configure modules for each installed PHP version.")
+                ScreenTitle(stringResource(R.string.ui_php_extensions), stringResource(R.string.ui_check_and_configure_modules_for))
             }
             if (version == null) {
-                item { Panel { Text("Install PHP from Runtimes first.") } }
+                item { Panel { Text(stringResource(R.string.ui_install_php_from_runtimes_first)) } }
             } else {
                 item {
                     Panel {
-                        Text("PHP version", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                        Text(stringResource(R.string.ui_php_version), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             versions.forEach { value ->
                                 FilterChip(
                                     selected = value == version,
                                     onClick = { selection = value },
                                     enabled = !busy,
-                                    label = { Text(if (value == default) "$value (default)" else value) },
+                                    label = { Text(if (value == default) stringResource(R.string.ui_1_s_default, (value).toString()) else value) },
                                 )
                             }
                         }
                         Text(
-                            "CLI runs terminal commands. FPM serves websites. FPM below shows what a new worker would load; Stop then Start PHP-FPM under Processes after changing it.",
+                            stringResource(R.string.ui_cli_runs_terminal_commands_fpm),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                         )
                         TextButton(
                             onClick = { controller.runtimes.refreshPhpExtensions(version) },
                             enabled = !busy,
-                        ) { Text("Refresh status", color = Accent) }
+                        ) { Text(stringResource(R.string.ui_refresh_status), color = Accent) }
                         if (busy) {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             Spacer(Modifier.height(6.dp))
-                            Text("A runtime operation is in progress.", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.ui_a_runtime_operation_is_in), style = MaterialTheme.typography.bodySmall)
                         }
                         current?.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                         current?.error?.let { Text(it, color = Danger, style = MaterialTheme.typography.bodySmall) }
@@ -133,7 +135,7 @@ internal fun PhpExtensionsScreen(controller: ServerController, onBack: () -> Uni
                     item {
                         Panel {
                             TextButton(onClick = { showModules = !showModules }) {
-                                Text(if (showModules) "Hide loaded modules" else "Show all loaded modules")
+                                Text(if (showModules) stringResource(R.string.ui_hide_loaded_modules) else stringResource(R.string.ui_show_all_loaded_modules))
                             }
                             if (showModules) {
                                 Text("CLI: ${current.cli.sorted().joinToString()}", style = MaterialTheme.typography.bodySmall)
@@ -150,9 +152,9 @@ internal fun PhpExtensionsScreen(controller: ServerController, onBack: () -> Uni
                     item {
                         Panel {
                             TextButton(onClick = { showLog = !showLog }) {
-                                Text(if (showLog) "Hide runtime log" else "Show runtime log")
+                                Text(if (showLog) stringResource(R.string.ui_hide_runtime_log) else stringResource(R.string.ui_show_runtime_log))
                             }
-                            if (showLog) LogText(log.takeLast(24), maxLines = 24)
+                            if (showLog) LogText(log, maxLines = 24)
                         }
                     }
                 }
@@ -163,14 +165,14 @@ internal fun PhpExtensionsScreen(controller: ServerController, onBack: () -> Uni
     pending?.let { request ->
         val effect = when (request.action) {
             PhpExtensionAction.INSTALL ->
-                "Downloads the version-specific package and any needed dependencies from Debian's configured APT sources. Packages can enable it for CLI and FPM."
+                stringResource(R.string.ui_downloads_the_version_specific_package)
             PhpExtensionAction.ENABLE, PhpExtensionAction.DISABLE ->
-                "Changes only ${request.sapi?.label} for PHP ${request.version}. Websites or scripts that depend on this extension may be affected."
+                stringResource(R.string.php_sapi_config, request.sapi?.label.orEmpty(), request.version)
         }
         AlertDialog(
             onDismissRequest = { pending = null },
-            title = { Text("${request.action.label} ${request.name}?") },
-            text = { Text("PHP ${request.version}. $effect Restart PHP-FPM separately if its configuration changed.") },
+            title = { Text("${request.action.localizedLabel()} ${request.name}?") },
+            text = { Text(stringResource(R.string.php_extension_confirm, request.version, effect)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -178,9 +180,9 @@ internal fun PhpExtensionsScreen(controller: ServerController, onBack: () -> Uni
                         controller.runtimes.changePhpExtension(request.version, request.name, request.action, request.sapi)
                     },
                     enabled = !busy && request.version == version,
-                ) { Text(request.action.label) }
+                ) { Text(request.action.localizedLabel()) }
             },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(R.string.ui_cancel)) } },
         )
     }
 }
@@ -199,7 +201,11 @@ private fun PhpExtensionCard(
     Panel {
         Text(name, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
         Text(
-            "CLI: ${if (cli) "loaded" else "not loaded"}  ·  FPM: ${if (fpm) "loaded" else "not loaded"}",
+            stringResource(
+                R.string.php_extension_sapis,
+                stringResource(if (cli) R.string.php_module_loaded else R.string.php_module_unloaded),
+                stringResource(if (fpm) R.string.php_module_loaded else R.string.php_module_unloaded),
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = TextSecondary,
         )
@@ -210,16 +216,25 @@ private fun PhpExtensionCard(
                     TextButton(
                         onClick = { onChange(ExtensionChange(inventory.version, name, action, sapi)) },
                         enabled = !busy,
-                    ) { Text("${action.label} ${sapi.label}") }
+                    ) { Text("${action.localizedLabel()} ${sapi.label}") }
                 }
             } else if (!cli && !fpm) {
                 TextButton(
                     onClick = { onChange(ExtensionChange(inventory.version, name, PhpExtensionAction.INSTALL)) },
                     enabled = !busy,
-                ) { Text("Install package") }
+                ) { Text(stringResource(R.string.ui_install_package)) }
             } else {
-                Text("Loaded outside Debian module management.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.ui_loaded_outside_debian_module_management), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
 }
+
+@Composable
+private fun PhpExtensionAction.localizedLabel(): String = stringResource(
+    when (this) {
+        PhpExtensionAction.INSTALL -> R.string.ui_install
+        PhpExtensionAction.ENABLE -> R.string.php_extension_enable
+        PhpExtensionAction.DISABLE -> R.string.php_extension_disable
+    }
+)

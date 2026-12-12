@@ -33,7 +33,7 @@ class MariaDbRecoverySources(unittest.TestCase):
         preview = self.recovery.split("fun preview(", 1)[1].split("private fun requireDatabase", 1)[0]
         for item in ("BASE TABLE", "LIMIT 12", "LIMIT 25", "max_statement_time = 5"):
             self.assertIn(item, preview)
-        self.assertIn("Save point and drop", self.screen)
+        self.assertIn("R.string.ui_save_point_and_drop", self.screen)
         self.assertIn("enabled = writersStopped && !databases.busy", self.screen)
         self.assertIn("withContext(Dispatchers.IO + NonCancellable)", self.manager)
 

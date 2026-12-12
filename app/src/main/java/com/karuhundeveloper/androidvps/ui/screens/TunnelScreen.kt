@@ -41,11 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.Project
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
@@ -100,15 +102,15 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         ScreenTitle(
-            "Cloudflare Tunnel",
-            "Publish this phone without opening a port on your router.",
+            stringResource(R.string.ui_cloudflare_tunnel),
+            stringResource(R.string.ui_publish_this_phone_without_opening),
         )
 
         Panel {
-            Text("Connector token", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Text(stringResource(R.string.ui_connector_token), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Cloudflare Zero Trust → Networks → Tunnels → your tunnel → Install connector. Copy the token after --token.",
+                stringResource(R.string.ui_cloudflare_zero_trust_networks_tunnels),
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
             )
@@ -127,7 +129,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { reveal = !reveal }) {
-                    Text(if (reveal) "Hide" else "Show", color = TextSecondary)
+                    Text(if (reveal) stringResource(R.string.ui_hide) else stringResource(R.string.ui_show), color = TextSecondary)
                 }
                 Spacer(Modifier.weight(1f))
                 Button(
@@ -136,7 +138,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                 ) {
-                    Text("Save token")
+                    Text(stringResource(R.string.ui_save_token))
                 }
             }
         }
@@ -146,11 +148,11 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                 StatusDot(service?.status ?: SvcStatus.STOPPED, 10.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Connector", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text(stringResource(R.string.ui_connector), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                     Text(
                         when {
-                            !state.tokenSet -> "No connector token saved"
-                            service == null -> "Not started"
+                            !state.tokenSet -> stringResource(R.string.ui_no_connector_token_saved)
+                            service == null -> stringResource(R.string.ui_not_started)
                             else -> service.message ?: statusLabel(service.status)
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -176,30 +178,30 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                 ) {
                     Text(
                         if (service?.status == SvcStatus.RUNNING || service?.status == SvcStatus.STARTING) {
-                            "Stop tunnel"
+                            stringResource(R.string.ui_stop_tunnel)
                         } else {
-                            "Start tunnel"
+                            stringResource(R.string.ui_start_tunnel)
                         }
                     )
                 }
             }
         }
 
-        SectionHeader("Public routes")
+        SectionHeader(stringResource(R.string.ui_public_routes))
 
         if (!tunnel.apiTokenSet || editingApi) {
             Panel {
-                Text("Cloudflare API token", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                Text(stringResource(R.string.ui_cloudflare_api_token), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Only needed to edit hostnames from this app. The connector token above just runs the tunnel.",
+                    stringResource(R.string.ui_only_needed_to_edit_hostnames),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                 )
 
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Dashboard → My Profile → API Tokens → Create Token → Create Custom Token.",
+                    stringResource(R.string.ui_dashboard_my_profile_api_tokens),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
@@ -215,24 +217,24 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        "Create two policies",
+                        stringResource(R.string.ui_create_two_policies),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                     )
                     Text(
-                        "In the Policies section, choose Start with an Account policy, then Start with a Zone policy. The permission list depends on the policy type.",
+                        stringResource(R.string.ui_in_the_policies_section_choose),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
-                    Text("Account policy", style = MaterialTheme.typography.labelMedium, color = Accent)
-                    PermissionRow("Cloudflare One / Zero Trust", "Cloudflare Tunnel", "Edit")
+                    Text(stringResource(R.string.ui_account_policy), style = MaterialTheme.typography.labelMedium, color = Accent)
+                    PermissionRow("Cloudflare One / Zero Trust", stringResource(R.string.ui_cloudflare_tunnel), stringResource(R.string.ui_edit))
                     PermissionRow("Account & Billing", "Account Settings", "Read")
                     Spacer(Modifier.height(2.dp))
-                    Text("Zone policy", style = MaterialTheme.typography.labelMedium, color = Accent)
-                    PermissionRow("DNS & Zones", "DNS", "Edit")
+                    Text(stringResource(R.string.ui_zone_policy), style = MaterialTheme.typography.labelMedium, color = Accent)
+                    PermissionRow("DNS & Zones", "DNS", stringResource(R.string.ui_edit))
                     PermissionRow("DNS & Zones", "Zone", "Read")
                     Text(
-                        "If you only see DNS Firewall, DNS Settings, and DNS Views, you are in the Account policy. Go back and choose Start with a Zone policy — plain DNS and Zone only appear there.",
+                        stringResource(R.string.ui_if_you_only_see_dns),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
@@ -240,7 +242,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Set the Account policy to your account and the Zone policy to your domain, then paste the token below.",
+                    stringResource(R.string.ui_set_the_account_policy_to),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
@@ -250,7 +252,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     onValueChange = { apiToken = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text("Cloudflare API token", color = TextSecondary) },
+                    placeholder = { Text(stringResource(R.string.ui_cloudflare_api_token), color = TextSecondary) },
                     visualTransformation = if (revealApi) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     shape = RoundedCornerShape(12.dp),
@@ -259,10 +261,10 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { revealApi = !revealApi }) {
-                        Text(if (revealApi) "Hide" else "Show", color = TextSecondary)
+                        Text(if (revealApi) stringResource(R.string.ui_hide) else stringResource(R.string.ui_show), color = TextSecondary)
                     }
                     TextButton(onClick = { openUrl(context, "https://dash.cloudflare.com/profile/api-tokens") }) {
-                        Text("Open API tokens", color = TextSecondary)
+                        Text(stringResource(R.string.ui_open_api_tokens), color = TextSecondary)
                     }
                     Spacer(Modifier.weight(1f))
                     Button(
@@ -275,12 +277,12 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                     ) {
-                        Text("Save & connect")
+                        Text(stringResource(R.string.ui_save_connect))
                     }
                 }
                 if (editingApi) {
                     TextButton(onClick = { editingApi = false }) {
-                        Text("Cancel", color = TextSecondary)
+                        Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                     }
                 }
                 tunnel.error?.let {
@@ -295,21 +297,21 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (tunnel.loaded) tunnel.accountName.ifBlank { "Cloudflare" } else "Not connected",
+                            if (tunnel.loaded) tunnel.accountName.ifBlank { "Cloudflare" } else stringResource(R.string.ui_not_connected),
                             style = MaterialTheme.typography.titleMedium,
                             color = TextPrimary,
                         )
                         Text(
                             if (tunnel.loaded) {
-                                "API token saved. ${tunnel.tunnels.size} tunnel(s), ${tunnel.zones.size} zone(s)."
+                                stringResource(R.string.ui_api_token_saved_tunnels_1, (tunnel.tunnels.size).toString(), (tunnel.zones.size).toString())
                             } else {
-                                "Not connected."
+                                stringResource(R.string.ui_not_connected_882afe6)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (tunnel.loaded) TextSecondary else Danger,
                         )
                     }
-                    TextButton(onClick = { editingApi = true }) { Text("Replace", color = TextSecondary) }
+                    TextButton(onClick = { editingApi = true }) { Text(stringResource(R.string.ui_replace), color = TextSecondary) }
                 }
                 if (tunnel.busy != null) {
                     Spacer(Modifier.height(10.dp))
@@ -328,21 +330,21 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                 Spacer(Modifier.height(8.dp))
                 Row {
                     TextButton(onClick = { controller.tunnels.refresh() }) {
-                        Text("Refresh", color = Accent)
+                        Text(stringResource(R.string.ui_refresh), color = Accent)
                     }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { confirmDisconnect = true }) {
-                        Text("Disconnect", color = TextSecondary)
+                        Text(stringResource(R.string.ui_disconnect), color = TextSecondary)
                     }
                 }
             }
 
             if (tunnel.loaded && tunnel.tunnels.size > 1) {
                 Panel {
-                    Text("Choose a tunnel", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text(stringResource(R.string.ui_choose_a_tunnel), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "The app only edits the selected tunnel. Other tunnels stay untouched.",
+                        stringResource(R.string.ui_the_app_only_edits_the),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )
@@ -384,22 +386,22 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                                 color = TextPrimary,
                             )
                             Text(
-                                "Tunnel ${tunnel.tunnelId.orEmpty().take(8)} · Cloudflare pushes route changes automatically.",
+                                stringResource(R.string.ui_tunnel_1_s_cloudflare_pushes, (tunnel.tunnelId.orEmpty().take(8)).toString()),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
                             )
                         }
-                        TextButton(onClick = { showAddRoute = true }) { Text("Add", color = Accent) }
+                        TextButton(onClick = { showAddRoute = true }) { Text(stringResource(R.string.ui_add), color = Accent) }
                     }
 
                     TextButton(
                         onClick = { controller.tunnels.useForConnector() },
                         enabled = tunnel.busy == null,
                     ) {
-                        Text("Use this tunnel for the connector", color = Accent)
+                        Text(stringResource(R.string.ui_use_this_tunnel_for_the), color = Accent)
                     }
                     Text(
-                        "Switches the running connector to this tunnel. The current connector token is replaced.",
+                        stringResource(R.string.ui_switches_the_running_connector_to),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
@@ -407,7 +409,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     if (tunnel.routes.isEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            "No routes yet. Add app.example.com → ${state.webPort} to publish the default website.",
+                            stringResource(R.string.ui_no_routes_yet_add_app, (state.webPort).toString()),
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary,
                         )
@@ -432,21 +434,21 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                     ) {
-                        Text("Apply routes")
+                        Text(stringResource(R.string.ui_apply_routes))
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Apply rewrites the tunnel ingress and creates or updates the DNS CNAMEs. The connector token above is not changed.",
+                        stringResource(R.string.ui_apply_rewrites_tunnel_ingress_and),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
                 }
             } else if (tunnel.loaded && tunnel.tunnels.isEmpty()) {
                 Panel {
-                    Text("No tunnels in this account", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text(stringResource(R.string.ui_no_tunnels_in_this_account), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Create a tunnel in Zero Trust → Networks → Tunnels, connect it, then tap Refresh.",
+                        stringResource(R.string.ui_create_a_tunnel_in_zero),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )
@@ -455,9 +457,9 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
         }
 
         if (tunnel.log.isNotEmpty()) {
-            SectionHeader("Route log")
+            SectionHeader(stringResource(R.string.ui_route_log))
             Panel {
-                LogText(tunnel.log.takeLast(20), maxLines = 20)
+                LogText(tunnel.log, maxLines = 20)
             }
         }
     }
@@ -474,10 +476,10 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
     if (confirmDisconnect) {
         AlertDialog(
             onDismissRequest = { confirmDisconnect = false },
-            title = { Text("Disconnect Cloudflare?") },
+            title = { Text(stringResource(R.string.ui_disconnect_cloudflare)) },
             text = {
                 Text(
-                    "The connector token stays saved. The app stops managing routes; the current tunnel configuration remains in Cloudflare.",
+                    stringResource(R.string.ui_the_connector_token_stays_saved),
                 )
             },
             confirmButton = {
@@ -485,12 +487,12 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     confirmDisconnect = false
                     controller.tunnels.disconnect()
                 }) {
-                    Text("Disconnect", color = Danger)
+                    Text(stringResource(R.string.ui_disconnect), color = Danger)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDisconnect = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                 }
             },
         )
@@ -515,8 +517,8 @@ private fun RouteRow(
                     color = TextSecondary,
                 )
             }
-            TextButton(onClick = onTest) { Text("Test", color = TextSecondary) }
-            TextButton(onClick = onRemove) { Text("Remove", color = Danger) }
+            TextButton(onClick = onTest) { Text(stringResource(R.string.ui_test), color = TextSecondary) }
+            TextButton(onClick = onRemove) { Text(stringResource(R.string.ui_remove), color = Danger) }
         }
         test?.let {
             Text(
@@ -536,17 +538,18 @@ private fun AddRouteDialog(
     defaultPort: Int,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     var hostname by rememberSaveable { mutableStateOf("") }
     var port by rememberSaveable { mutableStateOf(defaultPort.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add public route") },
+        title = { Text(stringResource(R.string.ui_add_public_route)) },
         text = {
             Column {
                 Text(
-                    "The hostname must be in a Cloudflare zone this token can manage.",
+                    stringResource(R.string.ui_the_hostname_must_be_in),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                 )
@@ -556,7 +559,7 @@ private fun AddRouteDialog(
                     onValueChange = { hostname = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Hostname") },
+                    label = { Text(stringResource(R.string.ui_hostname)) },
                     placeholder = { Text("app.example.com") },
                     shape = RoundedCornerShape(10.dp),
                     colors = fieldColors(),
@@ -567,7 +570,7 @@ private fun AddRouteDialog(
                     onValueChange = { port = it.filter(Char::isDigit) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Local port") },
+                    label = { Text(stringResource(R.string.ui_local_port)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(10.dp),
                     colors = fieldColors(),
@@ -582,17 +585,17 @@ private fun AddRouteDialog(
             TextButton(onClick = {
                 val number = port.toIntOrNull()
                 if (number == null) {
-                    error = "Port must be a number."
+                    error = context.getString(R.string.ui_port_must_be_a_number)
                     return@TextButton
                 }
                 val message = controller.tunnels.addRoute(hostname, number)
                 if (message == null) onDismiss() else error = message
             }) {
-                Text("Add", color = Accent)
+                Text(stringResource(R.string.ui_add), color = Accent)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = TextSecondary) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel), color = TextSecondary) }
         },
     )
 }

@@ -22,8 +22,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.ui.theme.Danger
@@ -34,30 +36,30 @@ import kotlinx.coroutines.launch
 internal fun ServicePortsDialog(state: ServerState, onDismiss: () -> Unit, onEdit: (ServicePort) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Service ports") },
+        title = { Text(stringResource(R.string.ui_service_ports)) },
         text = {
             Column(
                 Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text("Configured TCP listeners. Databases remain local to this phone.", color = TextSecondary)
+                Text(stringResource(R.string.ui_configured_tcp_listeners_databases_remain), color = TextSecondary)
                 ServicePort.entries.forEach { service ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(service.title, style = MaterialTheme.typography.titleSmall)
-                            Text("Port ${state.ports.getValue(service)}", color = TextSecondary)
+                            Text(stringResource(R.string.ui_port_1_s, (state.ports.getValue(service)).toString()), color = TextSecondary)
                         }
-                        TextButton(onClick = { onEdit(service) }) { Text("Edit") }
+                        TextButton(onClick = { onEdit(service) }) { Text(stringResource(R.string.ui_edit)) }
                     }
                 }
                 Text(
-                    "Site ports live in Projects. PHP-FPM uses a Unix socket; Cron, Supervisor and Tunnel do not need an inbound port.",
+                    stringResource(R.string.ui_site_ports_live_in_projects),
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_close)) } },
     )
 }
 
@@ -76,7 +78,7 @@ internal fun EditListenerDialog(
     val candidate = text.toIntOrNull()
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("$title port") },
+        title = { Text(stringResource(R.string.ui_1_s_port, (title).toString())) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(note, style = MaterialTheme.typography.bodySmall)
@@ -86,7 +88,7 @@ internal fun EditListenerDialog(
                         text = it.filter { digit -> digit in '0'..'9' }.take(5)
                         error = null
                     },
-                    label = { Text("TCP port (1024–65535)") },
+                    label = { Text(stringResource(R.string.ui_tcp_port_1024_65535)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     enabled = !saving,
@@ -110,8 +112,8 @@ internal fun EditListenerDialog(
                         }
                     }
                 },
-            ) { Text("Save port") }
+            ) { Text(stringResource(R.string.ui_save_port)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.ui_cancel)) } },
     )
 }

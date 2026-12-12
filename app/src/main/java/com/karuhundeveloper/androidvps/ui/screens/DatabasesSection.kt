@@ -39,9 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.DatabaseCredentials
 import com.karuhundeveloper.androidvps.core.MariaDbPoint
 import com.karuhundeveloper.androidvps.core.MariaDbPreview
@@ -52,8 +54,8 @@ import com.karuhundeveloper.androidvps.core.SvcStatus
 import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.SectionHeader
-import com.karuhundeveloper.androidvps.ui.bytes
 import com.karuhundeveloper.androidvps.ui.StatusPill
+import com.karuhundeveloper.androidvps.ui.bytes
 import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.AccentInk
 import com.karuhundeveloper.androidvps.ui.theme.Danger
@@ -62,10 +64,10 @@ import com.karuhundeveloper.androidvps.ui.theme.Success
 import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 fun DatabasesSection(state: ServerState, controller: ServerController) {
@@ -82,17 +84,17 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
         controller.databases.refresh()
     }
 
-    SectionHeader("Databases")
+    SectionHeader(stringResource(R.string.ui_databases))
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("MariaDB", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 Text(
                     when {
-                        !databases.installed -> "Install MariaDB from Services → Runtimes."
+                        !databases.installed -> stringResource(R.string.ui_install_mariadb_from_services_runtimes)
                         mariadb?.status == SvcStatus.RUNNING ->
-                            "Listening on 127.0.0.1:$tcpPort. Databases are not exposed by the tunnel."
-                        else -> "Installed but not running. Start it in Services → Processes."
+                            stringResource(R.string.ui_listening_on_127_0_0, (tcpPort).toString())
+                        else -> stringResource(R.string.ui_installed_but_not_running_start)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
@@ -107,25 +109,25 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
         ) {
-            Text("Manage databases")
+            Text(stringResource(R.string.ui_manage_databases))
         }
         if (databases.installed) {
-            TextButton(onClick = { editPort = true }) { Text("Edit MariaDB port") }
+            TextButton(onClick = { editPort = true }) { Text(stringResource(R.string.ui_edit_mariadb_port)) }
         }
         if (databases.installed && !databases.configured) {
             Text(
-                "The app login is missing. Stop MariaDB first, then repair the app login without removing the database.",
+                stringResource(R.string.ui_the_app_login_is_missing),
                 style = MaterialTheme.typography.bodySmall, color = TextSecondary,
             )
             TextButton(
                 onClick = { repairError = controller.repairMariaDbLogin() },
                 enabled = runtimeBusy == null && mariadb?.status != SvcStatus.RUNNING && mariadb?.status != SvcStatus.STARTING,
-            ) { Text("Repair app login") }
+            ) { Text(stringResource(R.string.ui_repair_app_login)) }
             repairError?.let { Text(it, color = Danger) }
             if (runtimeBusy == "mariadb:repair") {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             } else if (runtimeLog.lastOrNull()?.contains("MariaDB repair failed") == true) {
-                Text("Repair failed. See the Runtimes log for the reason.", color = Danger)
+                Text(stringResource(R.string.ui_repair_failed_see_the_runtimes), color = Danger)
             }
         }
     }
@@ -134,7 +136,7 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
         EditListenerDialog(
             title = "MariaDB",
             current = tcpPort,
-            note = "Stop MariaDB, save the port, then start it again. Existing tables are unchanged.",
+            note = stringResource(R.string.ui_stop_mariadb_save_the_port),
             onDismiss = { editPort = false },
             onSave = { controller.changePort(ServicePort.MARIADB, it) },
         )
@@ -164,7 +166,7 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("MariaDB databases") },
+        title = { Text(stringResource(R.string.ui_mariadb_databases)) },
         text = {
             Column(
                 Modifier
@@ -173,7 +175,7 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    "Reachable from this phone at 127.0.0.1:$tcpPort. The database stays off the tunnel.",
+                    stringResource(R.string.ui_reachable_from_this_phone_at, (tcpPort).toString()),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                 )
@@ -196,7 +198,7 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf("Databases", "Create", "Recovery").forEachIndexed { index, label ->
+                    listOf(stringResource(R.string.ui_databases), stringResource(R.string.ui_create), stringResource(R.string.ui_recovery)).forEachIndexed { index, label ->
                         FilterChip(selected = tab == index, onClick = { tab = index }, label = { Text(label) })
                     }
                 }
@@ -204,7 +206,7 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                     0 -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Databases",
+                                stringResource(R.string.ui_databases),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary,
                                 modifier = Modifier.weight(1f),
@@ -213,13 +215,13 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                                 onClick = { scope.launch { controller.databases.refresh() } },
                                 enabled = !databases.busy,
                             ) {
-                                Text("Refresh", color = Accent)
+                                Text(stringResource(R.string.ui_refresh), color = Accent)
                             }
                         }
 
                         if (databases.databases.isEmpty()) {
                             Text(
-                                if (databases.busy) "Loading…" else "No application databases yet.",
+                                if (databases.busy) stringResource(R.string.ui_loading) else stringResource(R.string.ui_no_application_databases_yet),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
                             )
@@ -239,23 +241,23 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                         }
                     }
                     1 -> {
-                        DbField("Database name", name, { name = it.filter { c -> c.isLetterOrDigit() || c == '_' }.take(32) }, "app_db")
+                        DbField(stringResource(R.string.ui_database_name), name, { name = it.filter { c -> c.isLetterOrDigit() || c == '_' }.take(32) }, "app_db")
                         DbField(
-                            "User",
+                            stringResource(R.string.ui_user),
                             user,
                             { user = it.filter { c -> c.isLetterOrDigit() || c == '_' }.take(32) },
-                            "app_user (blank = derive from name)",
+                            stringResource(R.string.ui_app_user_blank_derive_from),
                         )
-                        DbField("Password", password, { password = it.take(64) }, "At least 8 characters")
+                        DbField(stringResource(R.string.ui_password), password, { password = it.take(64) }, stringResource(R.string.ui_at_least_8_characters))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { password = controller.databases.generatePassword() }) {
-                                Text("New password", color = Accent)
+                                Text(stringResource(R.string.ui_new_password), color = Accent)
                             }
                             Spacer(Modifier.weight(1f))
                             TextButton(
                                 onClick = { copyText(context, "mysql://${user.ifBlank { "user" }}:$password@127.0.0.1:$tcpPort/${name.ifBlank { "db" }}") },
                             ) {
-                                Text("Copy URL", color = TextSecondary)
+                                Text(stringResource(R.string.ui_copy_url), color = TextSecondary)
                             }
                         }
                         Button(
@@ -279,18 +281,17 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                         ) {
-                            Text("Create database")
+                            Text(stringResource(R.string.ui_create_database))
                         }
                     }
                     2 -> {
                         Text(
-                            "Recovery points stay in private app storage, not an external backup. " +
-                                "Restore only recreates a missing database; it never overwrites an existing one.",
+                            stringResource(R.string.database_recovery_storage),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                         )
                         if (databases.recoveryPoints.isEmpty()) {
-                            Text("No recovery points yet.", color = TextSecondary)
+                            Text(stringResource(R.string.ui_no_recovery_points_yet), color = TextSecondary)
                         }
                         databases.recoveryPoints.forEach { point ->
                             val exists = databases.databases.any { it.equals(point.database, ignoreCase = true) }
@@ -301,11 +302,11 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                                     color = TextSecondary,
                                     style = MaterialTheme.typography.labelSmall,
                                 )
-                                if (exists) Text("Database already exists.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                if (exists) Text(stringResource(R.string.ui_database_already_exists), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                                 OutlinedButton(
                                     onClick = { restoreTarget = point },
                                     enabled = !databases.busy && databases.running && !exists,
-                                ) { Text("Restore") }
+                                ) { Text(stringResource(R.string.ui_restore)) }
                                 Divider()
                             }
                         }
@@ -315,7 +316,7 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = Accent)
+                Text(stringResource(R.string.ui_close), color = Accent)
             }
         },
         containerColor = SurfaceRaised,
@@ -326,15 +327,14 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
     dropTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { dropTarget = null },
-            title = { Text("Drop $target?") },
+            title = { Text(stringResource(R.string.ui_drop_1_s, (target).toString())) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "A recovery point is saved before deletion. If it fails, nothing is deleted. " +
-                            "The existing user and grants are kept. Pause project services and other writers first.",
+                        stringResource(R.string.database_recovery_before_drop),
                     )
                     TextButton(onClick = { writersStopped = !writersStopped }) {
-                        Text(if (writersStopped) "✓ Writers paused" else "Confirm writers are paused")
+                        Text(if (writersStopped) stringResource(R.string.ui_writers_paused) else stringResource(R.string.ui_confirm_writers_are_paused))
                     }
                 }
             },
@@ -347,12 +347,12 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                     },
                     enabled = writersStopped && !databases.busy,
                 ) {
-                    Text("Save point and drop", color = if (writersStopped) Danger else TextSecondary)
+                    Text(stringResource(R.string.ui_save_point_and_drop), color = if (writersStopped) Danger else TextSecondary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { dropTarget = null }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                 }
             },
             containerColor = SurfaceRaised,
@@ -363,8 +363,8 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
     restoreTarget?.let { point ->
         AlertDialog(
             onDismissRequest = { restoreTarget = null },
-            title = { Text("Restore ${point.database}?") },
-            text = { Text("The database will be recreated from this recovery point. It will not replace an existing database. Keep its project services paused until you verify the result.") },
+            title = { Text(stringResource(R.string.ui_restore_1_s, (point.database).toString())) },
+            text = { Text(stringResource(R.string.ui_the_database_will_be_recreated)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -372,9 +372,9 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                         scope.launch { controller.databases.restore(point.id) }
                     },
                     enabled = !databases.busy && databases.running,
-                ) { Text("Restore") }
+                ) { Text(stringResource(R.string.ui_restore)) }
             },
-            dismissButton = { TextButton(onClick = { restoreTarget = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { restoreTarget = null }) { Text(stringResource(R.string.ui_cancel)) } },
         )
     }
     previewTarget?.let { database ->
@@ -402,31 +402,31 @@ private fun DatabaseRow(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onDrop, enabled = !busy) {
-                Text("Drop", color = Danger)
+                Text(stringResource(R.string.ui_drop), color = Danger)
             }
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            TextButton(onClick = onBrowse, enabled = !busy) { Text("Browse tables") }
-            TextButton(onClick = onCheckpoint, enabled = !busy) { Text("Save recovery point") }
+            TextButton(onClick = onBrowse, enabled = !busy) { Text(stringResource(R.string.ui_browse_tables)) }
+            TextButton(onClick = onCheckpoint, enabled = !busy) { Text(stringResource(R.string.ui_save_recovery_point)) }
         }
         if (credentials != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "user ${credentials.user} · host ${credentials.host}:${credentials.port}",
+                    stringResource(R.string.ui_user_1_s_host_2, (credentials.user).toString(), (credentials.host).toString(), (credentials.port).toString()),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = { onCopy(credentials.url) }) {
-                    Text("Copy", color = Accent)
+                    Text(stringResource(R.string.ui_copy), color = Accent)
                 }
             }
         } else {
             Text(
-                "Created outside the app; credentials are not stored.",
+                stringResource(R.string.ui_created_outside_the_app_credentials),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
             )
@@ -472,6 +472,7 @@ private fun copyText(context: Context, text: String) {
 
 @Composable
 private fun DatabaseBrowser(database: String, controller: ServerController, onClose: () -> Unit) {
+    val context = LocalContext.current
     var tables by remember(database) { mutableStateOf<List<String>>(emptyList()) }
     var selected by remember(database) { mutableStateOf<String?>(null) }
     var preview by remember(database) { mutableStateOf<MariaDbPreview?>(null) }
@@ -489,7 +490,7 @@ private fun DatabaseBrowser(database: String, controller: ServerController, onCl
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Could not read MariaDB."
+            error = e.message ?: context.getString(R.string.ui_could_not_read_mariadb)
         } finally {
             loading = false
         }
@@ -504,8 +505,8 @@ private fun DatabaseBrowser(database: String, controller: ServerController, onCl
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    if (selected == null) "Read-only · up to 200 base tables"
-                    else "Read-only sample · up to 25 rows, 12 columns and 160 characters per text cell",
+                    if (selected == null) stringResource(R.string.ui_read_only_up_to_200)
+                    else stringResource(R.string.ui_read_only_sample_up_to),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                 )
@@ -514,7 +515,7 @@ private fun DatabaseBrowser(database: String, controller: ServerController, onCl
                     loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     failure != null -> Text(failure, color = Danger)
                     selected == null -> {
-                        if (tables.isEmpty()) Text("No base tables found.")
+                        if (tables.isEmpty()) Text(stringResource(R.string.ui_no_base_tables_found))
                         tables.forEach { table ->
                             TextButton(
                                 onClick = { selected = table },
@@ -523,7 +524,7 @@ private fun DatabaseBrowser(database: String, controller: ServerController, onCl
                         }
                     }
                     else -> preview?.let { sample ->
-                        if (sample.rows.isEmpty()) Text("The table has no rows.")
+                        if (sample.rows.isEmpty()) Text(stringResource(R.string.ui_the_table_has_no_rows))
                         SelectionContainer {
                             Column(Modifier.horizontalScroll(rememberScrollState())) {
                                 val cellStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
@@ -545,7 +546,7 @@ private fun DatabaseBrowser(database: String, controller: ServerController, onCl
         },
         confirmButton = {
             TextButton(onClick = { if (selected != null) selected = null else onClose() }) {
-                Text(if (selected != null) "Back to tables" else "Close")
+                Text(if (selected != null) stringResource(R.string.ui_back_to_tables) else stringResource(R.string.ui_close))
             }
         },
     )

@@ -65,6 +65,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -74,8 +75,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.Rootfs
 import com.karuhundeveloper.androidvps.core.ServerController
+import com.karuhundeveloper.androidvps.ui.TerminalText
 import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.AccentInk
 import com.karuhundeveloper.androidvps.ui.theme.Danger
@@ -84,7 +87,6 @@ import com.karuhundeveloper.androidvps.ui.theme.Surface
 import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
-import com.karuhundeveloper.androidvps.ui.TerminalText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -160,7 +162,7 @@ fun TerminalScreen(controller: ServerController) {
 
     fun editDraft(value: String) {
         if (value.any { it.isISOControl() }) {
-            message = "Use one line of plain text per command."
+            message = context.getString(R.string.ui_use_one_line_of_plain)
         } else {
             input = value
             message = null
@@ -170,7 +172,7 @@ fun TerminalScreen(controller: ServerController) {
     fun send() {
         if (!ready || !running || starting || sending) return
         if (input.any { it.isISOControl() }) {
-            message = "Use one line of plain text per command."
+            message = context.getString(R.string.ui_use_one_line_of_plain)
             return
         }
         val command = input
@@ -180,7 +182,7 @@ fun TerminalScreen(controller: ServerController) {
             try {
                 val accepted = withContext(Dispatchers.IO) { controller.terminal.sendLine(command) }
                 if (accepted && input == command) input = ""
-                if (!accepted) message = "Shell input failed. Your draft was kept."
+                if (!accepted) message = context.getString(R.string.ui_shell_input_failed_your_draft)
             } finally {
                 sending = false
             }
@@ -193,7 +195,7 @@ fun TerminalScreen(controller: ServerController) {
         scope.launch {
             try {
                 if (!withContext(Dispatchers.IO) { controller.terminal.sendRaw(key.sequence) }) {
-                    message = "Shell input failed."
+                    message = context.getString(R.string.ui_shell_input_failed)
                 }
             } finally {
                 sending = false
@@ -229,7 +231,7 @@ fun TerminalScreen(controller: ServerController) {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         clipboard.setPrimaryClip(clip)
-        Toast.makeText(context, "Transcript copied", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.ui_transcript_copied), Toast.LENGTH_SHORT).show()
     }
 
     fun pasteClipboard() {
@@ -251,34 +253,34 @@ fun TerminalScreen(controller: ServerController) {
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Debian shell",
+                    stringResource(R.string.ui_debian_shell),
                     style = MaterialTheme.typography.titleSmall,
                     color = TextPrimary,
                 )
                 Text(
                     when {
-                        !ready -> "Install Debian from Home"
+                        !ready -> stringResource(R.string.ui_install_debian_from_home)
                         starting -> "Starting…"
-                        active -> "Running · bash · ${fontSize}sp"
-                        else -> "Stopped"
+                        active -> stringResource(R.string.ui_running_bash_1_s_sp, (fontSize).toString())
+                        else -> stringResource(R.string.ui_stopped)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (active) Accent else TextSecondary,
                 )
             }
             if (ready && !running && !starting) {
-                TextButton(onClick = { startShell(restart = false) }) { Text("Start") }
+                TextButton(onClick = { startShell(restart = false) }) { Text(stringResource(R.string.ui_start)) }
             }
             IconButton(onClick = { keyboard?.hide() }) {
-                Icon(Icons.Outlined.KeyboardHide, contentDescription = "Hide keyboard", tint = TextSecondary)
+                Icon(Icons.Outlined.KeyboardHide, contentDescription = stringResource(R.string.ui_hide_keyboard), tint = TextSecondary)
             }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Terminal options", tint = TextPrimary)
+                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.ui_terminal_options), tint = TextPrimary)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text(if (keepInBackground) "Stop keeping shell in background" else "Keep shell in background") },
+                        text = { Text(if (keepInBackground) stringResource(R.string.ui_stop_keeping_shell_in_background) else stringResource(R.string.ui_keep_shell_in_background)) },
                         onClick = {
                             menuOpen = false
                             message = controller.keepTerminalInBackground(!keepInBackground)
@@ -286,38 +288,38 @@ fun TerminalScreen(controller: ServerController) {
                         enabled = running || keepInBackground,
                     )
                     DropdownMenuItem(
-                        text = { Text("Paste into command") },
+                        text = { Text(stringResource(R.string.ui_paste_into_command)) },
                         onClick = { menuOpen = false; pasteClipboard() },
                     )
                     DropdownMenuItem(
-                        text = { Text("Copy transcript") },
+                        text = { Text(stringResource(R.string.ui_copy_transcript)) },
                         onClick = { menuOpen = false; copyTranscript() },
                         enabled = lines.any { it.isNotBlank() },
                     )
                     DropdownMenuItem(
-                        text = { Text(if (followOutput) "Pause auto-scroll" else "Follow latest output") },
+                        text = { Text(if (followOutput) stringResource(R.string.ui_pause_auto_scroll) else stringResource(R.string.ui_follow_latest_output)) },
                         onClick = { menuOpen = false; followOutput = !followOutput },
                     )
                     DropdownMenuItem(
-                        text = { Text("Smaller text (${fontSize}sp)") },
+                        text = { Text(stringResource(R.string.ui_smaller_text_1_s_sp, (fontSize).toString())) },
                         onClick = { changeFont(-1) },
                         enabled = fontSize > 9,
                     )
                     DropdownMenuItem(
-                        text = { Text("Larger text (${fontSize}sp)") },
+                        text = { Text(stringResource(R.string.ui_larger_text_1_s_sp, (fontSize).toString())) },
                         onClick = { changeFont(1) },
                         enabled = fontSize < 22,
                     )
                     DropdownMenuItem(
-                        text = { Text(if (extraKeysVisible) "Show common keys" else "Show extra keys") },
+                        text = { Text(if (extraKeysVisible) stringResource(R.string.ui_show_common_keys) else stringResource(R.string.ui_show_extra_keys)) },
                         onClick = { menuOpen = false; extraKeysVisible = !extraKeysVisible },
                     )
                     DropdownMenuItem(
-                        text = { Text("Clear transcript") },
+                        text = { Text(stringResource(R.string.ui_clear_transcript)) },
                         onClick = { menuOpen = false; confirmClear = true },
                     )
                     DropdownMenuItem(
-                        text = { Text("Restart shell") },
+                        text = { Text(stringResource(R.string.ui_restart_shell)) },
                         onClick = { menuOpen = false; confirmRestart = true },
                         enabled = ready && running && !starting && !sending,
                     )
@@ -345,7 +347,7 @@ fun TerminalScreen(controller: ServerController) {
             TextButton(
                 onClick = { followOutput = true },
                 modifier = Modifier.align(Alignment.End),
-            ) { Text("Jump to latest", color = Accent) }
+            ) { Text(stringResource(R.string.ui_jump_to_latest), color = Accent) }
         }
         Row(
             modifier = Modifier.fillMaxWidth()
@@ -387,8 +389,8 @@ fun TerminalScreen(controller: ServerController) {
                     .onFocusChanged {
                         if (it.isFocused) scope.launch { bringIntoView.bringIntoView() }
                     },
-                label = { Text("Command") },
-                placeholder = { Text(if (ready) "Type a command" else "Debian is not installed") },
+                label = { Text(stringResource(R.string.ui_command)) },
+                placeholder = { Text(if (ready) stringResource(R.string.ui_type_a_command) else stringResource(R.string.ui_debian_is_not_installed)) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
@@ -422,7 +424,7 @@ fun TerminalScreen(controller: ServerController) {
                     disabledContentColor = TextSecondary,
                 ),
             ) {
-                Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Send command", modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = stringResource(R.string.ui_send_command), modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -430,27 +432,27 @@ fun TerminalScreen(controller: ServerController) {
     if (confirmRestart) {
         AlertDialog(
             onDismissRequest = { confirmRestart = false },
-            title = { Text("Restart the shell?") },
-            text = { Text("This ends the current shell and may interrupt its running commands. The transcript stays visible.") },
+            title = { Text(stringResource(R.string.ui_restart_the_shell)) },
+            text = { Text(stringResource(R.string.ui_this_ends_the_current_shell)) },
             confirmButton = {
-                TextButton(onClick = { confirmRestart = false; startShell(restart = true) }) { Text("Restart") }
+                TextButton(onClick = { confirmRestart = false; startShell(restart = true) }) { Text(stringResource(R.string.ui_restart)) }
             },
-            dismissButton = { TextButton(onClick = { confirmRestart = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmRestart = false }) { Text(stringResource(R.string.ui_cancel)) } },
         )
     }
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Clear the transcript?") },
-            text = { Text("This removes buffered output, but does not stop the shell.") },
+            title = { Text(stringResource(R.string.ui_clear_the_transcript)) },
+            text = { Text(stringResource(R.string.ui_this_removes_buffered_output_but)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
                     controller.terminal.clear()
                     followOutput = true
-                }) { Text("Clear") }
+                }) { Text(stringResource(R.string.ui_clear)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.ui_cancel)) } },
         )
     }
 }

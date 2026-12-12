@@ -21,6 +21,7 @@ import com.karuhundeveloper.androidvps.core.Rootfs
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.SvcStatus
+import com.karuhundeveloper.androidvps.ui.AppLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -165,31 +166,33 @@ class ServerService : Service() {
     }
 
     private fun createChannel() {
+        val localeContext = AppLanguage.wrap(this)
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL,
-            getString(R.string.notification_channel_name),
+            localeContext.getString(R.string.notification_channel_name),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = getString(R.string.notification_channel_description)
+            description = localeContext.getString(R.string.notification_channel_description)
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
     }
 
     private fun buildNotification(state: ServerState, work: Collection<String>): Notification {
+        val localeContext = AppLanguage.wrap(this)
         val running = state.services.count { it.status == SvcStatus.RUNNING }
         val total = state.services.size
         val phase = state.phase
         val debianWork = state.installing && !state.stackInstalling && work.isNotEmpty()
         val text = when {
-            debianWork && phase is Rootfs.Phase.Downloading -> "Downloading Debian…"
-            debianWork && phase is Rootfs.Phase.Verifying -> "Verifying Debian download…"
-            debianWork && phase is Rootfs.Phase.Extracting -> "Unpacking Debian…"
+            debianWork && phase is Rootfs.Phase.Downloading -> localeContext.getString(R.string.notification_debian_download)
+            debianWork && phase is Rootfs.Phase.Verifying -> localeContext.getString(R.string.notification_debian_verify)
+            debianWork && phase is Rootfs.Phase.Extracting -> localeContext.getString(R.string.notification_debian_unpack)
             work.isNotEmpty() -> work.first()
-            state.services.isEmpty() -> "Server is running"
-            running == 0 -> "Starting services…"
-            else -> "$running of $total services running"
+            state.services.isEmpty() -> localeContext.getString(R.string.notification_server_running)
+            running == 0 -> localeContext.getString(R.string.notification_services_starting)
+            else -> localeContext.getString(R.string.notification_services_running, running, total)
         }
         val open = PendingIntent.getActivity(
             this,

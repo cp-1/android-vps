@@ -1,5 +1,10 @@
 package com.karuhundeveloper.androidvps.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.PersistableBundle
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -28,10 +35,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.SvcStatus
 import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.AccentInk
@@ -43,11 +53,12 @@ import com.karuhundeveloper.androidvps.ui.theme.Surface
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
 
+@Composable
 fun statusLabel(status: SvcStatus): String = when (status) {
-    SvcStatus.RUNNING -> "Running"
-    SvcStatus.STARTING -> "Starting"
-    SvcStatus.ERROR -> "Error"
-    SvcStatus.STOPPED -> "Stopped"
+    SvcStatus.RUNNING -> stringResource(R.string.ui_running)
+    SvcStatus.STARTING -> stringResource(R.string.ui_starting)
+    SvcStatus.ERROR -> stringResource(R.string.ui_error)
+    SvcStatus.STOPPED -> stringResource(R.string.ui_stopped)
 }
 
 fun statusColor(status: SvcStatus): Color = when (status) {
@@ -150,6 +161,48 @@ fun SectionHeader(
     }
 }
 
+// Keep well below Android's shared Binder transaction limit, including UTF-16 encoding.
+private const val MAX_COPY_LOG_CHARS = 200_000
+
+/** Copy from the current in-memory buffer. The user's clipboard does not receive a preview of secrets. */
+@Composable
+fun CopyLogsButton(
+    hasContent: Boolean,
+    modifier: Modifier = Modifier,
+    content: () -> String,
+) {
+    val context = LocalContext.current
+    TextButton(
+        onClick = {
+            val feedback = runCatching {
+                val raw = content()
+                if (raw.isBlank()) return@runCatching null
+                val truncated = raw.length > MAX_COPY_LOG_CHARS
+                val tail = if (truncated) raw.takeLast(MAX_COPY_LOG_CHARS) else raw
+                val text = if (Character.isLowSurrogate(tail.first())) tail.drop(1) else tail
+                val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
+                val clip = ClipData.newPlainText(context.getString(R.string.logs_clipboard_label), text)
+                clip.description.extras = PersistableBundle().apply {
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+                clipboard.setPrimaryClip(clip)
+                when {
+                    truncated -> R.string.logs_copy_truncated
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> R.string.logs_copied
+                    else -> null // Android 13+ already shows its own clipboard feedback.
+                }
+            }.getOrElse { R.string.logs_copy_failed }
+            feedback?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        },
+        modifier = modifier,
+        enabled = hasContent,
+    ) {
+        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.logs_copy), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
 @Composable
 fun LogText(
     lines: List<String>,
@@ -157,16 +210,22 @@ fun LogText(
     maxLines: Int = Int.MAX_VALUE,
 ) {
     val shown = if (lines.size > maxLines) lines.takeLast(maxLines) else lines
-    Text(
-        text = if (shown.isEmpty()) "No output yet." else shown.joinToString("\n"),
-        modifier = modifier.fillMaxWidth(),
-        style = MaterialTheme.typography.bodyMedium.copy(
-            fontFamily = FontFamily.Monospace,
-            fontSize = MaterialTheme.typography.labelSmall.fontSize,
-        ),
-        color = TextSecondary,
-        maxLines = maxLines,
-    )
+    Column(modifier.fillMaxWidth()) {
+        CopyLogsButton(
+            hasContent = lines.any { it.isNotBlank() },
+            modifier = Modifier.align(Alignment.End),
+        ) { lines.joinToString("\n") }
+        Text(
+            text = if (shown.isEmpty()) stringResource(R.string.ui_no_output_yet) else shown.joinToString("\n"),
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = MaterialTheme.typography.labelSmall.fontSize,
+            ),
+            color = TextSecondary,
+            maxLines = maxLines,
+        )
+    }
 }
 
 @Composable

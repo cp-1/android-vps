@@ -1,5 +1,12 @@
 # AndroidVPS fork change log
 
+## Languages, copy logs and Settings navigation (2026-12-12 UTC)
+
+- Added English and Bahasa Indonesia resources and a persistent language setting. Raw process output remains unchanged.
+- Added Copy logs to buffered log views and Server diagnostics. Sensitive clipboard previews are hidden; unusually large logs copy only their newest portion and show a warning.
+- Settings subpages now show their title and a back arrow in the shared toolbar. System Back also returns to the Settings index.
+- Added source checks. No APK build or on-device verification was performed.
+
 ## Background setup and resumable Debian download (2026-12-12 UTC)
 
 - Added pause/resume for the Debian archive, including partial retention across app reopen, checked HTTP byte ranges, and full pinned Git blob verification before extraction.

@@ -18,7 +18,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.Metrics
 import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.Line
@@ -30,10 +32,10 @@ import java.util.Locale
 fun MetricsPanel(metrics: Metrics) {
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("System", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Text(stringResource(R.string.ui_system), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
             Spacer(Modifier.weight(1f))
             Text(
-                "${metrics.cores} cores · ${metrics.processCount} procs · ${uptime(metrics.uptimeSeconds)}",
+                stringResource(R.string.ui_1_s_cores_2_s, (metrics.cores).toString(), (metrics.processCount).toString(), (uptime(metrics.uptimeSeconds)).toString()),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
             )
@@ -51,12 +53,12 @@ fun MetricsPanel(metrics: Metrics) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             MetricCell(
-                "Storage",
+                stringResource(R.string.ui_storage),
                 "${bytes(metrics.diskUsed)} / ${bytes(metrics.diskTotal)}",
                 Modifier.weight(1f),
             )
             MetricCell(
-                "Network",
+                stringResource(R.string.ui_network),
                 "↓ ${rate(metrics.rxRate)}  ↑ ${rate(metrics.txRate)}",
                 Modifier.weight(1f),
             )
@@ -66,7 +68,7 @@ fun MetricsPanel(metrics: Metrics) {
         Sparkline(metrics.cpuHistory, Modifier.fillMaxWidth().height(44.dp))
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth()) {
-            Text("CPU · last 60s", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+            Text(stringResource(R.string.ui_cpu_last_60s), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
             Spacer(Modifier.weight(1f))
             Text(
                 "↓ ${bytes(metrics.rxTotal)}  ↑ ${bytes(metrics.txTotal)}",

@@ -49,12 +49,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.Project
 import com.karuhundeveloper.androidvps.core.ProjectHealth
 import com.karuhundeveloper.androidvps.core.ProjectMode
@@ -74,9 +76,9 @@ import com.karuhundeveloper.androidvps.ui.bytes
 import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.Danger
 import com.karuhundeveloper.androidvps.ui.theme.Line
+import com.karuhundeveloper.androidvps.ui.theme.Success
 import com.karuhundeveloper.androidvps.ui.theme.Surface
 import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
-import com.karuhundeveloper.androidvps.ui.theme.Success
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
 
@@ -110,11 +112,11 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
             val totalDisk = projects.sumOf { diskUsage[it.slug] ?: 0L }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ScreenTitle(
-                    "Projects",
+                    stringResource(R.string.ui_projects),
                     if (totalDisk > 0) {
-                        "Sites, apps and workers · ${bytes(totalDisk)} on disk."
+                        stringResource(R.string.ui_sites_apps_and_workers_1, (bytes(totalDisk)).toString())
                     } else {
-                        "Sites, apps and workers with their own port and runtime."
+                        stringResource(R.string.ui_sites_apps_and_workers_with)
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -122,14 +124,14 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
                 TextButton(onClick = { showCreate = true }) {
                     Icon(Icons.Outlined.Add, contentDescription = null, tint = Accent, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("New", color = Accent)
+                    Text(stringResource(R.string.ui_new), color = Accent)
                 }
             }
         }
 
         if (!controller.rootfs.installed) {
             Column(Modifier.padding(horizontal = 20.dp)) {
-                Panel { EmptyHint("Install Debian from Home before creating projects.") }
+                Panel { EmptyHint(stringResource(R.string.ui_install_debian_from_home_before)) }
             }
             return@Column
         }
@@ -141,16 +143,16 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
             if (projects.isEmpty()) {
                 item {
                     Panel {
-                        Text("No projects yet", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(stringResource(R.string.ui_no_projects_yet), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Create a PHP site, a Node app, a static page or a queue worker. Each project gets its own port and generated server config.",
+                            stringResource(R.string.ui_create_a_php_site_a),
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary,
                         )
                         Spacer(Modifier.height(12.dp))
                         TextButton(onClick = { showCreate = true }) {
-                            Text("Create the first project", color = Accent)
+                            Text(stringResource(R.string.ui_create_the_first_project), color = Accent)
                         }
                     }
                 }
@@ -179,7 +181,7 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
                 item {
                     Panel {
                         Text(
-                            if (busy != null) "Working…" else "Last project operation",
+                            if (busy != null) stringResource(R.string.ui_working) else stringResource(R.string.ui_last_project_operation),
                             style = MaterialTheme.typography.titleMedium,
                             color = TextPrimary,
                         )
@@ -192,7 +194,7 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
                             )
                         }
                         Spacer(Modifier.height(10.dp))
-                        LogText(operationLog.takeLast(14), maxLines = 14)
+                        LogText(operationLog, maxLines = 14)
                     }
                 }
             }
@@ -220,11 +222,10 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
     removeTarget?.let { project ->
         AlertDialog(
             onDismissRequest = { removeTarget = null },
-            title = { Text("Remove ${project.name}?") },
+            title = { Text(stringResource(R.string.ui_remove_1_s, (project.name).toString())) },
             text = {
                 Text(
-                    "Its process is stopped first, then the project entry and generated server " +
-                        "config are removed. Files in ${project.path} are kept.",
+                    stringResource(R.string.project_remove_message, project.path),
                 )
             },
             confirmButton = {
@@ -232,12 +233,12 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
                     removeTarget = null
                     controller.projects.remove(project.id)
                 }) {
-                    Text("Remove", color = Danger)
+                    Text(stringResource(R.string.ui_remove), color = Danger)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { removeTarget = null }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                 }
             },
             containerColor = SurfaceRaised,
@@ -265,6 +266,9 @@ private fun ProjectCard(
     val context = LocalContext.current
     val running = project.enabled && (status == SvcStatus.RUNNING || status == SvcStatus.STARTING)
 
+    val sharedLabel = stringResource(R.string.project_storage_shared_tag)
+    val modeLabel = project.mode.localizedLabel()
+    val runtimeLabel = project.runtime.localizedLabel()
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatusDot(status, 10.dp)
@@ -273,11 +277,11 @@ private fun ProjectCard(
                 Text(project.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 Text(
                     buildString {
-                        append(project.runtime.label)
+                        append(runtimeLabel)
                         if (project.version.isNotBlank()) append(" ${project.version}")
-                        append(" · ${project.mode.label}")
+                        append(" · $modeLabel")
                         if (project.urlPort != null) append(" · :${project.port}")
-                        if (project.storage == ProjectStorage.SHARED) append(" · shared")
+                        if (project.storage == ProjectStorage.SHARED) append(" · ").append(sharedLabel)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
@@ -313,7 +317,7 @@ private fun ProjectCard(
         if (project.isSite && project.webRoot != ".") {
             Spacer(Modifier.height(4.dp))
             Text(
-                "web root: ${project.webRoot}",
+                stringResource(R.string.ui_web_root_1_s, (project.webRoot).toString()),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
             )
@@ -321,7 +325,7 @@ private fun ProjectCard(
         if (diskBytes != null) {
             Spacer(Modifier.height(4.dp))
             Text(
-                "${bytes(diskBytes)} on disk",
+                stringResource(R.string.ui_1_s_on_disk, (bytes(diskBytes)).toString()),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
             )
@@ -342,9 +346,9 @@ private fun ProjectCard(
                 }
                 Text(
                     when {
-                        probe.up == true -> "Healthy · HTTP ${probe.code} · ${probe.latencyMs} ms"
-                        probe.up == false -> "No response on port ${project.port}"
-                        else -> "Checking…"
+                        probe.up == true -> stringResource(R.string.ui_healthy_http_1_s_2, (probe.code).toString(), (probe.latencyMs).toString())
+                        probe.up == false -> stringResource(R.string.ui_no_response_on_port_1, (project.port).toString())
+                        else -> stringResource(R.string.ui_checking)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = color,
@@ -362,26 +366,26 @@ private fun ProjectCard(
             }) {
                 Text(
                     when {
-                        running -> "Stop"
-                        status == SvcStatus.ERROR -> "Retry"
-                        else -> "Start"
+                        running -> stringResource(R.string.ui_stop)
+                        status == SvcStatus.ERROR -> stringResource(R.string.ui_retry)
+                        else -> stringResource(R.string.ui_start)
                     },
                     color = if (running) Danger else Accent,
                 )
             }
             if (project.enabled) {
                 TextButton(onClick = { controller.projects.restart(project.id) }) {
-                    Text("Restart", color = TextSecondary)
+                    Text(stringResource(R.string.ui_restart), color = TextSecondary)
                 }
             }
             TextButton(onClick = onToggleLogs) {
-                Text(if (expanded) "Hide logs" else "Logs", color = TextSecondary)
+                Text(if (expanded) stringResource(R.string.ui_hide_logs) else stringResource(R.string.ui_logs), color = TextSecondary)
             }
             TextButton(onClick = onEdit) {
-                Text("Edit", color = Accent)
+                Text(stringResource(R.string.ui_edit), color = Accent)
             }
             TextButton(onClick = onRemove) {
-                Text("Remove", color = Danger)
+                Text(stringResource(R.string.ui_remove), color = Danger)
             }
         }
 
@@ -389,11 +393,11 @@ private fun ProjectCard(
             Spacer(Modifier.height(8.dp))
             Divider()
             Spacer(Modifier.height(10.dp))
-            LogText(logs.takeLast(60), maxLines = 60)
+            LogText(logs, maxLines = 60)
             if (project.isWorker) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Worker output: /root/.avps/logs/${project.slug}.log",
+                    stringResource(R.string.ui_worker_output_root_avps_logs, (project.slug).toString()),
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                     color = TextSecondary,
                 )
@@ -458,7 +462,7 @@ private fun ProjectDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isEdit) "Edit project" else "New project") },
+        title = { Text(if (isEdit) stringResource(R.string.ui_edit_project) else stringResource(R.string.ui_new_project)) },
         text = {
             Column(
                 Modifier
@@ -466,22 +470,22 @@ private fun ProjectDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                FieldLabel("Name")
+                FieldLabel(stringResource(R.string.ui_name))
                 ProjectField(
                     value = name,
                     onValueChange = { name = it.take(48) },
                     placeholder = "my-laravel-app",
                 )
 
-                FieldLabel("Runtime")
+                FieldLabel(stringResource(R.string.ui_runtime))
                 if (isEdit) {
                     Text(
-                        "${runtime.label} · ${project?.path.orEmpty()}",
+                        "${runtime.localizedLabel()} · ${project?.path.orEmpty()}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextPrimary,
                     )
                     Text(
-                        "Runtime and folder cannot change. Create a new project for a different runtime.",
+                        stringResource(R.string.ui_runtime_and_folder_cannot_change),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                     )
@@ -489,7 +493,7 @@ private fun ProjectDialog(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProjectRuntime.entries.forEach { item ->
                             ChoiceChip(
-                                label = item.label,
+                                label = item.localizedLabel(),
                                 selected = runtime == item,
                                 onClick = {
                                     runtime = item
@@ -505,9 +509,9 @@ private fun ProjectDialog(
                 }
 
                 if (isEdit) {
-                    FieldLabel("Location")
+                    FieldLabel(stringResource(R.string.ui_location))
                     Text(
-                        "${project?.storage?.label.orEmpty()} · ${project?.path.orEmpty()}",
+                        "${project?.storage?.localizedLabel().orEmpty()} · ${project?.path.orEmpty()}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextPrimary,
                     )
@@ -519,11 +523,11 @@ private fun ProjectDialog(
                         )
                     }
                 } else {
-                    FieldLabel("Location")
+                    FieldLabel(stringResource(R.string.ui_location))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProjectStorage.entries.forEach { item ->
                             ChoiceChip(
-                                label = item.label,
+                                label = item.localizedLabel(),
                                 selected = storage == item,
                                 onClick = {
                                     storage = item
@@ -539,10 +543,9 @@ private fun ProjectDialog(
                     }
                     Text(
                         if (storage == ProjectStorage.SHARED) {
-                            "Files live in ${controller.projects.sharedProjectRoot()}/<folder>. " +
-                                "Visible to file managers, ADB, and Git clients on the phone."
+                            stringResource(R.string.project_shared_storage_description, controller.projects.sharedProjectRoot().toString())
                         } else {
-                            "Files live inside Debian at /root/projects/<folder>."
+                            stringResource(R.string.ui_files_live_inside_debian_at)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
@@ -550,26 +553,26 @@ private fun ProjectDialog(
                     if (storage == ProjectStorage.SHARED && !sharedReady) {
                         Text(
                             if (controller.projects.sharedStorageSupported()) {
-                                "Allow all-files access so Debian can read and write the shared folder."
+                                stringResource(R.string.ui_allow_all_files_access_so)
                             } else {
-                                "Shared project storage needs Android 11 or newer."
+                                stringResource(R.string.ui_shared_project_storage_needs_android)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = Danger,
                         )
                         if (controller.projects.sharedStorageSupported()) {
                             TextButton(onClick = { openAllFilesAccess(context) }) {
-                                Text("Allow all-files access", color = Accent)
+                                Text(stringResource(R.string.ui_allow_all_files_access), color = Accent)
                             }
                         }
                     }
                 }
 
                 if (needsVersion) {
-                    FieldLabel("Version")
+                    FieldLabel(stringResource(R.string.ui_version))
                     if (versions.isEmpty()) {
                         Text(
-                            "No ${runtime.label} version installed. Add one in Services → Runtimes.",
+                            stringResource(R.string.ui_no_1_s_version_installed, (runtime.localizedLabel()).toString()),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Danger,
                         )
@@ -577,7 +580,7 @@ private fun ProjectDialog(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             versions.forEach { item ->
                                 ChoiceChip(
-                                    label = if (item.isBlank()) "System" else item,
+                                    label = if (item.isBlank()) stringResource(R.string.ui_system) else item,
                                     selected = version == item,
                                     onClick = {
                                         version = item
@@ -589,7 +592,7 @@ private fun ProjectDialog(
                     }
                     if (runtime == ProjectRuntime.PHP && mode == ProjectMode.SITE) {
                         Text(
-                            "Site mode uses the default PHP-FPM version; change it in Runtimes.",
+                            stringResource(R.string.ui_site_mode_uses_the_default),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                         )
@@ -597,11 +600,11 @@ private fun ProjectDialog(
                 }
 
                 if (modes.size > 1) {
-                    FieldLabel("Process mode")
+                    FieldLabel(stringResource(R.string.ui_process_mode))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         modes.forEach { item ->
                             ChoiceChip(
-                                label = item.label,
+                                label = item.localizedLabel(),
                                 selected = mode == item,
                                 enabled = item != ProjectMode.PM2 || controller.projects.pm2Available(version),
                                 onClick = {
@@ -613,7 +616,7 @@ private fun ProjectDialog(
                     }
                     if (mode == ProjectMode.PM2 && !controller.projects.pm2Available(version)) {
                         Text(
-                            "PM2 is installed with a Node version from Runtimes. Use Direct for now.",
+                            stringResource(R.string.ui_pm2_is_installed_with_a),
                             style = MaterialTheme.typography.labelSmall,
                             color = Danger,
                         )
@@ -621,7 +624,7 @@ private fun ProjectDialog(
                 }
 
                 if (mode != ProjectMode.SUPERVISOR) {
-                    FieldLabel("Port")
+                    FieldLabel(stringResource(R.string.ui_port))
                     ProjectField(
                         value = port,
                         onValueChange = { port = it.filter { c -> c.isDigit() }.take(5) },
@@ -629,15 +632,14 @@ private fun ProjectDialog(
                         keyboardType = KeyboardType.Number,
                     )
                     Text(
-                        "Ports 1024–65535. 8080, 3000, 2222, 3306 and 5432 are reserved. " +
-                            "Changing it restarts the project.",
+                        stringResource(R.string.project_port_description),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                     )
                 }
 
                 if (mode == ProjectMode.SITE) {
-                    FieldLabel("Web root")
+                    FieldLabel(stringResource(R.string.ui_web_root))
                     ProjectField(
                         value = webRoot,
                         onValueChange = { webRoot = it },
@@ -645,15 +647,15 @@ private fun ProjectDialog(
                     )
                     Text(
                         if (runtime == ProjectRuntime.PHP) {
-                            "Use public for Laravel. The PHP socket is shared with the default PHP version."
+                            stringResource(R.string.ui_use_public_for_laravel_the)
                         } else {
-                            "Use . for the project root, or a subfolder such as dist."
+                            stringResource(R.string.ui_use_for_the_project_root)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                     )
                 } else {
-                    FieldLabel("Start command")
+                    FieldLabel(stringResource(R.string.ui_start_command))
                     ProjectField(
                         value = command,
                         onValueChange = { command = it },
@@ -662,13 +664,11 @@ private fun ProjectDialog(
                     Text(
                         when (runtime) {
                             ProjectRuntime.WORKER ->
-                                "Required. Runs under supervisor with restart, process-group stop and log files."
+                                stringResource(R.string.ui_required_runs_under_supervisor_with)
                             ProjectRuntime.PHP ->
-                                "Use \$PHP_BIN for the selected PHP version, for example " +
-                                    "\"\$PHP_BIN\" artisan serve --host=0.0.0.0 --port={port}."
+                                stringResource(R.string.project_php_start_example)
                             else ->
-                                "Supports {port}, {host} and {webroot}. Examples: " +
-                                    "npm run dev, pnpm run dev, node server.js, php artisan serve --port={port}."
+                                stringResource(R.string.project_start_examples)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
@@ -676,14 +676,14 @@ private fun ProjectDialog(
                 }
 
                 if (!isEdit) {
-                    FieldLabel("Git URL (optional)")
+                    FieldLabel(stringResource(R.string.ui_git_url_optional))
                     ProjectField(
                         value = gitUrl,
                         onValueChange = { gitUrl = it },
                         placeholder = "https://github.com/user/repo.git",
                     )
                     Text(
-                        "When set, the app clones into the selected project folder instead of writing a starter app.",
+                        stringResource(R.string.ui_when_set_the_app_clones),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                     )
@@ -724,12 +724,12 @@ private fun ProjectDialog(
                     if (failure == null) onDismiss() else error = failure
                 },
             ) {
-                Text(if (isEdit) "Save" else "Create", color = Accent)
+                Text(if (isEdit) stringResource(R.string.ui_save) else stringResource(R.string.ui_create), color = Accent)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text(stringResource(R.string.ui_cancel), color = TextSecondary)
             }
         },
         containerColor = SurfaceRaised,
@@ -849,3 +849,22 @@ private fun openAllFilesAccess(context: Context) {
         }
     }
 }
+
+
+@Composable
+private fun ProjectRuntime.localizedLabel(): String = when (this) {
+    ProjectRuntime.STATIC -> stringResource(R.string.project_static)
+    ProjectRuntime.WORKER -> stringResource(R.string.project_worker)
+    else -> label
+}
+
+@Composable
+private fun ProjectMode.localizedLabel(): String = when (this) {
+    ProjectMode.SITE -> stringResource(R.string.project_site)
+    ProjectMode.DIRECT -> stringResource(R.string.project_direct)
+    else -> label
+}
+
+@Composable
+private fun ProjectStorage.localizedLabel(): String =
+    stringResource(if (this == ProjectStorage.INTERNAL) R.string.project_storage_app else R.string.project_storage_shared)

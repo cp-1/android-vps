@@ -35,10 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.Rootfs
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
@@ -82,7 +84,7 @@ fun HomeScreen(
         MetricsPanel(metrics)
 
         PrimaryButton(
-            text = if (state.running) "Stop server" else "Start server",
+            text = if (state.running) stringResource(R.string.ui_stop_server) else stringResource(R.string.ui_start_server),
             icon = if (state.running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
             enabled = state.phase is Rootfs.Phase.Ready && (state.stackInstalled || state.services.isNotEmpty()),
             onClick = {
@@ -103,17 +105,17 @@ fun HomeScreen(
         }
 
         SectionHeader(
-            "Services",
-            if (state.services.isNotEmpty()) "Manage" else null,
+            stringResource(R.string.ui_services),
+            if (state.services.isNotEmpty()) stringResource(R.string.ui_manage) else null,
             onServices,
         )
         Panel {
             if (state.services.isEmpty()) {
                 EmptyHint(
                     if (state.phase is Rootfs.Phase.Ready) {
-                        "Install the stack to add nginx, PHP, Node.js and MariaDB."
+                        stringResource(R.string.ui_install_the_stack_to_add)
                     } else {
-                        "Install Debian first."
+                        stringResource(R.string.ui_install_debian_first)
                     }
                 )
             } else {
@@ -126,9 +128,9 @@ fun HomeScreen(
 
         TunnelCard(state, onTunnel)
 
-        SectionHeader("Activity")
+        SectionHeader(stringResource(R.string.ui_activity))
         Panel {
-            LogText(state.activity.takeLast(8), maxLines = 8)
+            LogText(state.activity, maxLines = 8)
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -145,16 +147,16 @@ private fun Header(state: ServerState) {
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                if (state.running) "Server running" else "Server stopped",
+                if (state.running) stringResource(R.string.ui_server_running) else stringResource(R.string.ui_server_stopped),
                 style = MaterialTheme.typography.headlineSmall,
                 color = TextPrimary,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 if (state.running) {
-                    "Debian is serving on this network."
+                    stringResource(R.string.ui_debian_is_serving_on_this)
                 } else {
-                    "A Debian server, on this phone."
+                    stringResource(R.string.ui_a_debian_server_on_this)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
@@ -168,10 +170,10 @@ private fun Header(state: ServerState) {
 @Composable
 private fun SetupCard(phase: Rootfs.Phase, state: ServerState, controller: ServerController) {
     Panel {
-        Text("Set up Debian", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.ui_set_up_debian), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Debian runs in the app, without root or Termux. You can leave this page during setup or pause the download.",
+            stringResource(R.string.ui_debian_runs_in_the_app),
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,
         )
@@ -179,7 +181,7 @@ private fun SetupCard(phase: Rootfs.Phase, state: ServerState, controller: Serve
         when (phase) {
             is Rootfs.Phase.Downloading -> {
                 Text(
-                    "Downloading ${mb(phase.bytes)} of ${mb(phase.total)}",
+                    stringResource(R.string.ui_downloading_1_s_of_2, (mb(phase.bytes)).toString(), (mb(phase.total)).toString()),
                     style = MaterialTheme.typography.labelLarge,
                     color = TextSecondary,
                 )
@@ -190,25 +192,25 @@ private fun SetupCard(phase: Rootfs.Phase, state: ServerState, controller: Serve
                     color = Accent,
                     trackColor = TextSecondary.copy(alpha = 0.15f),
                 )
-                TextButton(onClick = controller::pauseRootfs) { Text("Pause download", color = Accent) }
+                TextButton(onClick = controller::pauseRootfs) { Text(stringResource(R.string.ui_pause_download), color = Accent) }
             }
             is Rootfs.Phase.Paused -> {
                 Text(
-                    "Download paused · ${mb(phase.bytes)} of ${mb(phase.total)} saved",
+                    stringResource(R.string.ui_download_paused_1_s_of, (mb(phase.bytes)).toString(), (mb(phase.total)).toString()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                 )
                 Spacer(Modifier.height(10.dp))
-                PrimaryButton("Resume download", enabled = !state.installing) { controller.installRootfs() }
+                PrimaryButton(stringResource(R.string.ui_resume_download), enabled = !state.installing) { controller.installRootfs() }
             }
             Rootfs.Phase.Verifying -> {
-                Text("Verifying Debian archive…", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
+                Text(stringResource(R.string.ui_verifying_debian_archive), style = MaterialTheme.typography.labelLarge, color = TextSecondary)
                 Spacer(Modifier.height(10.dp))
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
             }
             is Rootfs.Phase.Extracting -> {
                 Text(
-                    "Unpacking Debian · ${phase.entries} files",
+                    stringResource(R.string.ui_unpacking_debian_1_s_files, (phase.entries).toString()),
                     style = MaterialTheme.typography.labelLarge,
                     color = TextSecondary,
                 )
@@ -222,11 +224,11 @@ private fun SetupCard(phase: Rootfs.Phase, state: ServerState, controller: Serve
             is Rootfs.Phase.Failed -> {
                 Text(phase.message, style = MaterialTheme.typography.bodyMedium, color = Danger)
                 Spacer(Modifier.height(12.dp))
-                PrimaryButton("Retry", enabled = !state.installing) { controller.installRootfs() }
+                PrimaryButton(stringResource(R.string.ui_retry), enabled = !state.installing) { controller.installRootfs() }
             }
             else -> {
                 PrimaryButton(
-                    "Install Debian",
+                    stringResource(R.string.ui_install_debian),
                     enabled = !state.installing,
                 ) { controller.installRootfs() }
             }
@@ -237,11 +239,12 @@ private fun SetupCard(phase: Rootfs.Phase, state: ServerState, controller: Serve
 @Composable
 private fun StackCard(state: ServerState, controller: ServerController) {
     var maria by rememberSaveable { mutableStateOf(false) }
+    val includeMariaDescription = stringResource(R.string.ui_include_mariadb_in_the_stack)
     Panel {
-        Text("Install the stack", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.ui_install_the_stack), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(6.dp))
         Text(
-            "nginx on ${state.webPort}, PHP 8 with SQLite, Node.js on ${state.ports.getValue(ServicePort.NODE)}. MariaDB is optional and still experimental under proot.",
+            stringResource(R.string.ui_nginx_on_1_s_php, (state.webPort).toString(), (state.ports.getValue(ServicePort.NODE)).toString()),
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,
         )
@@ -250,17 +253,15 @@ private fun StackCard(state: ServerState, controller: ServerController) {
             Checkbox(
                 checked = maria,
                 onCheckedChange = { maria = it },
-                modifier = Modifier.semantics {
-                    contentDescription = "Include MariaDB in the stack"
-                },
+                modifier = Modifier.semantics { contentDescription = includeMariaDescription },
                 colors = CheckboxDefaults.colors(checkedColor = Accent, checkmarkColor = MaterialTheme.colorScheme.background),
             )
-            Text("Include MariaDB", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+            Text(stringResource(R.string.ui_include_mariadb), style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
         }
         Spacer(Modifier.height(10.dp))
         if (state.stackInstalling) {
             Text(
-                "Installing packages…",
+                stringResource(R.string.ui_installing_packages),
                 style = MaterialTheme.typography.labelLarge,
                 color = TextSecondary,
             )
@@ -271,11 +272,11 @@ private fun StackCard(state: ServerState, controller: ServerController) {
                 trackColor = TextSecondary.copy(alpha = 0.15f),
             )
         } else {
-            PrimaryButton("Install stack") { controller.installStack(maria) }
+            PrimaryButton(stringResource(R.string.ui_install_stack)) { controller.installStack(maria) }
         }
         if (state.installLog.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
-            LogText(state.installLog.takeLast(10), maxLines = 10)
+            LogText(state.installLog, maxLines = 10)
         }
     }
 }
@@ -307,7 +308,7 @@ private fun TunnelCard(state: ServerState, onTunnel: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Cloud, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text("Cloudflare Tunnel", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Text(stringResource(R.string.ui_cloudflare_tunnel), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
             Spacer(Modifier.weight(1f))
             StatusPill(
                 when {
@@ -316,8 +317,8 @@ private fun TunnelCard(state: ServerState, onTunnel: () -> Unit) {
                     else -> tunnel.status
                 },
                 when {
-                    !state.tokenSet -> "No token"
-                    tunnel == null -> "Idle"
+                    !state.tokenSet -> stringResource(R.string.ui_no_token)
+                    tunnel == null -> stringResource(R.string.ui_idle)
                     else -> statusLabel(tunnel.status)
                 },
             )
@@ -325,9 +326,9 @@ private fun TunnelCard(state: ServerState, onTunnel: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         Text(
             if (state.tokenSet) {
-                tunnel?.message ?: "Token saved. Start the server to connect."
+                tunnel?.message ?: stringResource(R.string.ui_token_saved_start_the_server)
             } else {
-                "Paste a tunnel token to publish this server."
+                stringResource(R.string.ui_paste_a_tunnel_token_to)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,

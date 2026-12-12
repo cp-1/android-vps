@@ -41,7 +41,7 @@ class DebianBackgroundSources(unittest.TestCase):
         self.assertIn("report(Phase.Paused(cachedBytes(), ARCHIVE_BYTES))", rootfs)
         self.assertIn("phase = rootfs.initialPhase()", controller)
         self.assertIn('onClick = controller::pauseRootfs', home)
-        self.assertIn('PrimaryButton("Resume download"', home)
+        self.assertIn('PrimaryButton(stringResource(R.string.ui_resume_download)', home)
 
     def test_stop_server_cannot_stop_active_install_work(self):
         service = (PACKAGE / "service/ServerService.kt").read_text()
