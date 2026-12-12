@@ -1,5 +1,12 @@
 # AndroidVPS fork change log
 
+## Sidebar and page guides (2026-12-12 UTC)
+
+- [Manual APK builds only](https://github.com/cp-1/android-vps/commit/bc47b9cca24747afffc9304eba6ccb9d81af4e6f): removed the push trigger from Android APK verification.
+- Replaced the bottom bar with a compact sidebar drawer and a persistent sidebar on wide screens. Home shortcuts still open their target pages.
+- Added contextual in-app help and a separate Indonesian Markdown guide for each of the six screens.
+- Added source-level navigation, documentation-link, and manual-workflow checks. No APK was built for the sidebar changes.
+
 ## Integration: upstream v0.8.0 (2026-12-12 UTC)
 
 - Upstream [v0.7.0](https://github.com/bayurifkialghifari/android-vps/releases/tag/v0.7.0) supplies shared-storage projects and the updated terminal. [v0.8.0](https://github.com/bayurifkialghifari/android-vps/releases/tag/v0.8.0) adds the optional MCP server.
