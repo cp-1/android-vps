@@ -101,7 +101,7 @@ Debian installation, project files, and databases.
 
 ## App navigation
 
-Use the menu button on phones; wide screens show a permanent sidebar. Each page has a
+On phones, the bottom navigation opens Home, Services, Projects, and Terminal; the menu button opens all six pages. The bottom bar hides with the keyboard. Wide screens use a permanent sidebar instead. Each page has a
 **Cara pakai** help button with instructions and cautions for that screen. The
 [Indonesian page guides](docs/pages/README.md) cover Home, Services, Projects, Terminal,
 Tunnel, and Settings separately.
