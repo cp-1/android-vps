@@ -5,6 +5,7 @@
 - Added a manual-only signed release channel that rejects missing or changed signing keys, reused tags, and non-increasing Android version codes. Preview APKs use a separate application ID and have stable updates disabled.
 - Settings now reads fork releases; the app validates the download checksum, package name, version and installed signing certificate before asking Android to update.
 - Debian install now refuses to replace an existing rootfs. Routine refresh no longer reapplies provisioning to existing configuration files.
+- Used Android's public read-only file-open flag for MariaDB recovery directory syncing.
 - Documented secure signing setup and the limits of migrating old, differently signed APKs. No APK was built for this change.
 
 ## PHP Extensions and MariaDB recovery (2026-12-12 UTC)

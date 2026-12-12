@@ -200,7 +200,7 @@ internal class MariaDbRecovery(paths: Paths, private val proot: Proot) {
     }
 
     private fun syncDirectory(dir: File) {
-        val fd = Os.open(dir.path, OsConstants.O_RDONLY or OsConstants.O_DIRECTORY, 0)
+        val fd = Os.open(dir.path, OsConstants.O_RDONLY, 0)
         try {
             Os.fsync(fd)
         } finally {
