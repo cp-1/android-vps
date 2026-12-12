@@ -20,6 +20,17 @@ class NavigationGuideSources(unittest.TestCase):
                 self.assertEqual(1, guides.count(f"AppPage.{page} -> Guide("))
         self.assertIn("PageGuideDialog(page)", app)
 
+    def test_phone_nav_uses_the_same_routes_and_hides_with_keyboard(self):
+        app = (UI / "AppRoot.kt").read_text()
+        nav = app.split("private val bottomNavPages = listOf(", 1)[1].split(")", 1)[0]
+        self.assertEqual(
+            ["HOME", "SERVICES", "PROJECTS", "TERMINAL"],
+            re.findall(r"AppPage\.([A-Z]+)", nav),
+        )
+        self.assertEqual(1, app.count("showBottomNav = !imeVisible"))
+        self.assertIn("onSelectPage = choosePage", app)
+        self.assertIn("selected = active == page", app)
+
     def test_each_page_has_linked_usage_instructions(self):
         folder = ROOT / "docs/pages"
         index = (folder / "README.md").read_text()
