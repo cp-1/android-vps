@@ -2,7 +2,7 @@
 
 A Debian server that lives inside an Android app. No root, no Termux, no aaPanel.
 
-[Quick start](#first-run) · [Backups and restore](#backups-and-restore) · [Build and verify](#build-and-verify) · [Fork change log](log.md)
+[Quick start](#first-run) · [Panduan tiap halaman](docs/pages/README.md) · [Backups and restore](#backups-and-restore) · [Build and verify](#build-and-verify) · [Fork change log](log.md)
 
 ## Fork status
 
@@ -99,6 +99,13 @@ Debian installation, project files, and databases.
 6. **Tunnel** — paste the connector token, or add an API token and pick a tunnel then tap
    **Use this tunnel for the connector**. Add hostname → port routes and apply them.
 
+## App navigation
+
+Use the menu button on phones; wide screens show a permanent sidebar. Each page has a
+**Cara pakai** help button with instructions and cautions for that screen. The
+[Indonesian page guides](docs/pages/README.md) cover Home, Services, Projects, Terminal,
+Tunnel, and Settings separately.
+
 ## Backups and restore
 
 Open **Settings → Backups** and choose:
@@ -135,8 +142,8 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ```
 
 The local debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
-The branch [verification workflow](.github/workflows/verify-androidvps.yml) runs simulation,
-compilation, and lint; it does not publish a release. See [docs/building.md](docs/building.md)
+The branch [verification workflow](.github/workflows/verify-androidvps.yml) is manual only.
+It does not build an APK on push and does not publish a release. See [docs/building.md](docs/building.md)
 for upstream build and signing details.
 
 The APK bundles `libproot.so`, `libproot-loader.so` and `libcloudflared.so` from
@@ -163,6 +170,7 @@ are required for that.
 | [docs/building.md](docs/building.md) | Build, sign, CI, project layout |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Common failures and fixes |
 | [docs/roadmap.md](docs/roadmap.md) | Planned releases |
+| [docs/pages/README.md](docs/pages/README.md) | Indonesian usage guides, one per app page |
 | [log.md](log.md) | Fork changes and evidence for each commit |
 | [CHANGELOG.md](CHANGELOG.md) | Upstream release history |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development guidelines |
