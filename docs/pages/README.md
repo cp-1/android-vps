@@ -1,6 +1,6 @@
 # Panduan halaman AndroidVPS
 
-Di HP, tekan tombol menu di kiri atas. Di layar lebar, sidebar tampil tetap.
+Di HP, navbar bawah membuka **Home**, **Services**, **Projects**, dan **Terminal**. Tekan menu kiri atas untuk semua halaman, termasuk **Tunnel** dan **Settings**. Navbar disembunyikan saat keyboard tampil; di layar lebar, navigasi menggunakan sidebar tetap.
 Tekan ikon informasi di kanan atas untuk membuka **Cara pakai** sesuai halaman yang sedang aktif.
 
 1. [Home](home.md): pasang Debian dan mulai server.
