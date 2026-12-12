@@ -400,7 +400,9 @@ private fun ProjectDialog(
     val isEdit = project != null
     var name by remember { mutableStateOf(project?.name.orEmpty()) }
     var runtime by remember { mutableStateOf(project?.runtime ?: ProjectRuntime.PHP) }
-    val versions = remember(runtime, project?.id, controller.projects.state.value) {
+    val projects by controller.projects.state.collectAsStateWithLifecycle()
+    val busy by controller.projects.busy.collectAsStateWithLifecycle()
+    val versions = remember(runtime, project?.id, projects) {
         val installed = controller.projects.runtimeVersions(runtime)
         if (project != null && runtime == project.runtime &&
             project.version.isNotBlank() && installed.none { it == project.version }
@@ -613,7 +615,7 @@ private fun ProjectDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = canSave && controller.projects.busy.value == null,
+                enabled = canSave && busy == null,
                 onClick = {
                     val failure = if (project == null) {
                         controller.projects.create(
