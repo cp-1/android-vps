@@ -4,9 +4,9 @@
 
 ## Penggunaan pertama
 
-1. Siapkan ruang kosong dan jaringan stabil, lalu pilih **Set up Debian**.
-2. Pilih **Install the stack**. Centang **Include MariaDB** hanya untuk proyek yang memerlukannya.
-3. Nyalakan stack. Buka alamat lokal yang muncul dari HP atau perangkat satu jaringan.
+1. Siapkan ruang kosong dan jaringan stabil, lalu tekan **Install Debian**.
+2. Tekan **Install stack**. Centang **Include MariaDB** hanya untuk proyek yang memerlukannya.
+3. Tekan **Start server**. Buka alamat lokal yang muncul dari HP atau perangkat satu jaringan.
 4. Untuk menjalankan aplikasi sendiri, lanjut ke [Projects](projects.md). Untuk detail status,
    lanjut ke [Services](services.md).
 
