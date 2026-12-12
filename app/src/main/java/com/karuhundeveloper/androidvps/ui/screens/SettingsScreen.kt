@@ -268,6 +268,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     }
 
     val updater = remember { Updater(context) }
+    val databaseState by controller.databases.state.collectAsStateWithLifecycle()
     var releases by remember { mutableStateOf(updater.cachedReleases()) }
     var checking by remember { mutableStateOf(false) }
     var updateError by remember { mutableStateOf<String?>(null) }
@@ -276,11 +277,11 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     var showChangelog by remember { mutableStateOf(false) }
     var changelog by remember { mutableStateOf(updater.cachedChangelog()) }
     var changelogLoading by remember { mutableStateOf(false) }
-    val latest = releases.firstOrNull { !it.prerelease && it.apk != null }
-    val hasUpdate = latest?.let { updater.isNewer(it.tag) } == true
+    val latest = updater.latestStable(releases)
+    val hasUpdate = latest?.let(updater::isNewer) == true
 
     fun checkForUpdates() {
-        if (checking) return
+        if (checking || !updater.updatesEnabled) return
         checking = true
         updateError = null
         scope.launch {
@@ -292,7 +293,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     }
 
     fun downloadAndInstall(release: AppRelease) {
-        if (downloading) return
+        if (downloading || backupBusy || databaseState.busy || state.installing || !updater.updatesEnabled) return
         if (!updater.canInstallPackages()) {
             updateError = "Allow this app to install unknown apps, then tap again."
             updater.requestInstallPermission()
@@ -302,10 +303,20 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
         progress = 0f
         updateError = null
         scope.launch {
-            runCatching { updater.download(release) { value -> progress = value } }
-                .onSuccess { apk -> runCatching { updater.install(apk) } }
-                .onFailure { updateError = it.message ?: "Download failed." }
-            downloading = false
+            try {
+                val apk = updater.download(release) { value -> progress = value }
+                if (backupBusy || controller.databases.state.value.busy || controller.state.value.installing) {
+                    updateError = "Finish the backup, database operation, or Debian setup before installing."
+                } else {
+                    updater.install(apk)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateError = e.message ?: "Could not install the update."
+            } finally {
+                downloading = false
+            }
         }
     }
 
@@ -806,7 +817,8 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 when {
                                     checking -> "Checking GitHub releases…"
                                     updateError != null -> updateError!!
-                                    latest == null -> "No release found yet."
+                                    !updater.updatesEnabled -> "Preview build. Stable updates are disabled."
+                                    latest == null -> "No signed fork release found yet."
                                     hasUpdate -> "${latest.name} is available. You have ${updater.currentVersion}."
                                     else -> "You are on the latest release."
                                 },
@@ -845,7 +857,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                             Spacer(Modifier.height(12.dp))
                             Button(
                                 onClick = { checkForUpdates() },
-                                enabled = !checking && !downloading,
+                                enabled = updater.updatesEnabled && !checking && !downloading,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = SurfaceRaised, contentColor = Accent),
@@ -876,9 +888,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                                 Intent(
                                                     Intent.ACTION_VIEW,
                                                     Uri.parse(
-                                                        latest?.let {
-                                                            "https://github.com/bayurifkialghifari/android-vps/releases/tag/${it.tag}"
-                                                        } ?: "https://github.com/bayurifkialghifari/android-vps/releases",
+                                                        updater.releasesPage,
                                                     ),
                                                 ),
                                             )

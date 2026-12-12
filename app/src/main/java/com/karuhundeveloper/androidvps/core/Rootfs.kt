@@ -11,6 +11,8 @@ import org.tukaani.xz.XZInputStream
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.util.concurrent.TimeUnit
 
 /**
@@ -35,8 +37,13 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
         .build()
 
     suspend fun install(report: (Phase) -> Unit) = withContext(Dispatchers.IO) {
+        if (installed) {
+            report(Phase.Ready)
+            return@withContext
+        }
         val archive = File(paths.tmp, "debian-arm64.tar.xz")
         try {
+            requireEmptyDestination()
             requireSpace()
             var last: Exception? = null
             repeat(2) { attempt ->
@@ -57,6 +64,12 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
         } catch (e: Exception) {
             report(Phase.Failed(e.message ?: e.javaClass.simpleName))
             throw e
+        }
+    }
+
+    private fun requireEmptyDestination() {
+        if (Files.exists(paths.rootfs.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            throw IOException("A Debian folder already exists. It was not replaced. Back up its contents before recovery.")
         }
     }
 
@@ -123,8 +136,9 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
             }
             configure(partial)
             File(partial, ".avps-ready").writeText("debian-bookworm\n")
-            removeTree(paths.rootfs)
-            if (!partial.renameTo(paths.rootfs)) throw IOException("Could not move the root filesystem into place")
+            requireEmptyDestination()
+            // Never replace an existing rootfs. Only Remove Debian is allowed to delete it.
+            Files.move(partial.toPath(), paths.rootfs.toPath())
         } catch (e: Exception) {
             removeTree(partial)
             throw e
@@ -134,7 +148,17 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
     /** Per-boot config that depends on the phone's network. */
     fun refresh() {
         if (!installed) return
-        configure(paths.rootfs)
+        val resolver = File(paths.rootfs, "etc/resolv.conf")
+        runCatching {
+            if (Files.isRegularFile(resolver.toPath(), LinkOption.NOFOLLOW_LINKS) &&
+                resolver.bufferedReader().use { it.readLine() } == MANAGED_DNS) {
+                writeResolver(resolver)
+            }
+        }
+    }
+
+    private fun writeResolver(file: File) {
+        file.writeText(MANAGED_DNS + "\n" + dnsServers().joinToString("") { dns -> "nameserver $dns\n" })
     }
 
     private fun configure(root: File) {
@@ -143,7 +167,7 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
         }
         File(root, "etc/resolv.conf").let {
             it.delete()
-            it.writeText(dnsServers().joinToString("") { dns -> "nameserver $dns\n" })
+            writeResolver(it)
         }
         File(root, "etc/hosts").let {
             it.delete()
@@ -199,6 +223,7 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
     }
 
     companion object {
+        private const val MANAGED_DNS = "# Managed by AndroidVPS"
         private const val MIN_ARCHIVE = 20_000_000L
         private const val MIN_FREE = 900L * 1024 * 1024
 

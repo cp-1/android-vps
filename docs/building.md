@@ -15,6 +15,10 @@ sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
 
 ## Debug build
 
+Debug packages install as **AndroidVPS Preview** with application ID
+**com.karuhundeveloper.androidvps.preview**. They do not update the stable app or
+share its Debian data. Hosted runners may still use different debug keys between preview builds.
+
 PowerShell:
 
 ```powershell
@@ -72,61 +76,45 @@ They come from [Homedroid](https://github.com/sudiptacmd/homedroid) and
 
 ## CI
 
-`.github/workflows/ci.yml` builds a debug APK on every push and pull request, and uploads
-it as an artifact.
+APK workflows on the integration branch are manual only. **Verify AndroidVPS**
+produces a Preview APK, not a stable release. Use **Release** with ref
+**integrate/upstream-v0.8.0** only when an actual stable build has been authorized.
+On this branch it refuses to build without signing credentials and verifies the
+APK ID, increasing versionCode, and the expected certificate (including continuity
+with the previous signing fingerprint) before publishing the release. Never replace
+or edit an existing stable release artifact. Increase versionName and versionCode
+in app/build.gradle.kts for the next release.
 
-`.github/workflows/release.yml` runs on tags matching `v*`:
+### Setup signing fork
 
-- if signing secrets exist, it builds a signed release APK;
-- otherwise it falls back to a debug APK;
-- it creates a GitHub release and attaches the APK.
-
-### Signing secrets
+If your exact production key already exists, reuse it. Do not regenerate or overwrite
+existing signing secrets. Add its **public** certificate SHA-256 as Actions repository
+variable **ANDROIDVPS_SIGNER_SHA256**. The other values are Actions **repository secrets**:
 
 | Secret | Value |
 | --- | --- |
-| `KEYSTORE_BASE64` | Base64 of the keystore file |
-| `KEYSTORE_PASSWORD` | Keystore password |
-| `KEY_ALIAS` | Key alias |
-| `KEY_PASSWORD` | Key password |
+| KEYSTORE_BASE64 | Base64 of the private keystore |
+| KEYSTORE_PASSWORD | Store password |
+| KEY_ALIAS | Signing alias |
+| KEY_PASSWORD | Signing key password |
 
-Generate a keystore (PKCS#12 uses the same password for the store and the key):
+If there is **no existing production key or signing setup**, use the one-time helper on
+a trusted machine with JDK, Bash, standard utilities, and GitHub CLI. Sign into GitHub
+as an owner of **cp-1/android-vps** first, check out this branch, then run:
 
-```bash
-keytool -genkeypair -v \
-  -keystore keystore/release.jks \
-  -alias androidvps \
-  -keyalg RSA -keysize 4096 -validity 10000 \
-  -storetype PKCS12 -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" \
-  -dname "CN=AndroidVPS, OU=Mobile, O=Karuhun Developer, L=Jakarta, C=ID"
-```
+    bash scripts/setup-fork-signing.sh
 
-Base64 encode it:
+The helper stores the new keystore outside the repo, asks for the password privately
+on your terminal, never overwrites an existing signing secret, and does not start
+an APK build. Keep an encrypted offline copy of the keystore and its password. Do not
+post the keystore, base64, or passwords in chat or source control. The public fingerprint
+can be shared to check APK compatibility.
 
-```bash
-base64 -w0 keystore/release.jks > keystore.b64
-gh secret set KEYSTORE_BASE64 < keystore.b64
-gh secret set KEYSTORE_PASSWORD
-gh secret set KEY_ALIAS
-gh secret set KEY_PASSWORD
-```
+For a signed APK, inspect the signature without installing:
 
-Keep the keystore and passwords somewhere safe. Losing them means future releases cannot
-update an installed app.
+    "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
 
-Verify a signed APK:
-
-```bash
-# Linux or macOS
-"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
-  app/build/outputs/apk/release/app-release.apk
-
-# Windows
-& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs `
-  app\build\outputs\apk\release\app-release.apk
-```
-
-Changing the signing key forces every installed user to uninstall the old app first.
+For existing installs and the device smoke test, see [safe updates](safe-updates.md).
 
 ## Project layout
 

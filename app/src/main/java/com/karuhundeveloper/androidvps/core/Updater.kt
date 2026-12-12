@@ -2,6 +2,7 @@ package com.karuhundeveloper.androidvps.core
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -32,15 +33,25 @@ data class AppRelease(
     val assets: List<ReleaseAsset>,
 ) {
     val version: String get() = tag.removePrefix("v")
-    val apk: ReleaseAsset? get() = assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+    val apk: ReleaseAsset? get() = assets.singleOrNull { asset ->
+        SIGNED_UPDATE_ASSET.matches(asset.name) &&
+            asset.url == "$FORK_RELEASES/download/$tag/${asset.name}" &&
+            asset.size > 0 && asset.digest?.let(UPDATE_DIGEST::matches) == true
+    }
+    val apkVersionCode: Long? get() =
+        apk?.name?.let { SIGNED_UPDATE_ASSET.matchEntire(it)?.groupValues?.get(1)?.toLongOrNull() }
 }
+
+private const val FORK_RELEASES = "https://github.com/cp-1/android-vps/releases"
+private val SIGNED_UPDATE_ASSET = Regex("androidvps-update-([1-9][0-9]{0,9})[.]apk")
+private val UPDATE_DIGEST = Regex("sha256:([a-fA-F0-9]{64})")
+private val RELEASE_TAG = Regex("v[0-9]+[.][0-9]+[.][0-9]+")
 
 /**
  * GitHub release checks, changelog fetch, APK download, and the system installer hand-off.
  *
- * Release APKs must be signed with the same key as the installed app. The release workflow
- * does that when the keystore secrets are configured; otherwise it publishes a debug build
- * that only upgrades other builds from the same workflow run.
+ * Only application updates from the fork are accepted. Android's installer remains the
+ * final verifier; preflight avoids offering a mismatched APK as an in-place update.
  */
 class Updater(private val ctx: Context) {
 
@@ -53,44 +64,59 @@ class Updater(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("avps_settings", Context.MODE_PRIVATE)
 
     val currentVersion: String get() = BuildConfig.VERSION_NAME
+    val updatesEnabled: Boolean get() = !BuildConfig.DEBUG
+    val releasesPage: String get() = FORK_RELEASES
 
-    suspend fun releases(limit: Int = 10): List<AppRelease> = withContext(Dispatchers.IO) {
+    fun latestStable(releases: List<AppRelease>): AppRelease? = releases
+        .filter { !it.prerelease && RELEASE_TAG.matches(it.tag) && it.apkVersionCode != null }
+        .maxByOrNull { it.apkVersionCode ?: 0L }
+
+    fun isNewer(release: AppRelease): Boolean =
+        (release.apkVersionCode ?: 0L) > BuildConfig.VERSION_CODE.toLong()
+
+
+    suspend fun releases(limit: Int = 20): List<AppRelease> = withContext(Dispatchers.IO) {
+        if (!updatesEnabled) return@withContext emptyList()
         val body = get(
             "$API/releases?per_page=$limit",
             "application/vnd.github+json",
         )
-        prefs.edit().putString("release_cache", body).apply()
+        prefs.edit().putString("fork_release_cache_v1", body).apply()
         parseReleases(body)
     }
 
     /** Parsed releases from the last successful check, for offline viewing. */
     fun cachedReleases(): List<AppRelease> =
-        runCatching { parseReleases(prefs.getString("release_cache", "").orEmpty()) }
-            .getOrDefault(emptyList())
+        if (updatesEnabled) runCatching { parseReleases(prefs.getString("fork_release_cache_v1", "").orEmpty()) }
+            .getOrDefault(emptyList()) else emptyList()
 
     suspend fun changelog(): String = withContext(Dispatchers.IO) {
         runCatching {
             get("$RAW_CHANGELOG", "text/plain")
-                .also { prefs.edit().putString("changelog_cache", it).apply() }
+                .also { prefs.edit().putString("fork_changelog_cache_v1", it).apply() }
         }.getOrElse {
-            prefs.getString("changelog_cache", "").orEmpty().ifBlank { bundledChangelog() }
+            prefs.getString("fork_changelog_cache_v1", "").orEmpty().ifBlank { bundledChangelog() }
         }
     }
 
     fun cachedChangelog(): String =
-        prefs.getString("changelog_cache", "").orEmpty().ifBlank { bundledChangelog() }
+        prefs.getString("fork_changelog_cache_v1", "").orEmpty().ifBlank { bundledChangelog() }
 
     suspend fun download(release: AppRelease, onProgress: (Float) -> Unit): File =
         withContext(Dispatchers.IO) {
-            val asset = release.apk ?: error("This release has no APK asset.")
+            check(updatesEnabled) { "Preview APKs do not use the stable update channel." }
+            check(!release.prerelease && RELEASE_TAG.matches(release.tag) && isNewer(release)) {
+                "This release is not a newer stable update."
+            }
+            val asset = release.apk ?: error("This release has no verified APK asset.")
             val expected = asset.digest
-                ?.let { SHA256_DIGEST.matchEntire(it) }
+                ?.let { UPDATE_DIGEST.matchEntire(it) }
                 ?.groupValues?.get(1)
                 ?: error("This APK has no valid SHA-256 digest. Download it from the official release page.")
             val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
             val target = File(dir, asset.name)
             require(target.parentFile == dir && asset.name == target.name) { "Invalid APK filename." }
-            val temp = File.createTempFile("apk-", ".part", dir)
+            val temp = File.createTempFile("apk-", ".apk", dir)
 
             try {
                 val request = Request.Builder()
@@ -125,6 +151,7 @@ class Updater(private val ctx: Context) {
                 if (!sha256(temp).equals(expected, ignoreCase = true)) {
                     error("Checksum mismatch. Try again.")
                 }
+                verifyUpdate(temp, release)
                 // Same filesystem: publish only the verified APK, with no partial-copy fallback.
                 if (!temp.renameTo(target)) error("Could not save the verified APK.")
             } finally {
@@ -134,7 +161,27 @@ class Updater(private val ctx: Context) {
             target
         }
 
-    fun isNewer(tag: String): Boolean = compareVersions(tag, currentVersion) > 0
+    @Suppress("DEPRECATION")
+    private fun verifyUpdate(apk: File, release: AppRelease) {
+        val manager = ctx.packageManager
+        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+        val installed = manager.getPackageInfo(ctx.packageName, flags)
+        val candidate = manager.getPackageArchiveInfo(apk.path, flags)
+            ?: error("Android could not read or verify the downloaded APK.")
+        check(candidate.packageName == installed.packageName) {
+            "Wrong app package. Your existing installation was not changed."
+        }
+        check(candidate.longVersionCode > installed.longVersionCode &&
+            candidate.longVersionCode == release.apkVersionCode &&
+            candidate.versionName == release.version) {
+            "The APK version does not match this newer release."
+        }
+        val currentSigners = installed.signingInfo?.apkContentsSigners?.toSet().orEmpty()
+        val updateSigners = candidate.signingInfo?.apkContentsSigners?.toSet().orEmpty()
+        check(currentSigners.isNotEmpty() && updateSigners == currentSigners) {
+            "The update uses a different signing key. Keep AndroidVPS installed; back up Debian before any migration."
+        }
+    }
 
     fun canInstallPackages(): Boolean = ctx.packageManager.canRequestPackageInstalls()
 
@@ -178,10 +225,9 @@ class Updater(private val ctx: Context) {
     }.getOrDefault("Changelog is not bundled in this build.")
 
     companion object {
-        private val SHA256_DIGEST = Regex("sha256:([a-fA-F0-9]{64})")
-        private const val API = "https://api.github.com/repos/bayurifkialghifari/android-vps"
+        private const val API = "https://api.github.com/repos/cp-1/android-vps"
         private const val RAW_CHANGELOG =
-            "https://raw.githubusercontent.com/bayurifkialghifari/android-vps/main/CHANGELOG.md"
+            "https://raw.githubusercontent.com/cp-1/android-vps/integrate/upstream-v0.8.0/log.md"
 
         fun parseReleases(json: String): List<AppRelease> {
             if (json.isBlank()) return emptyList()

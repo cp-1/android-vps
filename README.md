@@ -110,6 +110,13 @@ Settings opens a short menu. Choose **Backups & projects** for archives or the p
 **SSH** or **MCP** for remote access, and **Debian storage** for removal. The app keeps updates,
 diagnostics, web server, device, and license information on their own pages.
 
+## Stable fork updates
+
+Stable APKs come from [the fork's GitHub Releases](https://github.com/cp-1/android-vps/releases)
+and use one signing certificate. Preview installs separately and does not replace stable.
+Choose **Update**, never **Uninstall**, to retain supported existing installations and
+Debian state. See [safe updates and legacy signing conflicts](docs/safe-updates.md).
+
 ## MariaDB and PHP
 
 **Services → Databases → Manage databases** has a read-only table browser and local

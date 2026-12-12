@@ -34,8 +34,8 @@ android {
         applicationId = "com.karuhundeveloper.androidvps"
         minSdk = 29
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.8.0"
+        versionCode = 12
+        versionName = "0.8.1"
     }
 
     if (hasReleaseSigning) {
@@ -52,6 +52,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Debug certificates are not stable on hosted runners. Never share the release package.
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

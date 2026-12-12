@@ -11,7 +11,7 @@ pilih salah satu kategori, dan gunakan panah kembali untuk kembali ke daftar.
 | **Backups & projects** | Pilih **Full backup** untuk proyek dan database yang dikonfigurasi, atau **Back up projects only** untuk file proyek dan manifest saja. Bagian manifest menyediakan ekspor/impor JSON tanpa file proyek. |
 | **SSH** | Atur server SSH, port, dan kunci akses. Matikan jika tidak digunakan. |
 | **MCP** | Kelola MCP secara terpisah. Matikan jika tidak digunakan dan jangan bagikan token atau buka endpoint ke internet. |
-| **Updates** | Periksa versi dan baca **Changelog** sebelum memperbarui. Tanda tangan APK yang berbeda tidak bisa dipasang sebagai update langsung. |
+| **Updates** | Periksa rilis stabil fork. Pilih **Perbarui** tanpa uninstall; Preview tidak ikut jalur stabil. Baca [panduan update aman](../safe-updates.md) jika sertifikat lama berbeda. |
 | **About** | Lihat versi dan informasi lisensi. |
 | **Debian storage** | **Remove Debian** menghapus data di lingkungan Debian. Verifikasi bahwa backup eksternal bisa dibaca sebelum melanjutkan. |
 

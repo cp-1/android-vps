@@ -32,15 +32,15 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
           mkdir -p dist
-          cp "$APK" dist/AndroidVPS-debug.apk
+          cp "$APK" dist/AndroidVPS-preview.apk
           (
             cd dist
-            sha256sum AndroidVPS-debug.apk > SHA256SUMS.txt
+            sha256sum AndroidVPS-preview.apk > SHA256SUMS.txt
           )
       - name: Upload verified debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: AndroidVPS-debug-${{ github.sha }}
+          name: AndroidVPS-preview-${{ github.sha }}
           path: dist/
           if-no-files-found: error
           retention-days: 30
