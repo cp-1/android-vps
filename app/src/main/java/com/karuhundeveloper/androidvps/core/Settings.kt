@@ -18,9 +18,17 @@ class Settings(ctx: Context) {
         get() = prefs.getBoolean("ssh_enabled", false)
         set(value) = prefs.edit().putBoolean("ssh_enabled", value).apply()
 
-    var sshPort: Int
-        get() = prefs.getInt("ssh_port", 2222)
-        set(value) = prefs.edit().putInt("ssh_port", value).apply()
+    fun port(service: ServicePort): Int =
+        prefs.getInt(service.key, service.defaultPort).takeIf { it in 1024..65535 } ?: service.defaultPort
+
+    fun setPort(service: ServicePort, port: Int): Boolean =
+        prefs.edit().putInt(service.key, port).commit()
+
+    val sshPort: Int get() = port(ServicePort.SSH)
+    val webPort: Int get() = port(ServicePort.WEB)
+    val nodePort: Int get() = port(ServicePort.NODE)
+    val mariaPort: Int get() = port(ServicePort.MARIADB)
+    val postgresPort: Int get() = port(ServicePort.POSTGRES)
 
     var sshPasswordAuth: Boolean
         get() = prefs.getBoolean("ssh_password_auth", false)
@@ -50,9 +58,7 @@ class Settings(ctx: Context) {
         get() = prefs.getBoolean("mcp_enabled", false)
         set(value) = prefs.edit().putBoolean("mcp_enabled", value).apply()
 
-    var mcpPort: Int
-        get() = prefs.getInt("mcp_port", 8790).coerceIn(1024, 65535)
-        set(value) = prefs.edit().putInt("mcp_port", value.coerceIn(1024, 65535)).apply()
+    val mcpPort: Int get() = port(ServicePort.MCP)
 
     var mcpAllowLan: Boolean
         get() = prefs.getBoolean("mcp_allow_lan", false)

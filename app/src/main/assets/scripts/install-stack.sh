@@ -47,6 +47,9 @@ server {
     }
 }
 EOF
+WEB_PORT=${AVPS_WEB_PORT:-8080}
+NODE_PORT=${AVPS_NODE_PORT:-3000}
+sed -i "s/8080 default_server/$WEB_PORT default_server/g" /etc/nginx/sites-available/default
 sed -i 's/^user .*/user root;/' /etc/nginx/nginx.conf 2>/dev/null || true
 
 echo "== php-fpm pool"
@@ -135,23 +138,12 @@ http.createServer((req, res) => {
 EOF
 
 if [ "$AVPS_MARIADB" = "1" ]; then
-  echo "== mariadb"
-  if apt-get install -y --no-install-recommends mariadb-server; then
-    mkdir -p /run/mysqld /var/lib/mysql /etc/mysql/mariadb.conf.d
-    if [ ! -d /var/lib/mysql/mysql ]; then
-      mariadb-install-db --user=root --datadir=/var/lib/mysql --skip-test-db || true
-    fi
-    cat > /etc/mysql/mariadb.conf.d/99-androidvps.cnf <<'EOF'
-[mysqld]
-bind-address = 127.0.0.1
-innodb_use_native_aio = 0
-skip-name-resolve
-EOF
-    echo "mariadb installed"
-  else
-    echo "!! mariadb install failed (continuing)"
+  echo "== MariaDB and local app login"
+  if ! /bin/sh /mnt/shared/scripts/runtime.sh mariadb install; then
+    echo "!! MariaDB setup incomplete. The web stack is present; inspect this log before retry."
   fi
 fi
 
+sed -i "s/'nginx :8080' => 8080/'nginx :$WEB_PORT' => $WEB_PORT/; s/'node :3000' => 3000/'node :$NODE_PORT' => $NODE_PORT/" /var/www/html/index.php
 apt-get clean
 echo "== done"

@@ -76,6 +76,7 @@ class ProjectManager(
     private val proot: Proot,
     private val runtimes: RuntimeManager,
     private val rootfs: Rootfs,
+    private val managedPorts: () -> Set<Int> = { ServicePort.entries.map { it.defaultPort }.toSet() },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val manifest = File(paths.files, "projects.json")
@@ -101,6 +102,17 @@ class ProjectManager(
     init {
         load()
         ensureConfigs()
+    }
+
+    private fun reservedPorts(): Set<Int> = managedPorts() + ServicePort.CADDY_ADMIN
+
+    fun changePort(id: String, port: Int): String? {
+        val project = find(id) ?: return "Project no longer exists."
+        if (project.isWorker) return "This worker does not use a managed TCP port."
+        if (port == project.port) return null
+        if (port !in 1024..65535) return "Port must be between 1024 and 65535."
+        if (!ServicePortFiles.available(port)) return "Port $port is occupied or unavailable on this phone."
+        return update(id, project.name, project.version, project.mode, port, project.webRoot, project.command)
     }
 
     fun create(
@@ -132,7 +144,7 @@ class ProjectManager(
         val safePort = if (normalizedMode == ProjectMode.SUPERVISOR) 0 else port
         if (normalizedMode != ProjectMode.SUPERVISOR) {
             if (safePort !in 1024..65535) return "Port must be between 1024 and 65535."
-            if (safePort in RESERVED_PORTS) return "Port $safePort is reserved."
+            if (safePort in reservedPorts()) return "Port $safePort is reserved."
             if (_projects.value.any { it.port == safePort }) return "Port $safePort is already used by a project."
         }
         val safeWebRoot = sanitizeWebRoot(webRoot, runtime)
@@ -196,7 +208,7 @@ class ProjectManager(
         val safePort = if (normalizedMode == ProjectMode.SUPERVISOR) 0 else port
         if (normalizedMode != ProjectMode.SUPERVISOR) {
             if (safePort !in 1024..65535) return "Port must be between 1024 and 65535."
-            if (safePort in RESERVED_PORTS) return "Port $safePort is reserved."
+            if (safePort in reservedPorts()) return "Port $safePort is reserved."
             if (_projects.value.any { it.id != id && it.port == safePort }) {
                 return "Port $safePort is already used by a project."
             }
@@ -283,7 +295,7 @@ class ProjectManager(
     }
 
     fun nextPort(): Int {
-        val used = _projects.value.map { it.port }.toSet() + RESERVED_PORTS
+        val used = _projects.value.map { it.port }.toSet() + reservedPorts()
         return (8081..8999).firstOrNull { it !in used } ?: 8090
     }
 
@@ -839,7 +851,7 @@ class ProjectManager(
             "This manifest uses shared storage. Allow all-files access in Settings → Projects first."
         }
         val ports = imported.filter { it.mode != ProjectMode.SUPERVISOR }.map { it.port }
-        require(ports.none { it !in 1024..65535 || it in RESERVED_PORTS }) {
+        require(ports.none { it !in 1024..65535 || it in reservedPorts() }) {
             "The manifest has an invalid or reserved port."
         }
         require(ports.distinct().size == ports.size) { "Two projects in the manifest use the same port." }
@@ -956,7 +968,7 @@ class ProjectManager(
     private fun shQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     companion object {
-        private val RESERVED_PORTS = setOf(8080, 3000, 2222, 3306, 5432, 2019)
+
         private val SLUG_PATTERN = Regex("[a-z0-9][a-z0-9-]{0,47}")
     }
 }

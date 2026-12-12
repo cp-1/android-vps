@@ -53,6 +53,86 @@ composer_install() {
   echo "Composer $(composer --version --no-ansi 2>/dev/null | head -n1)"
 }
 
+
+mariadb_prepare() (
+    set -eu
+    umask 077
+    mkdir -p /run/mysqld /var/lib/mysql /etc/mysql/mariadb.conf.d /root/.avps
+    if [ ! -d /var/lib/mysql/mysql ]; then
+        mariadb-install-db --user=root --datadir=/var/lib/mysql --skip-test-db
+    fi
+    if [ ! -f /etc/mysql/mariadb.conf.d/99-androidvps.cnf ]; then
+        cat > /etc/mysql/mariadb.conf.d/99-androidvps.cnf <<'AVPS_CONFIG'
+[mysqld]
+bind-address = 127.0.0.1
+innodb_use_native_aio = 0
+skip-name-resolve
+AVPS_CONFIG
+    fi
+    [ ! -s /root/.avps/mariadb.cnf ] || exit 0
+    BOOT_SOCKET=/run/mysqld/avps-init.sock
+    BOOT_LOG=$(mktemp /tmp/avps-mariadb.XXXXXX)
+    CONFIG=$(mktemp /root/.avps/mariadb.cnf.XXXXXX)
+    BOOT_PID=
+    cleanup() {
+        if [ -n "$BOOT_PID" ]; then
+            kill "$BOOT_PID" 2>/dev/null || true
+            wait "$BOOT_PID" 2>/dev/null || true
+        fi
+        rm -f -- "$CONFIG" "$BOOT_LOG"
+    }
+    trap cleanup EXIT
+    if /usr/bin/mariadb-admin --no-defaults --socket="$BOOT_SOCKET" -uroot ping >/dev/null 2>&1; then
+        echo "MariaDB setup is already running."
+        exit 1
+    fi
+    rm -f -- "$BOOT_SOCKET"
+    PASS=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+    [ ${#PASS} -eq 48 ]
+    /usr/sbin/mariadbd --user=root --datadir=/var/lib/mysql \
+        --socket="$BOOT_SOCKET" --pid-file=/run/mysqld/avps-init.pid \
+        --skip-networking --skip-grant-tables --innodb-use-native-aio=0 >"$BOOT_LOG" 2>&1 &
+    BOOT_PID=$!
+    READY=0
+    for _ in $(seq 1 30); do
+        if /usr/bin/mariadb-admin --no-defaults --socket="$BOOT_SOCKET" -uroot ping >/dev/null 2>&1; then
+            READY=1
+            break
+        fi
+        kill -0 "$BOOT_PID" 2>/dev/null || break
+        sleep 1
+    done
+    if [ "$READY" -ne 1 ]; then
+        tail -n 12 "$BOOT_LOG"
+        echo "MariaDB could not start for setup. Stop the existing MariaDB process first."
+        exit 1
+    fi
+    if ! /usr/bin/mariadb --no-defaults --socket="$BOOT_SOCKET" -uroot >/dev/null 2>&1 <<SQL
+FLUSH PRIVILEGES;
+CREATE USER IF NOT EXISTS 'avps'@'localhost' IDENTIFIED BY '$PASS';
+ALTER USER 'avps'@'localhost' IDENTIFIED BY '$PASS';
+GRANT ALL PRIVILEGES ON *.* TO 'avps'@'localhost' WITH GRANT OPTION;
+SQL
+    then
+        echo "MariaDB could not create its app login."
+        exit 1
+    fi
+    cat > "$CONFIG" <<AVPS_AUTH
+[client]
+user=avps
+password=$PASS
+host=localhost
+socket=/run/mysqld/mysqld.sock
+AVPS_AUTH
+    # Test the new credentials against the bootstrap socket without logging the password.
+    /usr/bin/mariadb --defaults-extra-file="$CONFIG" --socket="$BOOT_SOCKET" -NBe 'SELECT 1' >/dev/null
+    /usr/bin/mariadb-admin --defaults-extra-file="$CONFIG" --socket="$BOOT_SOCKET" shutdown
+    wait "$BOOT_PID"
+    BOOT_PID=
+    mv -f -- "$CONFIG" /root/.avps/mariadb.cnf
+    echo "MariaDB local app login ready."
+)
+
 case "$KIND" in
   php)
     if [ "$ACTION" = "install" ]; then
@@ -187,6 +267,8 @@ case "$KIND" in
 }
 import /etc/caddy/conf.d/*.caddy
 EOF
+          WEB_PORT=${AVPS_WEB_PORT:-8080}
+          sed -i "s/^:8080 {/:$WEB_PORT {/" /etc/caddy/Caddyfile
         fi
         echo "Caddy $CADDY_VER installed"
         ;;
@@ -202,53 +284,11 @@ EOF
       install)
         apt_prepare
         apt-get install -y --no-install-recommends mariadb-server
-        mkdir -p /run/mysqld /var/lib/mysql /etc/mysql/mariadb.conf.d
-        if [ ! -d /var/lib/mysql/mysql ]; then
-          mariadb-install-db --user=root --datadir=/var/lib/mysql --skip-test-db || true
-        fi
-        cat > /etc/mysql/mariadb.conf.d/99-androidvps.cnf <<'EOF'
-[mysqld]
-bind-address = 127.0.0.1
-innodb_use_native_aio = 0
-skip-name-resolve
-EOF
-        # proot reports uid 0 through getuid(), but the kernel's SO_PEERCRED still
-        # reports the Android app uid, so Debian's unix_socket root login cannot work.
-        # Create a local admin user and keep its credentials in a root-only defaults file.
-        mkdir -p /root/.avps
-        if [ ! -f /root/.avps/mariadb.cnf ]; then
-          PASS=$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)
-          rm -f /run/mysqld/bootstrap.sock
-          pkill -f 'mariadbd.*bootstrap.sock' 2>/dev/null || true
-          /usr/sbin/mariadbd --user=root --datadir=/var/lib/mysql \
-            --socket=/run/mysqld/bootstrap.sock --skip-networking --skip-grant-tables \
-            --innodb-use-native-aio=0 >/tmp/mariadb-bootstrap.log 2>&1 &
-          BOOT_PID=$!
-          trap 'kill "$BOOT_PID" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 30); do
-            [ -S /run/mysqld/bootstrap.sock ] && break
-            sleep 1
-          done
-          /usr/bin/mariadb --no-defaults --socket=/run/mysqld/bootstrap.sock -uroot <<SQL
-FLUSH PRIVILEGES;
-DROP USER IF EXISTS 'avps'@'localhost';
-CREATE USER 'avps'@'localhost' IDENTIFIED BY '$PASS';
-GRANT ALL PRIVILEGES ON *.* TO 'avps'@'localhost' WITH GRANT OPTION;
-FLUSH PRIVILEGES;
-SQL
-          /usr/bin/mariadb-admin --no-defaults --socket=/run/mysqld/bootstrap.sock -uroot shutdown || kill "$BOOT_PID" 2>/dev/null || true
-          wait "$BOOT_PID" 2>/dev/null || true
-          cat > /root/.avps/mariadb.cnf <<EOF
-[client]
-user=avps
-password=$PASS
-host=localhost
-socket=/run/mysqld/mysqld.sock
-EOF
-          chmod 600 /root/.avps/mariadb.cnf
-          echo "MariaDB local admin ready"
-        fi
-        echo "MariaDB installed"
+        mariadb_prepare
+        ;;
+      repair)
+        [ -x /usr/sbin/mariadbd ] || { echo "MariaDB is not installed."; exit 1; }
+        mariadb_prepare
         ;;
       uninstall)
         apt-get purge -y mariadb-server mariadb-server-core mariadb-client \
@@ -263,6 +303,7 @@ EOF
       install)
         apt_prepare
         apt-get install -y --no-install-recommends postgresql
+        PG_PORT=${AVPS_POSTGRES_PORT:-5432}
         PG_VER="$(ls /usr/lib/postgresql | sort -V | tail -n1)"
         if [ -z "$PG_VER" ]; then
           echo "PostgreSQL install failed: no server binary found"
@@ -307,10 +348,10 @@ EOF
           # supervises the server from Services onwards.
           setpriv --reuid=postgres --regid=postgres --init-groups \
             "/usr/lib/postgresql/$PG_VER/bin/pg_ctl" -D "$DATA" \
-            -l /var/log/postgresql/bootstrap.log -w start
+            -l /var/log/postgresql/bootstrap.log -o "-p $PG_PORT -h ''" -w start
           PASS="$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)"
           if ! setpriv --reuid=postgres --regid=postgres --init-groups \
-            psql -h /var/run/postgresql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            psql -h /var/run/postgresql -p "$PG_PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 \
             -c "CREATE ROLE avps LOGIN SUPERUSER PASSWORD '$PASS';"; then
             setpriv --reuid=postgres --regid=postgres --init-groups \
               "/usr/lib/postgresql/$PG_VER/bin/pg_ctl" -D "$DATA" -m fast -w stop || true
@@ -320,7 +361,7 @@ EOF
           cat > /root/.avps/postgres.cnf <<EOF
 [client]
 host=127.0.0.1
-port=5432
+port=$PG_PORT
 user=avps
 password=$PASS
 EOF
@@ -332,7 +373,7 @@ EOF
         if [ -f /root/.avps/postgres.cnf ] && [ ! -f /root/.pgpass ]; then
           PASS="$(sed -n 's/^password=//p' /root/.avps/postgres.cnf)"
           if [ -n "$PASS" ]; then
-            printf '127.0.0.1:5432:*:avps:%s\n' "$PASS" > /root/.pgpass
+            printf '127.0.0.1:%s:*:avps:%s\n' "$PG_PORT" "$PASS" > /root/.pgpass
             chmod 600 /root/.pgpass
           fi
         fi

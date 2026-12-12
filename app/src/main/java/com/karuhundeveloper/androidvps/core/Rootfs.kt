@@ -5,14 +5,17 @@ import android.net.ConnectivityManager
 import android.os.StatFs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.tukaani.xz.XZInputStream
 import java.io.BufferedInputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
@@ -24,6 +27,8 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
     sealed interface Phase {
         data object Absent : Phase
         data class Downloading(val bytes: Long, val total: Long) : Phase
+        data class Paused(val bytes: Long, val total: Long) : Phase
+        data object Verifying : Phase
         data class Extracting(val entries: Int) : Phase
         data object Ready : Phase
         data class Failed(val message: String) : Phase
@@ -36,35 +41,66 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
 
-    suspend fun install(report: (Phase) -> Unit) = withContext(Dispatchers.IO) {
+    // Version-specific filename: metadata or bytes from an older installer cannot be resumed.
+    private val archive = File(paths.files, "debian-arm64-$ARCHIVE_BLOB.part")
+    private val downloadLock = Any()
+    private var activeCall: Call? = null
+    private var canPause = false
+    private var pauseRequested = false
+
+    fun initialPhase(): Phase = when {
+        installed -> Phase.Ready
+        cachedBytes() > 0 -> Phase.Paused(cachedBytes(), ARCHIVE_BYTES)
+        else -> Phase.Absent
+    }
+
+    fun pauseDownload(): Boolean = synchronized(downloadLock) {
+        if (!canPause || pauseRequested) return@synchronized false
+        pauseRequested = true
+        activeCall?.cancel()
+        true
+    }
+
+    suspend fun install(report: (Phase) -> Unit): Boolean = withContext(Dispatchers.IO) {
         if (installed) {
             report(Phase.Ready)
-            return@withContext
+            return@withContext true
         }
-        val archive = File(paths.tmp, "debian-arm64.tar.xz")
+        synchronized(downloadLock) {
+            canPause = true
+            pauseRequested = false
+        }
         try {
             requireEmptyDestination()
             requireSpace()
-            var last: Exception? = null
-            repeat(2) { attempt ->
-                try {
-                    // A previous process may have been killed mid-download. Never unpack its cache.
-                    download(archive, report)
-                    unpack(archive, report)
-                    archive.delete()
-                    report(Phase.Ready)
-                    return@withContext
-                } catch (e: Exception) {
-                    last = e
-                    archive.delete()
-                    if (attempt == 0) report(Phase.Downloading(0, -1))
-                }
+            // A corrupt or oversized staging file is never reused.
+            if (archive.length() > ARCHIVE_BYTES) discardArchive()
+            download(report)
+            unpack(archive, report)
+            archive.delete()
+            report(Phase.Ready)
+            true
+        } catch (_: DownloadPaused) {
+            report(Phase.Paused(cachedBytes(), ARCHIVE_BYTES))
+            false
+        } finally {
+            synchronized(downloadLock) {
+                activeCall = null
+                canPause = false
+                pauseRequested = false
             }
-            throw last ?: IOException("Install failed")
-        } catch (e: Exception) {
-            report(Phase.Failed(e.message ?: e.javaClass.simpleName))
-            throw e
         }
+    }
+
+    fun clearDownload() {
+        archive.delete()
+        File(paths.tmp, "debian-arm64.tar.xz").delete() // remove the legacy cache, too
+    }
+
+    private fun cachedBytes(): Long = archive.length().takeIf { it in 0..ARCHIVE_BYTES } ?: 0
+
+    private fun discardArchive() {
+        if (archive.exists() && !archive.delete()) throw IOException("Cannot reset Debian download staging file")
     }
 
     private fun requireEmptyDestination() {
@@ -74,55 +110,142 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
     }
 
     private fun requireSpace() {
-        val stat = StatFs(paths.files.path)
-        val free = stat.availableBytes
-        if (free < MIN_FREE) {
+        val free = StatFs(paths.files.path).availableBytes
+        if (free + cachedBytes() < MIN_FREE) {
             throw IOException("Not enough storage: ${free / 1024 / 1024} MB free, about 900 MB needed")
         }
     }
 
-    private fun download(dest: File, report: (Phase) -> Unit) {
-        var lastError: Exception? = null
+    private class DownloadPaused : IOException()
+    private class RestartTransfer(message: String) : IOException(message)
+
+    private fun checkPause() = synchronized(downloadLock) {
+        if (pauseRequested) throw DownloadPaused()
+    }
+
+    private fun requestCall(request: Request): Call = synchronized(downloadLock) {
+        checkPause()
+        client.newCall(request).also { activeCall = it }
+    }
+
+    private fun reportVerification(report: (Phase) -> Unit) {
+        synchronized(downloadLock) {
+            checkPause()
+            canPause = false
+        }
+        report(Phase.Verifying)
+    }
+
+    private fun download(report: (Phase) -> Unit) {
+        var lastError: IOException? = null
         for (url in URLS) {
-            try {
-                val request = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "AndroidVPS/0.1")
-                    .build()
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                    val body = response.body ?: throw IOException("Empty response")
-                    val total = body.contentLength()
-                    var done = 0L
-                    var lastReport = 0L
-                    report(Phase.Downloading(0, total))
-                    body.byteStream().use { input ->
-                        dest.outputStream().use { out ->
-                            val buf = ByteArray(256 * 1024)
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n)
-                                done += n
-                                if (done - lastReport > 1_500_000) {
-                                    lastReport = done
-                                    report(Phase.Downloading(done, total))
-                                }
-                            }
-                        }
-                    }
-                    if (done < MIN_ARCHIVE || (total >= 0 && done != total)) {
-                        throw IOException("Incomplete Debian archive ($done of $total bytes)")
-                    }
-                    report(Phase.Downloading(done, if (total > 0) total else done))
+            synchronized(downloadLock) { canPause = true }
+            repeat(2) {
+                try {
+                    if (cachedBytes() < ARCHIVE_BYTES) transfer(url, report)
+                    reportVerification(report)
+                    if (!verifiedArchive()) throw RestartTransfer("Debian archive did not match the pinned Git blob")
                     return
+                } catch (e: DownloadPaused) {
+                    throw e
+                } catch (e: RestartTransfer) {
+                    checkPause()
+                    lastError = e
+                    discardArchive()
+                    synchronized(downloadLock) { canPause = true }
+                } catch (e: IOException) {
+                    // A canceled socket is a pause, not a mirror failure.
+                    checkPause()
+                    lastError = e
+                    // Keep a good prefix after transient network errors. The next attempt
+                    // may use Range; the full immutable asset is still verified at the end.
                 }
-            } catch (e: Exception) {
-                lastError = e
-                dest.delete()
             }
         }
         throw IOException("Download failed: ${lastError?.message ?: "no mirror reachable"}")
+    }
+
+    private fun transfer(url: String, report: (Phase) -> Unit) {
+        val offset = cachedBytes()
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "AndroidVPS/0.8")
+            .header("Accept-Encoding", "identity")
+            .apply { if (offset > 0) header("Range", "bytes=$offset-") }
+            .build()
+        report(Phase.Downloading(offset, ARCHIVE_BYTES))
+        val call = requestCall(request)
+        try {
+            call.execute().use { response ->
+                val body = response.body ?: throw IOException("Empty response")
+                val encoding = response.header("Content-Encoding")
+                if (encoding != null && !encoding.equals("identity", ignoreCase = true)) {
+                    throw RestartTransfer("Debian download used unexpected content encoding")
+                }
+                val start = when (response.code) {
+                    200 -> 0L // Mirror ignored Range: replace the prefix, never append.
+                    206 -> {
+                        val expected = "bytes $offset-${ARCHIVE_BYTES - 1}/$ARCHIVE_BYTES"
+                        if (offset == 0L || response.header("Content-Range") != expected) {
+                            throw RestartTransfer("Mirror returned an invalid Debian byte range")
+                        }
+                        offset
+                    }
+                    416 -> throw RestartTransfer("Mirror refused the saved Debian byte range")
+                    else -> throw IOException("HTTP ${response.code}")
+                }
+                val length = body.contentLength()
+                if (length >= 0 && length != ARCHIVE_BYTES - start) {
+                    throw RestartTransfer("Mirror returned an unexpected Debian archive length")
+                }
+                checkPause()
+                if (start == 0L && offset > 0L) report(Phase.Downloading(0, ARCHIVE_BYTES))
+                body.byteStream().use { input ->
+                    FileOutputStream(archive, start > 0L).use { out ->
+                        val buffer = ByteArray(256 * 1024)
+                        var done = start
+                        var lastReport = done
+                        while (true) {
+                            checkPause()
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            if (n.toLong() > ARCHIVE_BYTES - done) {
+                                throw RestartTransfer("Mirror sent excess Debian archive data")
+                            }
+                            out.write(buffer, 0, n)
+                            done += n
+                            if (done - lastReport > 1_500_000) {
+                                lastReport = done
+                                report(Phase.Downloading(done, ARCHIVE_BYTES))
+                            }
+                        }
+                        if (done != ARCHIVE_BYTES) throw IOException("Incomplete Debian archive ($done of $ARCHIVE_BYTES bytes)")
+                        report(Phase.Downloading(done, ARCHIVE_BYTES))
+                    }
+                }
+            }
+        } finally {
+            synchronized(downloadLock) {
+                if (activeCall === call) activeCall = null
+            }
+        }
+    }
+
+    private fun verifiedArchive(): Boolean {
+        if (archive.length() != ARCHIVE_BYTES) return false
+        val digest = MessageDigest.getInstance("SHA-1")
+        // Git's blob ID is SHA-1 of the typed length header plus all raw file bytes.
+        digest.update("blob $ARCHIVE_BYTES\u0000".toByteArray(Charsets.US_ASCII))
+        archive.inputStream().buffered().use { input ->
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        val hex = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return hex == ARCHIVE_BLOB
     }
 
     private fun unpack(archive: File, report: (Phase) -> Unit) {
@@ -224,13 +347,16 @@ class Rootfs(private val ctx: Context, private val paths: Paths) {
 
     companion object {
         private const val MANAGED_DNS = "# Managed by AndroidVPS"
-        private const val MIN_ARCHIVE = 20_000_000L
         private const val MIN_FREE = 900L * 1024 * 1024
 
-        /** AnLinux's proot-ready Debian 12 (bookworm) arm64 rootfs. */
+        // Immutable AnLinux Debian 12 arm64 snapshot and its Git tree metadata.
+        private const val SOURCE_COMMIT = "4d6d1b61da3ab4da3140514c74c42d86a265698e"
+        private const val ARCHIVE_BLOB = "9c6db5fa873597dfe92b8e8a6814292d45df9509"
+        private const val ARCHIVE_BYTES = 77_966_184L
+        private const val ASSET = "Rootfs/Debian/arm64/debian-rootfs-arm64.tar.xz"
         private val URLS = listOf(
-            "https://raw.githubusercontent.com/EXALAB/Anlinux-Resources/master/Rootfs/Debian/arm64/debian-rootfs-arm64.tar.xz",
-            "https://github.com/EXALAB/Anlinux-Resources/raw/master/Rootfs/Debian/arm64/debian-rootfs-arm64.tar.xz",
+            "https://raw.githubusercontent.com/EXALAB/Anlinux-Resources/$SOURCE_COMMIT/$ASSET",
+            "https://github.com/EXALAB/Anlinux-Resources/raw/$SOURCE_COMMIT/$ASSET",
         )
     }
 }

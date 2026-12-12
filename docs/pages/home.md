@@ -16,3 +16,5 @@
 - **Activity** menampilkan kejadian terbaru. Jika instalasi berhenti, cek pesan terakhir dan ruang kosong.
 - Jika alamat lokal gagal dari laptop, tes dari HP dulu, lalu pastikan laptop berada di jaringan yang sama.
 - Jika layanan mati saat layar terkunci, cek pengaturan baterai di [Settings](settings.md).
+
+Untuk pindah aplikasi saat setup atau menjeda unduhan, lihat [instalasi latar belakang](../debian-download.md).

@@ -6,14 +6,20 @@ import android.system.OsConstants
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.karuhundeveloper.androidvps.service.ServerService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -48,6 +54,7 @@ data class ServerState(
     val tokenSet: Boolean = false,
     val localIp: String? = null,
     val webServer: String = "nginx",
+    val ports: Map<ServicePort, Int> = ServicePort.entries.associateWith { it.defaultPort },
     val sshEnabled: Boolean = false,
     val sshPort: Int = 2222,
     val sshPasswordAuth: Boolean = false,
@@ -59,7 +66,9 @@ data class ServerState(
     val mcpEndpoint: String? = null,
     val mcpError: String? = null,
     val error: String? = null,
-)
+) {
+    val webPort: Int get() = ports.getValue(ServicePort.WEB)
+}
 
 private data class ServiceDef(
     val id: String,
@@ -93,11 +102,15 @@ class ServerController(private val ctx: Context) {
         )
     }
 
-    val runtimes = RuntimeManager(ctx, paths, proot, rootfs)
-    val projects = ProjectManager(ctx, paths, proot, runtimes, rootfs)
+    val runtimes = RuntimeManager(ctx, paths, proot, rootfs) {
+        mapOf("AVPS_WEB_PORT" to settings.webPort.toString(), "AVPS_POSTGRES_PORT" to settings.postgresPort.toString())
+    }
+    val projects = ProjectManager(ctx, paths, proot, runtimes, rootfs) {
+        ServicePort.entries.map(settings::port).toSet()
+    }
     val schedules = ScheduleManager(paths, proot, rootfs)
-    val databases = DatabaseManager(ctx, paths, proot)
-    val backups = BackupManager(paths, proot, projects, rootfs)
+    val databases = DatabaseManager(ctx, paths, proot) { settings.mariaPort }
+    val backups = BackupManager(paths, proot, projects, rootfs) { settings.postgresPort }
     val tunnels = TunnelManager(ctx, paths, secrets)
     val health = HealthMonitor(projects)
     val metrics = MetricsSampler(paths) { serverRootPids() }
@@ -105,16 +118,52 @@ class ServerController(private val ctx: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val runners = LinkedHashMap<String, Runner>()
+    private val portChanges = Mutex()
     private var stackJob: Job? = null
     private var rootfsJob: Job? = null
+    private var terminalBackgroundJob: Job? = null
+    private val _terminalInBackground = MutableStateFlow(false)
+    val terminalInBackground: StateFlow<Boolean> = _terminalInBackground.asStateFlow()
+
+    fun keepTerminalInBackground(enabled: Boolean): String? {
+        if (!enabled) {
+            terminalBackgroundJob?.cancel()
+            return null
+        }
+        if (!terminal.running.value) return "Start the Debian shell first."
+        if (terminalBackgroundJob?.isActive == true) return null
+        val work = try {
+            ServerService.acquireWork(ctx, "Keeping the Debian terminal running…")
+        } catch (e: Exception) {
+            return e.message ?: "Open the app and retry."
+        }
+        // Enter the try/finally even if the caller turns the option off immediately.
+        terminalBackgroundJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                work.awaitForeground()
+                _terminalInBackground.value = true
+                terminal.running.first { !it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logActivity(e.message ?: "Could not keep the terminal running.")
+            } finally {
+                _terminalInBackground.value = false
+                work.close()
+            }
+        }
+        return null
+    }
+
 
     private val _state = MutableStateFlow(
         ServerState(
-            phase = if (rootfs.installed) Rootfs.Phase.Ready else Rootfs.Phase.Absent,
+            phase = rootfs.initialPhase(),
             stackInstalled = stackInstalled(),
             tokenSet = token().isNotBlank(),
             localIp = localIp(),
             webServer = settings.webServer,
+            ports = ServicePort.entries.associateWith(settings::port),
             sshEnabled = settings.sshEnabled,
             sshPort = settings.sshPort,
             sshPasswordAuth = settings.sshPasswordAuth,
@@ -247,14 +296,78 @@ class ServerController(private val ctx: Context) {
         }
     }
 
-    fun setSshPort(port: Int) {
-        val safe = port.coerceIn(1024, 65535)
-        settings.sshPort = safe
-        _state.update { it.copy(sshPort = safe) }
-        reconcile()
-        if (settings.sshEnabled && _state.value.running) {
-            runners["ssh"]?.stop()
-            startService("ssh")
+    suspend fun changePort(service: ServicePort, port: Int): String? = withContext(Dispatchers.IO) {
+        portChanges.withLock {
+            val old = settings.port(service)
+            if (old == port) return@withLock null
+            if (port !in 1024..65535) return@withLock "Enter a port from 1024 to 65535."
+            if (port == ServicePort.CADDY_ADMIN) return@withLock "Port 2019 is reserved for Caddy's local admin API."
+            ServicePort.entries.firstOrNull { it != service && settings.port(it) == port }?.let {
+                return@withLock "Port $port is assigned to ${it.title}."
+            }
+            projects.state.value.firstOrNull { it.urlPort == port }?.let {
+                return@withLock "Port $port is assigned to project ${it.name}."
+            }
+            if (_state.value.installing || _state.value.stackInstalling || runtimes.busy.value != null) {
+                return@withLock "Wait for the active installation to finish."
+            }
+            val ids = when (service) {
+                ServicePort.WEB -> listOf("nginx", "caddy")
+                ServicePort.NODE -> listOf("node")
+                ServicePort.MARIADB -> listOf("mariadb")
+                ServicePort.POSTGRES -> listOf("postgres")
+                ServicePort.SSH -> listOf("ssh")
+                ServicePort.MCP -> emptyList()
+            }
+            if (ids.any { runners[it]?.active() == true }) {
+                return@withLock "Stop ${service.title} in Processes before changing its port."
+            }
+            if (service == ServicePort.MCP && mcp.running.value) {
+                return@withLock "Disable MCP in Settings before changing its port."
+            }
+            if (service == ServicePort.MARIADB && databases.state.value.busy) {
+                return@withLock "Wait for the MariaDB operation to finish."
+            }
+            if ((service == ServicePort.MARIADB || service == ServicePort.POSTGRES) && backups.busy) {
+                return@withLock "Wait for the database backup or restore to finish."
+            }
+            if (!ServicePortFiles.available(port)) {
+                return@withLock "Port $port is occupied or unavailable on this phone."
+            }
+            try {
+                ServicePortFiles.apply(paths.rootfs, service, old, port) {
+                    if (service == ServicePort.WEB && rootfs.installed) {
+                        val configCheck = when {
+                            settings.webServer == "caddy" && File(paths.rootfs, "usr/local/bin/caddy").exists() ->
+                                listOf("/usr/local/bin/caddy", "validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile")
+                            File(paths.rootfs, "usr/sbin/nginx").exists() ->
+                                listOf("/usr/sbin/nginx", "-t")
+                            else -> null
+                        }
+                        if (configCheck != null) {
+                            val code = proot.run(configCheck) { logActivity(it.take(160)) }
+                            check(code == 0) { "Web config did not pass validation. The previous port was kept." }
+                        }
+                    }
+                    if (!settings.setPort(service, port)) {
+                        settings.setPort(service, old)
+                        error("Could not save the port setting.")
+                    }
+                }
+                _state.update {
+                    it.copy(
+                        ports = ServicePort.entries.associateWith(settings::port),
+                        sshPort = settings.sshPort,
+                        mcpPort = settings.mcpPort,
+                    )
+                }
+                reconcile()
+                if (service == ServicePort.MARIADB) databases.syncPort()
+                logActivity("${service.title} port: $old → $port")
+                null
+            } catch (e: Exception) {
+                e.message ?: "Could not change the service port."
+            }
         }
     }
 
@@ -282,14 +395,6 @@ class ServerController(private val ctx: Context) {
             stopMcp()
             logActivity("MCP server disabled")
         }
-    }
-
-    fun setMcpPort(port: Int) {
-        val safe = port.coerceIn(1024, 65535)
-        if (safe == settings.mcpPort) return
-        settings.mcpPort = safe
-        _state.update { it.copy(mcpPort = safe) }
-        if (settings.mcpEnabled) startMcp()
     }
 
     fun setMcpAllowLan(enabled: Boolean) {
@@ -324,11 +429,17 @@ class ServerController(private val ctx: Context) {
 
     fun installRootfs() {
         if (rootfsJob?.isActive == true || _state.value.installing) return
+        val work = startProtectedWork("Installing Debian…") ?: return
+        _state.update { it.copy(installing = true, error = null) }
         rootfsJob = scope.launch {
-            _state.update { it.copy(installing = true, error = null) }
             logActivity("Installing Debian…")
             try {
-                rootfs.install { phase -> _state.update { it.copy(phase = phase) } }
+                work.awaitForeground()
+                val ready = rootfs.install { phase -> _state.update { it.copy(phase = phase) } }
+                if (!ready) {
+                    logActivity("Debian download paused")
+                    return@launch
+                }
                 _state.update {
                     it.copy(
                         phase = Rootfs.Phase.Ready,
@@ -350,24 +461,51 @@ class ServerController(private val ctx: Context) {
                     )
                 }
                 logActivity("Install failed: ${e.message}")
+                if (e is CancellationException) throw e
+            } finally {
+                _state.update { it.copy(installing = false) }
+                work.close()
             }
         }
     }
 
+    fun pauseRootfs() {
+        rootfs.pauseDownload()
+    }
+
+    private fun startProtectedWork(label: String, packageWork: Boolean = false): ServerService.WorkLease? =
+        try {
+            ServerService.acquireWork(ctx, label, packageWork)
+        } catch (e: Exception) {
+            val reason = "Cannot start background protection: ${e.message ?: "open AndroidVPS and retry"}"
+            _state.update { it.copy(error = reason) }
+            logActivity(reason)
+            null
+        }
+
     fun installStack(withMariaDb: Boolean) {
-        if (stackJob?.isActive == true || !rootfs.installed) return
+        if (stackJob?.isActive == true || _state.value.installing || !rootfs.installed) return
+        val work = startProtectedWork("Installing the Debian stack…", packageWork = true) ?: return
+        _state.update { it.copy(stackInstalling = true, installLog = emptyList(), error = null) }
         stackJob = scope.launch {
-            _state.update { it.copy(stackInstalling = true, installLog = emptyList(), error = null) }
             logActivity("Installing stack…")
             try {
+                work.awaitForeground()
                 val script = File(paths.scripts, "install-stack.sh")
                 ctx.assets.open("scripts/install-stack.sh").use { input ->
                     script.outputStream().use { input.copyTo(it) }
                 }
                 script.setExecutable(true)
+                ctx.assets.open("scripts/runtime.sh").use { input ->
+                    File(paths.scripts, "runtime.sh").outputStream().use { input.copyTo(it) }
+                }
                 val rc = proot.run(
                     listOf("/bin/sh", "/mnt/shared/scripts/install-stack.sh"),
-                    mapOf("AVPS_MARIADB" to if (withMariaDb) "1" else "0"),
+                    mapOf(
+                        "AVPS_MARIADB" to if (withMariaDb) "1" else "0",
+                        "AVPS_WEB_PORT" to settings.webPort.toString(),
+                        "AVPS_NODE_PORT" to settings.nodePort.toString(),
+                    ),
                 ) { line -> appendInstall(line) }
                 flushInstall()
                 if (rc == 0) {
@@ -389,8 +527,20 @@ class ServerController(private val ctx: Context) {
                 appendInstall("Installer failed: ${e.message}")
                 _state.update { it.copy(stackInstalling = false) }
                 logActivity("Stack install failed: ${e.message}")
+                if (e is CancellationException) throw e
+            } finally {
+                _state.update { it.copy(stackInstalling = false) }
+                work.close()
             }
         }
+    }
+
+    fun repairMariaDbLogin(): String? {
+        if (runners["mariadb"]?.active() == true) return "Stop MariaDB before repairing its app login."
+        if (runtimes.busy.value != null) return "Wait for the active runtime operation."
+        if (databases.adminConfigured()) return "The existing MariaDB app login was left unchanged."
+        runtimes.repairMariaDbLogin()
+        return null
     }
 
     fun startAll() {
@@ -416,9 +566,15 @@ class ServerController(private val ctx: Context) {
     }
 
     fun startService(id: String) {
+        if (!rootfs.installed) return
         if (!_state.value.running) {
-            startAll()
-            return
+            rootfs.refresh()
+            prepareRuntime()
+            schedules.writeCronFiles()
+            projects.ensureConfigs()
+            reconcile()
+            _state.update { it.copy(running = true, localIp = localIp(), error = null) }
+            ServerService.start(ctx)
         }
         val def = buildDefs().firstOrNull { it.id == id } ?: return
         runner(def).start()
@@ -429,7 +585,12 @@ class ServerController(private val ctx: Context) {
     }
 
     fun reset() {
+        if (_state.value.installing || _state.value.stackInstalling || runtimes.busy.value != null) {
+            _state.update { it.copy(error = "Wait for the current Debian or package operation before removing Debian.") }
+            return
+        }
         stopAll()
+        terminal.close()
         projects.clear()
         runners.clear()
         val job = scope.launch {
@@ -437,10 +598,13 @@ class ServerController(private val ctx: Context) {
             runCatching {
                 ProcessBuilder("/system/bin/rm", "-rf", "--", paths.rootfs.path).start().waitFor()
             }
-            runCatching { File(paths.tmp, "debian-arm64.tar.xz").delete() }
+            runCatching { rootfs.clearDownload() }
             _state.update {
                 ServerState(
                     phase = Rootfs.Phase.Absent,
+                    ports = ServicePort.entries.associateWith(settings::port),
+                    sshPort = settings.sshPort,
+                    mcpPort = settings.mcpPort,
                     tokenSet = token().isNotBlank(),
                     localIp = localIp(),
                     activity = listOf("Root filesystem removed."),
@@ -654,11 +818,11 @@ class ServerController(private val ctx: Context) {
         val caddyInstalled = File(paths.rootfs, "usr/local/bin/caddy").exists()
         if (settings.webServer == "caddy" && caddyInstalled) {
             defs += ServiceDef(
-                "caddy", "Caddy", "Web server · port 8080", 8080,
+                "caddy", "Caddy", "Web server · port ${settings.webPort}", settings.webPort,
                 listOf("/usr/local/bin/caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"),
             )
         } else if (File(paths.rootfs, "usr/sbin/nginx").exists()) {
-            defs += ServiceDef("nginx", "nginx", "Web server · port 8080", 8080, listOf("/usr/sbin/nginx", "-g", "daemon off;"))
+            defs += ServiceDef("nginx", "nginx", "Web server · port ${settings.webPort}", settings.webPort, listOf("/usr/sbin/nginx", "-g", "daemon off;"))
         }
         val phpVersion = runtimes.defaultVersion(RuntimeKind.PHP)
         val phpBin = phpVersion
@@ -678,7 +842,8 @@ class ServerController(private val ctx: Context) {
                 File(paths.rootfs, "usr/local/bin/node").exists() -> "/usr/local/bin/node"
                 else -> "/usr/bin/node"
             }
-            defs += ServiceDef("node", "Node.js", "Demo app · port 3000", 3000, listOf(node, "/root/app/server.js"))
+            defs += ServiceDef("node", "Node.js", "Demo app · port ${settings.nodePort}", settings.nodePort,
+                listOf(node, "/root/app/server.js"), env = mapOf("PORT" to settings.nodePort.toString()))
         }
         val projectList = projects.state.value
         for (project in projectList.filter { it.enabled && it.hasProcess }) {
@@ -701,13 +866,13 @@ class ServerController(private val ctx: Context) {
         }
         if (File(paths.rootfs, "usr/sbin/mariadbd").exists()) {
             defs += ServiceDef(
-                "mariadb", "MariaDB", "SQL · port 3306", 3306,
+                "mariadb", "MariaDB", "SQL · port ${settings.mariaPort} · loopback", settings.mariaPort,
                 listOf(
                     "/usr/sbin/mariadbd",
                     "--user=root",
                     "--datadir=/var/lib/mysql",
                     "--socket=/run/mysqld/mysqld.sock",
-                    "--port=3306",
+                    "--port=${settings.mariaPort}",
                     "--bind-address=127.0.0.1",
                     "--innodb-use-native-aio=0",
                 ),
@@ -724,12 +889,13 @@ class ServerController(private val ctx: Context) {
             // the postgres user; proot's --sysvipc extension supplies the shared memory and
             // semaphores PostgreSQL expects on Android.
             defs += ServiceDef(
-                "postgres", "PostgreSQL", "SQL · port 5432", 5432,
+                "postgres", "PostgreSQL", "SQL · port ${settings.postgresPort} · loopback", settings.postgresPort,
                 listOf(
                     "/usr/bin/setpriv",
                     "--reuid=postgres", "--regid=postgres", "--init-groups",
                     "/usr/lib/postgresql/$pgVersion/bin/postgres",
                     "-D", "/var/lib/postgresql/$pgVersion/main",
+                    "-p", settings.postgresPort.toString(), "-h", "127.0.0.1",
                 ),
                 workdir = "/var/lib/postgresql",
             )
@@ -820,7 +986,7 @@ class ServerController(private val ctx: Context) {
         private var job: Job? = null
         @Volatile private var process: Process? = null
         @Volatile private var stopping = false
-        private var runId = 0
+        @Volatile private var runId = 0
         private val logs = ArrayDeque<String>()
 
         fun start() {
@@ -834,19 +1000,23 @@ class ServerController(private val ctx: Context) {
                     set(SvcStatus.STARTING, "starting")
                     val startedAt = System.currentTimeMillis()
                     try {
+                        val launchPort = def.port
+                        if (launchPort != null && !ServicePortFiles.available(launchPort)) {
+                            val message = "Port $launchPort is occupied or unavailable. Stop the other listener or edit the port."
+                            append(message)
+                            set(SvcStatus.ERROR, message)
+                            break
+                        }
                         val p = if (def.direct) {
                             ProcessBuilder(def.argv).redirectErrorStream(true).start()
                         } else {
                             proot.start(def.argv, def.env, def.workdir)
                         }
-                        if (stopping) {
+                        if (stopping || runId != myRun || !isActive) {
                             Proc.killTree(p)
-                            process = null
                             break
                         }
                         process = p
-                        failures = 0
-                        backoff = 1000
                         set(SvcStatus.RUNNING, null)
                         p.inputStream.bufferedReader().useLines { lines ->
                             lines.forEach { line ->
@@ -855,8 +1025,8 @@ class ServerController(private val ctx: Context) {
                             }
                         }
                         val code = p.waitFor()
+                        if (stopping || runId != myRun || !isActive) break
                         process = null
-                        if (stopping) break
                         if (System.currentTimeMillis() - startedAt > 15_000) {
                             failures = 0
                             backoff = 1000
@@ -869,8 +1039,8 @@ class ServerController(private val ctx: Context) {
                             break
                         }
                     } catch (e: Exception) {
+                        if (stopping || runId != myRun || !isActive) break
                         process = null
-                        if (stopping) break
                         failures++
                         set(SvcStatus.ERROR, e.message ?: "failed to start")
                         logActivity("${def.label} failed: ${e.message}")
@@ -879,12 +1049,15 @@ class ServerController(private val ctx: Context) {
                     delay(backoff)
                     backoff = (backoff * 2).coerceAtMost(30_000)
                 }
-                process = null
-                if (runId == myRun) set(SvcStatus.STOPPED, null)
+                if (runId == myRun) {
+                    process = null
+                    if (stopping) set(SvcStatus.STOPPED, null)
+                }
             }
         }
 
         fun pid(): Int? = process?.let { Proc.pidOf(it) }
+        fun active(): Boolean = job?.isActive == true
 
         fun stop() {
             stopping = true

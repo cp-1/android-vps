@@ -29,8 +29,10 @@ class BackupManager(
     private val proot: Proot,
     private val projects: ProjectManager,
     private val rootfs: Rootfs,
+    private val postgresPort: () -> Int = { ServicePort.POSTGRES.defaultPort },
 ) {
     private val operations = Mutex()
+    val busy: Boolean get() = operations.isLocked
     private val backupDir = File(paths.rootfs, "root/.avps/backups")
 
     /** Creates a backup inside Debian and returns the host-side file. */
@@ -84,7 +86,7 @@ class BackupManager(
               done < "${'$'}S/maria.list"
             fi
             if [ "$includeDatabases" = true ] && [ -f /root/.avps/postgres.cnf ]; then
-              export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=avps PGPASSFILE=/root/.pgpass
+              export PGHOST=127.0.0.1 PGPORT=${postgresPort()} PGUSER=avps PGPASSFILE=/root/.pgpass
               command -v pg_dump >/dev/null || fail 'PostgreSQL is configured but pg_dump is missing.'
               psql -X -w -At -v ON_ERROR_STOP=1 -d postgres \
                 -c "SELECT CASE WHEN datname ~ '^[A-Za-z_][A-Za-z0-9_]*${'$'}' THEN datname ELSE '-' END FROM pg_database WHERE NOT datistemplate AND datallowconn ORDER BY datname" \
@@ -250,7 +252,7 @@ class BackupManager(
                   [ -f "${'$'}f" ] && [ ! -L "${'$'}f" ] && valid_db "${'$'}db" || fail 'Invalid PostgreSQL dump entry.'
                   [ -f /root/.avps/postgres.cnf ] && command -v pg_restore >/dev/null \
                     || fail 'Install and start PostgreSQL before restoring its dumps.'
-                  export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=avps PGPASSFILE=/root/.pgpass
+                  export PGHOST=127.0.0.1 PGPORT=${postgresPort()} PGUSER=avps PGPASSFILE=/root/.pgpass
                   psql -X -w -At -v ON_ERROR_STOP=1 -d postgres -c 'SELECT 1' >/dev/null \
                     || fail 'Start PostgreSQL before restoring its dumps.'
                   pg_restore --list "${'$'}f" >/dev/null || fail "Unreadable PostgreSQL dump: ${'$'}db"

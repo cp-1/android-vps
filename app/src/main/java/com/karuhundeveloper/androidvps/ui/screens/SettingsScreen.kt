@@ -74,6 +74,7 @@ import com.karuhundeveloper.androidvps.core.Rootfs
 import com.karuhundeveloper.androidvps.core.RuntimeKind
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
+import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.Updater
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.ScreenTitle
@@ -124,6 +125,9 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
     val caddyInstalled = runtimes.any { it.kind == RuntimeKind.CADDY }
     var portText by remember(state.sshPort) { mutableStateOf(state.sshPort.toString()) }
     var mcpPortText by remember(state.mcpPort) { mutableStateOf(state.mcpPort.toString()) }
+    var sshPortError by remember { mutableStateOf<String?>(null) }
+    var mcpPortError by remember { mutableStateOf<String?>(null) }
+    var savingPort by remember { mutableStateOf(false) }
     var manifestMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -361,6 +365,8 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                     SettingsIndex { pageKey = it.name }
                 } else {
                     ScreenTitle(page.title, page.description)
+                    if (page == SettingsPage.SSH) sshPortError?.let { Text(it, color = Danger) }
+                    if (page == SettingsPage.MCP) mcpPortError?.let { Text(it, color = Danger) }
                 }
                 when (page) {
                     null -> Unit
@@ -433,7 +439,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 Column(Modifier.weight(1f)) {
                                     Text("Local address", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
-                                        state.localIp?.let { "http://$it:8080" } ?: "Not connected to Wi-Fi",
+                                        state.localIp?.let { "http://$it:${state.webPort}" } ?: "Not connected to Wi-Fi",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = TextSecondary,
                                     )
@@ -610,8 +616,16 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                         color = TextSecondary,
                                     )
                                     TextButton(
-                                        onClick = { portText.toIntOrNull()?.let(controller::setSshPort) },
-                                        enabled = (portText.toIntOrNull() ?: 0) in 1024..65535 &&
+                                        onClick = {
+                                            portText.toIntOrNull()?.let { port ->
+                                                savingPort = true
+                                                scope.launch {
+                                                    try { sshPortError = controller.changePort(ServicePort.SSH, port) }
+                                                    finally { savingPort = false }
+                                                }
+                                            }
+                                        },
+                                        enabled = !savingPort && (portText.toIntOrNull() ?: 0) in 1024..65535 &&
                                             portText.toIntOrNull() != state.sshPort,
                                     ) {
                                         Text("Apply", color = Accent)
@@ -699,8 +713,16 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                         color = TextSecondary,
                                     )
                                     TextButton(
-                                        onClick = { mcpPortText.toIntOrNull()?.let(controller::setMcpPort) },
-                                        enabled = (mcpPortText.toIntOrNull() ?: 0) in 1024..65535 &&
+                                        onClick = {
+                                            mcpPortText.toIntOrNull()?.let { port ->
+                                                savingPort = true
+                                                scope.launch {
+                                                    try { mcpPortError = controller.changePort(ServicePort.MCP, port) }
+                                                    finally { savingPort = false }
+                                                }
+                                            }
+                                        },
+                                        enabled = !savingPort && (mcpPortText.toIntOrNull() ?: 0) in 1024..65535 &&
                                             mcpPortText.toIntOrNull() != state.mcpPort,
                                     ) {
                                         Text("Apply", color = Accent)
@@ -765,7 +787,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                 Column(Modifier.weight(1f)) {
                                     Text("nginx", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
-                                        "Installed with the stack. Listens on port 8080.",
+                                        "Installed with the stack. Listens on port ${state.webPort}.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = TextSecondary,
                                     )
@@ -785,7 +807,7 @@ fun SettingsScreen(state: ServerState, controller: ServerController, allowBack: 
                                     Text("Caddy", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
                                         if (caddyInstalled) {
-                                            "Installed. Uses /etc/caddy/Caddyfile and port 8080."
+                                            "Installed. Uses /etc/caddy/Caddyfile and port ${state.webPort}."
                                         } else {
                                             "Install Caddy from Services → Runtimes to use it."
                                         },

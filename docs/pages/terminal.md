@@ -17,3 +17,6 @@
 
 Proyek internal ada di /root/projects; proyek penyimpanan bersama muncul di /mnt/projects.
 Jangan bagikan transkrip yang berisi token atau rahasia. Lihat [panduan terminal teknis](../terminal.md).
+
+Untuk perintah lama atau APT manual, aktifkan **⋮ → Keep shell in background** sebelum pindah aplikasi.
+Lihat [batas instalasi latar belakang](../debian-download.md).

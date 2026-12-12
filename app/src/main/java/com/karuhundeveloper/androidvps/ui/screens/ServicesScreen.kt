@@ -56,6 +56,7 @@ import com.karuhundeveloper.androidvps.core.RuntimeKind
 import com.karuhundeveloper.androidvps.core.RuntimeUi
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
+import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.SvcStatus
 import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.EmptyHint
@@ -136,20 +137,24 @@ private fun SegmentedRow(labels: List<String>, selected: Int, onSelect: (Int) ->
 @Composable
 private fun ServicesList(state: ServerState, controller: ServerController) {
     var expanded by remember { mutableStateOf<String?>(null) }
-
-    if (state.services.isEmpty()) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            Panel {
-                EmptyHint("No services installed. Install the stack from Home.")
-            }
-        }
-        return
-    }
+    var showPorts by remember { mutableStateOf(false) }
+    var editPort by remember { mutableStateOf<ServicePort?>(null) }
+    var projectId by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            Panel {
+                Text("Service ports", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                Text("Change local listeners without reinstalling a service.", color = TextSecondary)
+                TextButton(onClick = { showPorts = true }) { Text("Manage ports") }
+            }
+        }
+        if (state.services.isEmpty()) {
+            item { Panel { EmptyHint("No services installed. Install the stack from Home.") } }
+        }
         items(state.services, key = { it.id }) { service ->
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -222,13 +227,68 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                     }
                 }
 
+                val managedPort = when (service.id) {
+                    "nginx", "caddy" -> ServicePort.WEB
+                    "node" -> ServicePort.NODE
+                    "mariadb" -> ServicePort.MARIADB
+                    "postgres" -> ServicePort.POSTGRES
+                    "ssh" -> ServicePort.SSH
+                    else -> null
+                }
+                if (managedPort != null || (service.port != null && service.id.startsWith("project:"))) {
+                    TextButton(onClick = {
+                        if (managedPort != null) editPort = managedPort
+                        else projectId = service.id.removePrefix("project:")
+                    }) { Text("Edit port") }
+                }
                 if (expanded == service.id) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(8.dp))
                     Divider()
-                    Spacer(Modifier.height(12.dp))
-                    LogText(service.logs.takeLast(40), maxLines = 40)
+                    Spacer(Modifier.height(8.dp))
+                    val problem = service.logs.lastOrNull {
+                        it.contains("[ERROR]", ignoreCase = true) ||
+                            it.contains("address already in use", ignoreCase = true) ||
+                            it.contains("[emerg]", ignoreCase = true)
+                    }
+                    if (service.status == SvcStatus.ERROR && problem != null) {
+                        Text(problem, style = MaterialTheme.typography.bodySmall, color = Danger)
+                    }
+                    LogText(service.logs.takeLast(16), maxLines = 16)
                 }
             }
+        }
+    }
+    if (showPorts) {
+        ServicePortsDialog(state, onDismiss = { showPorts = false }, onEdit = {
+            showPorts = false
+            editPort = it
+        })
+    }
+    editPort?.let { port ->
+        EditListenerDialog(
+            title = port.title,
+            current = state.ports.getValue(port),
+            note = when (port) {
+                ServicePort.MCP -> "Disable MCP in Settings first if it is running. Enable it again after saving."
+                ServicePort.MARIADB, ServicePort.POSTGRES ->
+                    "Finish active work, stop the database, save the port, then start it. Local only. Update application connection settings as needed."
+                else -> "Stop the affected service, save the port, then start it. Update any external client or Tunnel route pointing to it."
+            },
+            onDismiss = { editPort = null },
+            onSave = { controller.changePort(port, it) },
+        )
+    }
+    projectId?.let { id ->
+        controller.projects.find(id)?.let { project ->
+            EditListenerDialog(
+                title = project.name,
+                current = project.port,
+                note = "The new port is also saved to Projects. Update any client or Tunnel route using the old port.",
+                onDismiss = { projectId = null },
+                onSave = { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    controller.projects.changePort(id, it)
+                } },
+            )
         }
     }
 }

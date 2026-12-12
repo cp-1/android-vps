@@ -407,7 +407,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     if (tunnel.routes.isEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            "No routes yet. Add app.example.com → 8080 to publish a project.",
+                            "No routes yet. Add app.example.com → ${state.webPort} to publish the default website.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary,
                         )
@@ -466,7 +466,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
         AddRouteDialog(
             controller = controller,
             defaultPort = controller.projects.state.value.firstOrNull { it.enabled && it.urlPort != null }?.port
-                ?: 8080,
+                ?: state.webPort,
             onDismiss = { showAddRoute = false },
         )
     }

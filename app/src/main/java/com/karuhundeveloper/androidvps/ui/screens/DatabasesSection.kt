@@ -47,6 +47,7 @@ import com.karuhundeveloper.androidvps.core.MariaDbPoint
 import com.karuhundeveloper.androidvps.core.MariaDbPreview
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
+import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.SvcStatus
 import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.Panel
@@ -71,6 +72,11 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
     val databases by controller.databases.state.collectAsStateWithLifecycle()
     val mariadb = state.services.firstOrNull { it.id == "mariadb" }
     var showDialog by remember { mutableStateOf(false) }
+    var editPort by remember { mutableStateOf(false) }
+    var repairError by remember { mutableStateOf<String?>(null) }
+    val runtimeBusy by controller.runtimes.busy.collectAsStateWithLifecycle()
+    val runtimeLog by controller.runtimes.log.collectAsStateWithLifecycle()
+    val tcpPort = state.ports.getValue(ServicePort.MARIADB)
 
     LaunchedEffect(mariadb?.status) {
         controller.databases.refresh()
@@ -85,7 +91,7 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
                     when {
                         !databases.installed -> "Install MariaDB from Services → Runtimes."
                         mariadb?.status == SvcStatus.RUNNING ->
-                            "Listening on 127.0.0.1:3306. Databases are not exposed by the tunnel."
+                            "Listening on 127.0.0.1:$tcpPort. Databases are not exposed by the tunnel."
                         else -> "Installed but not running. Start it in Services → Processes."
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -97,21 +103,49 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = { showDialog = true },
-            enabled = databases.installed && mariadb?.status == SvcStatus.RUNNING,
+            enabled = databases.installed && databases.configured && mariadb?.status == SvcStatus.RUNNING,
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
         ) {
             Text("Manage databases")
         }
+        if (databases.installed) {
+            TextButton(onClick = { editPort = true }) { Text("Edit MariaDB port") }
+        }
+        if (databases.installed && !databases.configured) {
+            Text(
+                "The app login is missing. Stop MariaDB first, then repair the app login without removing the database.",
+                style = MaterialTheme.typography.bodySmall, color = TextSecondary,
+            )
+            TextButton(
+                onClick = { repairError = controller.repairMariaDbLogin() },
+                enabled = runtimeBusy == null && mariadb?.status != SvcStatus.RUNNING && mariadb?.status != SvcStatus.STARTING,
+            ) { Text("Repair app login") }
+            repairError?.let { Text(it, color = Danger) }
+            if (runtimeBusy == "mariadb:repair") {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else if (runtimeLog.lastOrNull()?.contains("MariaDB repair failed") == true) {
+                Text("Repair failed. See the Runtimes log for the reason.", color = Danger)
+            }
+        }
     }
 
+    if (editPort) {
+        EditListenerDialog(
+            title = "MariaDB",
+            current = tcpPort,
+            note = "Stop MariaDB, save the port, then start it again. Existing tables are unchanged.",
+            onDismiss = { editPort = false },
+            onSave = { controller.changePort(ServicePort.MARIADB, it) },
+        )
+    }
     if (showDialog) {
-        DatabaseDialog(controller) { showDialog = false }
+        DatabaseDialog(controller, tcpPort) { showDialog = false }
     }
 }
 
 @Composable
-private fun DatabaseDialog(controller: ServerController, onDismiss: () -> Unit) {
+private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss: () -> Unit) {
     val databases by controller.databases.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -139,7 +173,7 @@ private fun DatabaseDialog(controller: ServerController, onDismiss: () -> Unit) 
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    "Reachable from this phone at 127.0.0.1:3306. Port 3306 stays off the tunnel.",
+                    "Reachable from this phone at 127.0.0.1:$tcpPort. The database stays off the tunnel.",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                 )
@@ -219,7 +253,7 @@ private fun DatabaseDialog(controller: ServerController, onDismiss: () -> Unit) 
                             }
                             Spacer(Modifier.weight(1f))
                             TextButton(
-                                onClick = { copyText(context, "mysql://${user.ifBlank { "user" }}:$password@127.0.0.1:3306/${name.ifBlank { "db" }}") },
+                                onClick = { copyText(context, "mysql://${user.ifBlank { "user" }}:$password@127.0.0.1:$tcpPort/${name.ifBlank { "db" }}") },
                             ) {
                                 Text("Copy URL", color = TextSecondary)
                             }

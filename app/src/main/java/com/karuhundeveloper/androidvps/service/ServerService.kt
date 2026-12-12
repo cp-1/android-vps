@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import com.karuhundeveloper.androidvps.AndroidVpsApp
 import com.karuhundeveloper.androidvps.MainActivity
 import com.karuhundeveloper.androidvps.R
+import com.karuhundeveloper.androidvps.core.Rootfs
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.SvcStatus
@@ -25,7 +26,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Keeps the proot processes and the tunnel alive while the screen is off. */
 class ServerService : Service() {
@@ -34,12 +40,70 @@ class ServerService : Service() {
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 42
 
-        fun start(ctx: Context) {
-            ContextCompat.startForegroundService(ctx, Intent(ctx, ServerService::class.java))
+        private val lock = Any()
+        private val foreground = MutableStateFlow(false)
+        private val operations = MutableStateFlow<Map<Long, String>>(emptyMap())
+        private var nextKey = 0L
+        private var packageOwner: Long? = null
+        private var runningServer = false
+        private var startRequested = false
+
+        fun start(ctx: Context) = synchronized(lock) {
+            requestForegroundLocked(ctx)
+            runningServer = true
         }
 
-        fun stop(ctx: Context) {
+        fun stop(ctx: Context) = synchronized(lock) {
+            runningServer = false
+            stopWhenIdleLocked(ctx)
+        }
+
+        /** Acquire from a user-initiated action while its Activity is still visible. */
+        internal fun acquireWork(ctx: Context, label: String, packageWork: Boolean = false): WorkLease = synchronized(lock) {
+            check(!packageWork || packageOwner == null) { "Another package operation is still running." }
+            val app = ctx.applicationContext
+            val key = ++nextKey
+            if (packageWork) packageOwner = key
+            operations.value += key to label
+            try {
+                requestForegroundLocked(app)
+                WorkLease(app, key)
+            } catch (e: Exception) {
+                operations.value -= key
+                if (packageOwner == key) packageOwner = null
+                throw e
+            }
+        }
+
+        private fun requestForegroundLocked(ctx: Context) {
+            if (foreground.value || startRequested) return
+            ContextCompat.startForegroundService(ctx, Intent(ctx, ServerService::class.java))
+            startRequested = true
+        }
+
+        private fun stopWhenIdleLocked(ctx: Context) {
+            if (runningServer || operations.value.isNotEmpty()) return
+            foreground.value = false
+            startRequested = false
             ctx.stopService(Intent(ctx, ServerService::class.java))
+        }
+    }
+
+    internal class WorkLease(private val ctx: Context, private val key: Long) : AutoCloseable {
+        suspend fun awaitForeground() {
+            if (withTimeoutOrNull(10_000L) { foreground.first { it } } != true) {
+                throw IllegalStateException("Android could not keep this job in the foreground. Open the app and retry.")
+            }
+        }
+
+        override fun close() {
+            synchronized(lock) {
+                if (key in operations.value) {
+                    operations.value -= key
+                    if (packageOwner == key) packageOwner = null
+                    stopWhenIdleLocked(ctx)
+                }
+            }
         }
     }
 
@@ -53,26 +117,33 @@ class ServerService : Service() {
         super.onCreate()
         controller = (application as AndroidVpsApp).controller
         createChannel()
-        startForegroundCompat(buildNotification(controller.state.value))
-
-        val power = getSystemService(PowerManager::class.java)
-        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AndroidVPS:server").apply {
-            setReferenceCounted(false)
-            acquire()
+        startForegroundCompat(buildNotification(controller.state.value, operations.value.values))
+        synchronized(lock) {
+            foreground.value = true
+            startRequested = false
         }
-        @Suppress("DEPRECATION")
-        wifiLock = (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager)
-            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AndroidVPS:wifi")
-            .apply {
+
+        runCatching {
+            val power = getSystemService(PowerManager::class.java)
+            wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AndroidVPS:server").apply {
                 setReferenceCounted(false)
                 acquire()
             }
+        }
+        runCatching {
+            @Suppress("DEPRECATION")
+            val wifi = (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager)
+                .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AndroidVPS:wifi")
+            wifi.setReferenceCounted(false)
+            wifi.acquire()
+            wifiLock = wifi
+        }
 
         collector = scope.launch {
-            controller.state.collect { state ->
-                getSystemService(NotificationManager::class.java)
-                    .notify(NOTIFICATION_ID, buildNotification(state))
-            }
+            combine(controller.state, operations) { state, work -> buildNotification(state, work.values) }
+                .collect { notification ->
+                    getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+                }
         }
     }
 
@@ -81,6 +152,10 @@ class ServerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        synchronized(lock) {
+            foreground.value = false
+            startRequested = false
+        }
         collector?.cancel()
         scope.cancel()
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
@@ -102,10 +177,16 @@ class ServerService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(state: ServerState): Notification {
+    private fun buildNotification(state: ServerState, work: Collection<String>): Notification {
         val running = state.services.count { it.status == SvcStatus.RUNNING }
         val total = state.services.size
+        val phase = state.phase
+        val debianWork = state.installing && !state.stackInstalling && work.isNotEmpty()
         val text = when {
+            debianWork && phase is Rootfs.Phase.Downloading -> "Downloading Debian…"
+            debianWork && phase is Rootfs.Phase.Verifying -> "Verifying Debian download…"
+            debianWork && phase is Rootfs.Phase.Extracting -> "Unpacking Debian…"
+            work.isNotEmpty() -> work.first()
             state.services.isEmpty() -> "Server is running"
             running == 0 -> "Starting services…"
             else -> "$running of $total services running"
@@ -124,6 +205,13 @@ class ServerService : Service() {
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .apply {
+                if (debianWork && phase is Rootfs.Phase.Downloading && phase.total > 0) {
+                    setProgress(100, ((100 * phase.bytes) / phase.total).toInt().coerceIn(0, 100), false)
+                } else if (work.isNotEmpty()) {
+                    setProgress(0, 0, true)
+                }
+            }
             .build()
     }
 

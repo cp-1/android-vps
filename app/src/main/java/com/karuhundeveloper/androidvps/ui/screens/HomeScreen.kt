@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karuhundeveloper.androidvps.core.Rootfs
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
+import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.ServiceUi
 import com.karuhundeveloper.androidvps.core.SvcStatus
 import com.karuhundeveloper.androidvps.ui.Divider
@@ -90,7 +91,7 @@ fun HomeScreen(
         )
 
         if (state.running && state.localIp != null) {
-            val url = "http://${state.localIp}:8080"
+            val url = "http://${state.localIp}:${state.webPort}"
             TextButton(onClick = { openUrl(context, url) }) {
                 Text(url, style = MaterialTheme.typography.labelLarge, color = Accent)
             }
@@ -170,40 +171,40 @@ private fun SetupCard(phase: Rootfs.Phase, state: ServerState, controller: Serve
         Text("Set up Debian", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(6.dp))
         Text(
-            "One download, about 300 MB on disk. Debian runs inside the app with no root and no Termux.",
+            "Debian runs in the app, without root or Termux. You can leave this page during setup or pause the download.",
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,
         )
         Spacer(Modifier.height(14.dp))
         when (phase) {
             is Rootfs.Phase.Downloading -> {
-                val fraction = if (phase.total > 0) {
-                    (phase.bytes.toFloat() / phase.total.toFloat()).coerceIn(0f, 1f)
-                } else null
                 Text(
-                    if (phase.total > 0) {
-                        "Downloading ${mb(phase.bytes)} of ${mb(phase.total)}"
-                    } else {
-                        "Downloading ${mb(phase.bytes)}"
-                    },
+                    "Downloading ${mb(phase.bytes)} of ${mb(phase.total)}",
                     style = MaterialTheme.typography.labelLarge,
                     color = TextSecondary,
                 )
                 Spacer(Modifier.height(10.dp))
-                if (fraction != null) {
-                    LinearProgressIndicator(
-                        progress = { fraction },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Accent,
-                        trackColor = TextSecondary.copy(alpha = 0.15f),
-                    )
-                } else {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Accent,
-                        trackColor = TextSecondary.copy(alpha = 0.15f),
-                    )
-                }
+                LinearProgressIndicator(
+                    progress = { (phase.bytes.toFloat() / phase.total.toFloat()).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Accent,
+                    trackColor = TextSecondary.copy(alpha = 0.15f),
+                )
+                TextButton(onClick = controller::pauseRootfs) { Text("Pause download", color = Accent) }
+            }
+            is Rootfs.Phase.Paused -> {
+                Text(
+                    "Download paused · ${mb(phase.bytes)} of ${mb(phase.total)} saved",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+                Spacer(Modifier.height(10.dp))
+                PrimaryButton("Resume download", enabled = !state.installing) { controller.installRootfs() }
+            }
+            Rootfs.Phase.Verifying -> {
+                Text("Verifying Debian archive…", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
             }
             is Rootfs.Phase.Extracting -> {
                 Text(
@@ -240,7 +241,7 @@ private fun StackCard(state: ServerState, controller: ServerController) {
         Text("Install the stack", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(6.dp))
         Text(
-            "nginx on 8080, PHP 8 with SQLite, Node.js on 3000. MariaDB is optional and still experimental under proot.",
+            "nginx on ${state.webPort}, PHP 8 with SQLite, Node.js on ${state.ports.getValue(ServicePort.NODE)}. MariaDB is optional and still experimental under proot.",
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,
         )

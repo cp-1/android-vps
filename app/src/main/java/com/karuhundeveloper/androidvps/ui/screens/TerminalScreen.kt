@@ -116,6 +116,7 @@ fun TerminalScreen(controller: ServerController) {
     val state by controller.state.collectAsStateWithLifecycle()
     val lines by controller.terminal.lines.collectAsStateWithLifecycle()
     val running by controller.terminal.running.collectAsStateWithLifecycle()
+    val keepInBackground by controller.terminalInBackground.collectAsStateWithLifecycle()
     val ready = state.phase is Rootfs.Phase.Ready
     val context = LocalContext.current
     var input by rememberSaveable { mutableStateOf("") }
@@ -276,6 +277,14 @@ fun TerminalScreen(controller: ServerController) {
                     Icon(Icons.Outlined.MoreVert, contentDescription = "Terminal options", tint = TextPrimary)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (keepInBackground) "Stop keeping shell in background" else "Keep shell in background") },
+                        onClick = {
+                            menuOpen = false
+                            message = controller.keepTerminalInBackground(!keepInBackground)
+                        },
+                        enabled = running || keepInBackground,
+                    )
                     DropdownMenuItem(
                         text = { Text("Paste into command") },
                         onClick = { menuOpen = false; pasteClipboard() },

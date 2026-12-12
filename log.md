@@ -1,5 +1,17 @@
 # AndroidVPS fork change log
 
+## Background setup and resumable Debian download (2026-12-12 UTC)
+
+- Added pause/resume for the Debian archive, including partial retention across app reopen, checked HTTP byte ranges, and full pinned Git blob verification before extraction.
+- Added foreground protection for Debian setup, the stack, runtime packages and PHP extension installs. Stopping web services no longer stops active install protection. Terminal offers a keep-in-background option.
+- Added a download and background guide. Android can still interrupt work after force-stop or reboot; only the download can be resumed.
+
+## Service ports and MariaDB startup (2026-12-12 UTC)
+
+- Added a central service-port manager and per-process port controls. Updated service commands, project reservations, web links, database connection details, and PostgreSQL backup/restore to follow configuration.
+- Retained loopback binding for databases and refused conflicting ports. Preserved custom web settings and rolled back managed file edits if configuration validation failed.
+- Unified MariaDB app-login bootstrap and added a repair action that does not remove existing databases. Startup failures no longer retry indefinitely, and process cards expose the latest useful error.
+
 ## Stable fork updates and Debian preservation (2026-12-12 UTC)
 
 - Added a manual-only signed release channel that rejects missing or changed signing keys, reused tags, and non-increasing Android version codes. Preview APKs use a separate application ID and have stable updates disabled.

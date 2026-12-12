@@ -29,6 +29,7 @@ data class DatabaseCredentials(
 data class DatabaseState(
     val installed: Boolean = false,
     val running: Boolean = false,
+    val configured: Boolean = false,
     val databases: List<String> = emptyList(),
     val credentials: List<DatabaseCredentials> = emptyList(),
     val busy: Boolean = false,
@@ -46,8 +47,9 @@ class DatabaseManager(
     private val ctx: Context,
     private val paths: Paths,
     private val proot: Proot,
+    private val port: () -> Int = { ServicePort.MARIADB.defaultPort },
 ) {
-    private val _state = MutableStateFlow(DatabaseState(installed = installed()))
+    private val _state = MutableStateFlow(DatabaseState(installed = installed(), configured = adminConfigured()))
     val state: StateFlow<DatabaseState> = _state.asStateFlow()
 
     private val operations = Mutex()
@@ -70,6 +72,12 @@ class DatabaseManager(
         _state.value = _state.value.copy(credentials = loadCredentials())
     }
 
+    fun syncPort() {
+        _state.value = _state.value.copy(credentials = loadCredentials())
+    }
+
+    fun adminConfigured(): Boolean = File(paths.rootfs, "root/.avps/mariadb.cnf").isFile
+
     fun installed(): Boolean = File(paths.rootfs, "usr/sbin/mariadbd").exists()
 
     suspend fun refresh(): Unit = operations.withLock {
@@ -82,7 +90,14 @@ class DatabaseManager(
             _state.value = DatabaseState(installed = false, credentials = loadCredentials(), recoveryPoints = recovery.points())
             return
         }
-        _state.value = _state.value.copy(installed = true, busy = true, error = null)
+        if (!adminConfigured()) {
+            _state.value = _state.value.copy(
+                installed = true, configured = false, running = false, busy = false,
+                error = "MariaDB app login is not configured. Stop MariaDB, then use Repair app login.",
+            )
+            return
+        }
+        _state.value = _state.value.copy(installed = true, configured = true, busy = true, error = null)
         var failure: String? = null
         val lines = mutableListOf<String>()
         val code = runSql(
@@ -137,7 +152,7 @@ class DatabaseManager(
             val code = runSql(sql, lines = log) { failure = it }
             if (code == 0) {
                 val credentials = loadCredentials().filterNot { it.name == db } +
-                    DatabaseCredentials(name = db, user = dbUser, password = password)
+                    DatabaseCredentials(name = db, user = dbUser, password = password, port = port())
                 saveCredentials(credentials)
                 _state.value = _state.value.copy(
                     busy = false,
@@ -210,6 +225,7 @@ class DatabaseManager(
             listOf(
                 "/usr/bin/mariadb",
                 "--defaults-extra-file=/root/.avps/mariadb.cnf",
+                "--protocol=SOCKET", "--socket=/run/mysqld/mysqld.sock",
                 "-N", "-B", "-e", sql,
             ),
             onLine = { line ->
@@ -239,7 +255,7 @@ class DatabaseManager(
                         user = item.optString("user"),
                         password = item.optString("password"),
                         host = item.optString("host", "127.0.0.1"),
-                        port = item.optInt("port", 3306),
+                        port = port(),
                     ),
                 )
             }

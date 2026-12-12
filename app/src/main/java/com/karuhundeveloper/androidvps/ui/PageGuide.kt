@@ -31,6 +31,7 @@ private fun pageGuide(page: AppPage): Guide = when (page) {
         intro = "Kelola proses server, versi runtime, database, dan pekerjaan terjadwal.",
         steps = listOf(
             "Buka layanan untuk melihat status dan log. Gunakan Start, Stop, atau Restart sesuai kebutuhan.",
+            "Di Processes → Manage ports, hentikan layanan, ubah port, lalu start kembali.",
             "Di Runtimes, pasang runtime yang dibutuhkan proyek. Pilih Set default jika ingin menjadikannya bawaan.",
             "Di Runtimes → PHP → PHP Extensions, pilih versi untuk melihat modul CLI dan FPM. Restart PHP-FPM dari Processes setelah mengubah FPM.",
             "Di Databases, buka Manage databases untuk melihat tabel baca-saja. Save recovery point menyimpan salinan sebelum perubahan.",

@@ -1,6 +1,8 @@
 package com.karuhundeveloper.androidvps.core
 
 import android.content.Context
+import com.karuhundeveloper.androidvps.service.ServerService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,6 +70,7 @@ class RuntimeManager(
     private val paths: Paths,
     private val proot: Proot,
     private val rootfs: Rootfs,
+    private val serviceEnv: () -> Map<String, String> = { emptyMap() },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs = ctx.getSharedPreferences("avps_runtimes", Context.MODE_PRIVATE)
@@ -144,9 +147,11 @@ class RuntimeManager(
 
     fun install(kind: RuntimeKind, version: String) {
         if (!rootfs.installed || !_busy.compareAndSet(null, idOf(kind, version))) return
+        _log.value = emptyList()
+        val work = acquirePackageWork("Installing ${labelOf(kind, version)}…") ?: return
         scope.launch {
             try {
-                _log.value = emptyList()
+                work.awaitForeground()
                 append("Installing ${labelOf(kind, version)}…")
                 val ok = runAction(kind, "install", version)
                 if (ok) refresh()
@@ -161,7 +166,34 @@ class RuntimeManager(
                 append(if (ok) "${labelOf(kind, version)} ready." else "Install failed. Check the log above.")
                 if (ok) onChanged?.invoke()
                 refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                append("!! ${e.message ?: "Package operation failed."}")
             } finally {
+                work.close()
+                _busy.value = null
+            }
+        }
+    }
+
+    fun repairMariaDbLogin() {
+        if (!rootfs.installed || !_busy.compareAndSet(null, "mariadb:repair")) return
+        _log.value = emptyList()
+        val work = acquirePackageWork("Repairing MariaDB app login…") ?: return
+        scope.launch {
+            try {
+                work.awaitForeground()
+                append("Checking MariaDB app login…")
+                val ok = runAction(RuntimeKind.MARIADB, "repair", "")
+                append(if (ok) "MariaDB app login ready. Start MariaDB in Processes." else "MariaDB repair failed. Check the runtime log.")
+                onChanged?.invoke()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                append("!! ${e.message ?: "MariaDB repair failed."}")
+            } finally {
+                work.close()
                 _busy.value = null
             }
         }
@@ -169,9 +201,11 @@ class RuntimeManager(
 
     fun uninstall(kind: RuntimeKind, version: String) {
         if (!rootfs.installed || !_busy.compareAndSet(null, idOf(kind, version))) return
+        _log.value = emptyList()
+        val work = acquirePackageWork("Removing ${labelOf(kind, version)}…") ?: return
         scope.launch {
             try {
-                _log.value = emptyList()
+                work.awaitForeground()
                 append("Removing ${labelOf(kind, version)}…")
                 val ok = runAction(kind, "uninstall", version)
                 if (ok && defaultVersion(kind) == version) {
@@ -181,10 +215,24 @@ class RuntimeManager(
                 append(if (ok) "Removed." else "Remove failed.")
                 if (ok) onChanged?.invoke()
                 refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                append("!! ${e.message ?: "Package operation failed."}")
             } finally {
+                work.close()
                 _busy.value = null
             }
         }
+    }
+
+    // Called after claiming the runtime busy flag; on failure this releases it.
+    private fun acquirePackageWork(label: String): ServerService.WorkLease? = try {
+        ServerService.acquireWork(ctx, label, packageWork = true)
+    } catch (e: Exception) {
+        append("!! ${e.message ?: "Open AndroidVPS and retry the package operation."}")
+        _busy.value = null
+        null
     }
 
     internal fun refreshPhpExtensions(version: String) = runPhpExtensionTask(version) {
@@ -198,7 +246,8 @@ class RuntimeManager(
         sapi: PhpExtensionSapi?,
     ) {
         if (name !in phpExtensionCatalog || (action == PhpExtensionAction.INSTALL) != (sapi == null)) return
-        runPhpExtensionTask(version) {
+        val packageLabel = if (action == PhpExtensionAction.INSTALL) "Installing PHP $name…" else null
+        runPhpExtensionTask(version, packageLabel) {
             append("${action.label} $name for PHP $version${sapi?.let { " (${it.label})" }.orEmpty()}…")
             val ok = runPhpExtensionScript(action.command, version, name, sapi?.argument.orEmpty(), onLine = ::append)
             val inventory = inspectPhpExtensions(version)
@@ -214,17 +263,34 @@ class RuntimeManager(
         }
     }
 
-    private fun runPhpExtensionTask(version: String, operation: () -> Unit) {
+    private fun runPhpExtensionTask(version: String, packageLabel: String? = null, operation: () -> Unit) {
         if (!rootfs.installed || !PHP_VERSION.matches(version) || version !in installed(RuntimeKind.PHP)) return
         if (!_busy.compareAndSet(null, "php-extensions:$version")) return
+        _log.value = emptyList()
+        val work = if (packageLabel == null) null else acquirePackageWork(packageLabel)
+        if (packageLabel != null && work == null) {
+            reportPhpTaskError(version)
+            return
+        }
         scope.launch {
             try {
-                _log.value = emptyList()
+                work?.awaitForeground()
                 operation()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                append("!! ${e.message ?: "PHP extension operation failed."}")
+                reportPhpTaskError(version)
             } finally {
+                work?.close()
                 _busy.value = null
             }
         }
+    }
+
+    private fun reportPhpTaskError(version: String) {
+        val previous = _phpExtensions.value?.takeIf { it.version == version } ?: PhpExtensionInventory(version)
+        _phpExtensions.value = previous.copy(notice = null, error = "Could not complete this PHP operation. Review the operation log.")
     }
 
     private fun inspectPhpExtensions(version: String): PhpExtensionInventory {
@@ -299,6 +365,7 @@ class RuntimeManager(
             copyScript("runtime.sh")
             val rc = proot.run(
                 listOf("/bin/sh", "/mnt/shared/scripts/runtime.sh", kind.key, action, version),
+                serviceEnv(),
             ) { line -> append(line) }
             rc == 0
         } catch (e: Exception) {

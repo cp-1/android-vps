@@ -23,6 +23,7 @@ class BackupScripts(unittest.TestCase):
             (self.root / directory).mkdir(parents=True)
         (self.root / "projects/demo/index.txt").write_text("project")
         (self.root / "shared/backup-manifest.json").write_text("[]")
+        self.postgres_port = 5432
         self.env = os.environ | {"PATH": f"{self.root}/bin:{os.environ['PATH']}"}
 
     def command(self, name, script):
@@ -36,6 +37,7 @@ class BackupScripts(unittest.TestCase):
             .replace("$includeDatabases", str(include_databases).lower())
             .replace("$legacyPgDumps", str(legacy_pg).lower())
             .replace("$sharedSlugs", shared_slugs)
+            .replace(chr(36) + "{postgresPort()}", str(self.postgres_port))
             .replace("-C /.", f"-C {self.root}")
             .replace('"/mnt/projects', f'"{self.root}/mnt/projects')
             .replace(" /mnt/projects", f" {self.root}/mnt/projects")
@@ -80,6 +82,16 @@ class BackupScripts(unittest.TestCase):
         self.assertIn("DBS=3", result.stdout)
         with tarfile.open(self.archive) as stream:
             self.assertTrue({"db/shop.sql", "pg/postgres.dump", "pg/shop.dump"} <= set(stream.getnames()))
+
+    def test_postgres_backup_and_restore_use_custom_port(self):
+        self.postgres_port = 15432
+        self.fake_pg()
+        self.command("psql", 'test "$PGPORT" = 15432\ncase "$*" in *datallowconn*) echo postgres ;; *) echo 1 ;; esac')
+        self.command("pg_dump", 'test "$PGPORT" = 15432\nwhile [ "$1" != -f ]; do shift; done; echo archive > "$2"')
+        self.command("pg_restore", 'test "$PGPORT" = 15432\nfor last do :; done; test -s "$last"')
+        self.assert_ok(self.run_script(0))
+        (self.root / "shared/restore.tar.gz").write_bytes(self.archive.read_bytes())
+        self.assert_ok(self.restore_scripts(legacy_pg=True))
 
     def test_maria_failure_does_not_publish(self):
         self.fake_maria()

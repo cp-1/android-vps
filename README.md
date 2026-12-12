@@ -117,6 +117,19 @@ and use one signing certificate. Preview installs separately and does not replac
 Choose **Update**, never **Uninstall**, to retain supported existing installations and
 Debian state. See [safe updates and legacy signing conflicts](docs/safe-updates.md).
 
+## Background Debian installation
+
+Use **Pause download** and **Resume download** in Home. The app verifies the complete
+archive before unpacking it and retains the partial file if the phone stops the app.
+App-managed stack/runtime and package installs use a foreground notification. Terminal
+users can opt into **Keep shell in background**. [How it works and its limits](docs/debian-download.md).
+
+## Configurable service ports
+
+Open **Services → Processes → Manage ports** for the default nginx/Caddy endpoint,
+Node.js demo, MariaDB, PostgreSQL, SSH and MCP. Changing a port does not reinstall Debian.
+MariaDB and PostgreSQL remain local-only. See [service ports and troubleshooting](docs/service-ports.md).
+
 ## MariaDB and PHP
 
 **Services → Databases → Manage databases** has a read-only table browser and local

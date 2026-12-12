@@ -9,6 +9,10 @@
 | **Databases** | Jalankan MariaDB, lalu buka **Manage databases**. | Buat database, lihat tabel baca-saja, dan simpan atau pulihkan titik pemulihan. Lihat [cara pemulihan MariaDB](../mariadb-recovery.md). |
 | **Schedules** | Buat jadwal, lalu tes sekali sebelum membiarkannya aktif. | Baca waktu eksekusi dan log pekerjaan. |
 
+Ubah listener dari **Processes → Manage ports**, atau lewat **Edit port** di kartu.
+Stop layanan dulu, pilih port yang kosong, lalu start kembali. Baca [panduan port](../service-ports.md)
+untuk MariaDB, PostgreSQL, nginx/Caddy, Node.js, SSH dan MCP.
+
 Untuk PHP, buka **Runtimes → PHP → PHP Extensions**. Pilih versi lalu cek kolom CLI
 versus FPM. Untuk situs, restart PHP-FPM lewat **Processes** setelah mengubah FPM.
 
