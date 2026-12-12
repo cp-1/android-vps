@@ -2,6 +2,10 @@ name: Verify AndroidVPS
 on:
   push:
     branches: ['improve/backup-and-downloads']
+    paths-ignore:
+      - 'README.md'
+      - 'log.md'
+      - 'docs/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,3 +32,21 @@ jobs:
           "$SDKMANAGER" 'platforms;android-36' 'build-tools;36.0.0'
       - name: Compile and lint debug APK
         run: bash ./gradlew assembleDebug lintDebug --no-daemon
+      - name: Verify signature and prepare debug APK
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" dist/AndroidVPS-debug.apk
+          (
+            cd dist
+            sha256sum AndroidVPS-debug.apk > SHA256SUMS.txt
+          )
+      - name: Upload verified debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AndroidVPS-debug-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
