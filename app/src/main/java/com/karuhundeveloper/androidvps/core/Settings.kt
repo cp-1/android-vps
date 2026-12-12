@@ -50,6 +50,10 @@ class Settings(ctx: Context) {
         get() = prefs.getString("tunnel_mode", "token") ?: "token"
         set(value) = prefs.edit().putString("tunnel_mode", value).apply()
 
+    var terminalTheme: String
+        get() = prefs.getString("terminal_theme", "SYSTEM") ?: "SYSTEM"
+        set(value) = prefs.edit().putString("terminal_theme", value).apply()
+
     var terminalFontSize: Int
         get() = prefs.getInt("terminal_font_size", 13).coerceIn(9, 22)
         set(value) = prefs.edit().putInt("terminal_font_size", value.coerceIn(9, 22)).apply()

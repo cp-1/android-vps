@@ -1,22 +1,13 @@
 # Terminal
 
-**Fungsi:** menjalankan perintah di shell Debian AndroidVPS, bukan di shell Android host.
+**Fungsi:** shell Debian interaktif di AndroidVPS, bukan terminal Android bawaan. Terminal menampilkan layar penuh aplikasi seperti Nano dan `top`.
 
-1. Pasang Debian di [Home](home.md), lalu buka **Terminal**. Jika sesi sudah berhenti, ketuk **Start**.
-2. Isi kolom **Command**, periksa isinya, lalu tekan **Send command** atau tombol kirim keyboard.
-   Coba pwd untuk melihat folder aktif dan ls untuk melihat isinya.
-3. Baris pintasan punya **Ctrl+C**, **Tab**, panah, dan **Esc**. Geser baris untuk melihat
-   tombol lain, atau pilih **⋮ → Show extra keys** untuk Ctrl+D, Ctrl+Z, Ctrl+L, Home, End,
-   PgUp, dan PgDn. Pintasan dikirim ke shell, bukan untuk mengedit draf di kolom Command.
-4. Geser output untuk membaca riwayat. Ketuk **Jump to latest** untuk melanjutkan gulir otomatis.
-   Menu **⋮** juga menyediakan opsi untuk menjeda gulir.
-5. Dari **⋮**, tempel satu baris ke draf, atur ukuran teks, salin transkrip, atau bersihkan
-   tampilan dengan konfirmasi. Tempel tidak langsung menjalankan perintah.
-6. Gunakan **Restart shell** hanya jika perlu. Setelah dikonfirmasi, sesi lama berhenti dan
-   perintah yang sedang berjalan bisa terputus. **Clear transcript** tidak menghentikan shell.
+1. Pasang Debian di [Beranda](home.md), lalu buka **Terminal**. Jika sesi berhenti, ketuk **Mulai**.
+2. Ketuk layar Terminal atau ikon keyboard, lalu ketik langsung. Coba `pwd` atau `nano /tmp/catatan.txt`.
+3. Di Nano, gunakan **CTRL → O → Enter** untuk menyimpan dan **CTRL → X** untuk keluar. Gunakan panah atau geser baris pintasan. Ketuk **›** untuk tombol Home, End, PgUp, PgDn, dan Delete.
+4. Cubit layar atau gunakan **⋮** untuk mengubah ukuran teks. Pilih **Tema: Terang**, **Gelap**, atau **Ikuti sistem**. Aplikasi menyimpan pilihanmu.
+5. Tahan teks untuk menyalin pilihan, atau pilih **⋮ → Salin transkrip**. Tempelan beberapa baris meminta konfirmasi karena bisa menjalankan perintah di shell.
+6. Gulir untuk melihat riwayat; pilih **Ke output terbaru** untuk kembali. Gunakan **Mulai ulang shell** hanya jika perlu karena perintah aktif dan perubahan editor yang belum disimpan bisa hilang.
 
-Proyek internal ada di /root/projects; proyek penyimpanan bersama muncul di /mnt/projects.
-Jangan bagikan transkrip yang berisi token atau rahasia. Lihat [panduan terminal teknis](../terminal.md).
-
-Untuk perintah lama atau APT manual, aktifkan **⋮ → Keep shell in background** sebelum pindah aplikasi.
-Lihat [batas instalasi latar belakang](../debian-download.md).
+Untuk perintah yang lama, gunakan **⋮ → Pertahankan shell di latar belakang**.
+Baca [panduan terminal teknis](../terminal.md) dan [batas pelaksanaan latar belakang](../debian-download.md).

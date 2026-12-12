@@ -86,7 +86,7 @@ class ServerController(private val ctx: Context) {
     val paths = Paths(ctx).also { it.ensure() }
     val proot = Proot(ctx, paths)
     val rootfs = Rootfs(ctx, paths)
-    val terminal = TerminalSession(proot, paths)
+    internal val terminal = TerminalSession(proot, paths)
     val settings = Settings(ctx)
 
     private val secrets by lazy {

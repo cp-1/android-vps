@@ -2,6 +2,7 @@ package com.karuhundeveloper.androidvps.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
 import android.widget.Toast
@@ -174,25 +175,7 @@ fun CopyLogsButton(
     val context = LocalContext.current
     TextButton(
         onClick = {
-            val feedback = runCatching {
-                val raw = content()
-                if (raw.isBlank()) return@runCatching null
-                val truncated = raw.length > MAX_COPY_LOG_CHARS
-                val tail = if (truncated) raw.takeLast(MAX_COPY_LOG_CHARS) else raw
-                val text = if (Character.isLowSurrogate(tail.first())) tail.drop(1) else tail
-                val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
-                val clip = ClipData.newPlainText(context.getString(R.string.logs_clipboard_label), text)
-                clip.description.extras = PersistableBundle().apply {
-                    putBoolean("android.content.extra.IS_SENSITIVE", true)
-                }
-                clipboard.setPrimaryClip(clip)
-                when {
-                    truncated -> R.string.logs_copy_truncated
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> R.string.logs_copied
-                    else -> null // Android 13+ already shows its own clipboard feedback.
-                }
-            }.getOrElse { R.string.logs_copy_failed }
-            feedback?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+            copyLogToClipboard(context, content())
         },
         modifier = modifier,
         enabled = hasContent,
@@ -201,6 +184,27 @@ fun CopyLogsButton(
         Spacer(Modifier.width(6.dp))
         Text(stringResource(R.string.logs_copy), style = MaterialTheme.typography.labelMedium)
     }
+}
+
+internal fun copyLogToClipboard(context: Context, raw: String) {
+    val feedback = runCatching {
+        if (raw.isBlank()) return@runCatching null
+        val truncated = raw.length > MAX_COPY_LOG_CHARS
+        val tail = if (truncated) raw.takeLast(MAX_COPY_LOG_CHARS) else raw
+        val text = if (Character.isLowSurrogate(tail.first())) tail.drop(1) else tail
+        val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
+        val clip = ClipData.newPlainText(context.getString(R.string.logs_clipboard_label), text)
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
+        }
+        clipboard.setPrimaryClip(clip)
+        when {
+            truncated -> R.string.logs_copy_truncated
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> R.string.logs_copied
+            else -> null // Android 13+ already shows its own clipboard feedback.
+        }
+    }.getOrElse { R.string.logs_copy_failed }
+    feedback?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
 }
 
 @Composable

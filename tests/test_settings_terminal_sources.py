@@ -40,22 +40,30 @@ class SettingsTerminalSources(unittest.TestCase):
         self.assertEqual(1, source.count("controller.reset()"))
         self.assertRegex(source, r"title = \{ Text\(stringResource\(R.string.ui_remove_debian[\w]*\)\) \}")
 
-    def test_command_and_clipboard_paths_are_separate(self):
+    def test_android_terminal_uses_real_view_and_one_passthrough_session(self):
         source = (PACKAGE / "ui/screens/TerminalScreen.kt").read_text()
-        paste = source.split("fun pasteClipboard()", 1)[1].split("Column(Modifier.fillMaxSize()", 1)[0]
-        self.assertIn("editDraft", paste)
-        self.assertNotIn("sendLine", paste)
-        send = source.split("fun send()", 1)[1].split("fun sendKey", 1)[0]
-        self.assertIn("it.isISOControl()", send)
-        self.assertIn("controller.terminal.sendLine(command)", send)
-        self.assertIn('if (accepted && input == command) input = ""', send)
+        pty = (PACKAGE / "core/TerminalSession.kt").read_text()
+        self.assertIn("AndroidView(", source)
+        self.assertIn("TerminalView(ctx, null)", source)
+        self.assertIn("native.attachSession(session)", source)
+        self.assertIn("proot.command(listOf(\"/bin/bash\", \"-l\"))", pty)
+        self.assertNotIn("PrimaryButton", source)
+        self.assertNotIn("TerminalBuffer(", pty)
+        self.assertIn("terminal.releaseView(native)", source)
+        detached = pty.split("fun releaseView", 1)[1].split("fun viewReady", 1)[0]
+        self.assertNotIn("finishIfRunning", detached)
 
-    def test_scrollback_uses_content_changes_and_can_resume(self):
+    def test_clipboard_multiline_is_confirmed_and_theme_is_persistent(self):
         source = (PACKAGE / "ui/screens/TerminalScreen.kt").read_text()
-        self.assertIn("LaunchedEffect(lines, followOutput, fontSize)", source)
-        self.assertIn("DragInteraction.Start) followOutput = false", source)
-        self.assertIn('Text(stringResource(R.string.ui_jump_to_latest)', source)
-        self.assertIn("item { Spacer(Modifier.height(1.dp)) }", source)
+        settings = (PACKAGE / "core/Settings.kt").read_text()
+        self.assertIn("pendingPaste = text else session?.emulator?.paste(text)", source)
+        self.assertIn("if (running) session?.emulator?.paste(text)", source)
+        self.assertIn("controller.settings.terminalTheme = choice.name", source)
+        self.assertIn('putString("terminal_theme", value)', settings)
+        self.assertIn("R.string.terminal_theme_light", source)
+        self.assertIn("R.string.terminal_theme_dark", source)
+        self.assertIn("R.string.terminal_theme_system", source)
+        self.assertIn("view?.setTopRow(0)", source)
 
 
 if __name__ == "__main__":

@@ -49,9 +49,9 @@ on-device testing or tests against live databases.
   can live in app storage or in an opt-in shared folder visible to file managers and ADB.
 - **Supervisor** in a foreground service: start/stop/restart with backoff, per-service
   logs, whole-process-tree kill, and orphan cleanup after a force-stop.
-- **Terminal** with a real PTY (`script`), so bash line editing, ANSI colours, 256-colour
-  output, and true colour work. The terminal has a dedicated command bar, common and extra
-  shortcut keys, selectable scrollback, and a Jump to latest button when auto-scroll is paused.
+- **Interactive Terminal**: a Debian shell with the Termux screen engine and native PTY, so
+  full-screen tools like Nano can address the cursor and redraw the screen. The terminal has
+  keyboard shortcuts, zoom, scrollback, and saved System, Dark, and Light themes.
 - **System monitoring**: CPU, RAM, swap, storage, network rates and totals, uptime, process
   count, and a 60-second CPU sparkline.
 - **SSH server** with a configurable port, key auth by default, optional password auth.
@@ -225,7 +225,7 @@ app/src/main/java/com/karuhundeveloper/androidvps/
 │   ├── Rootfs.kt            download, xz unpack, DNS/apt setup
 │   ├── Tar.kt               rootfs-safe tar extractor
 │   ├── Proc.kt              process-tree helpers
-│   ├── TerminalSession.kt   PTY shell through `script`
+│   ├── TerminalSession.kt   Native PTY shell through PRoot
 │   ├── Metrics.kt           CPU/RAM/disk/network sampler
 │   ├── Settings.kt          non-secret preferences
 │   ├── RuntimeManager.kt    install and discover runtimes

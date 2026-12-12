@@ -4,6 +4,7 @@
 
 - JDK 21
 - Android SDK with platform 36 and build-tools 36
+- Android NDK 28.2.13676358 (install with `sdkmanager "ndk;28.2.13676358"`) for the arm64 terminal PTY
 - Gradle 8.14.3 (the wrapper is included)
 - An arm64 Android device or emulator for testing
 

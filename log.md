@@ -1,5 +1,12 @@
 # AndroidVPS fork change log
 
+## Interactive Debian terminal (2026-12-12 UTC)
+
+- Replaced the line renderer and command bar with the vendored Termux screen engine, view, and native PTY. Nano and other cursor-addressed apps can redraw the screen without a separate Termux install.
+- Added direct keyboard input, mobile key row, pinch zoom, and remembered System, Dark, and Light terminal themes.
+- Preserved shell state across navigation. Added multiline paste confirmation, and blocked shell output from writing to the Android clipboard.
+- Added a Linux nano/emulator smoke test and documented Android verification. No APK was built.
+
 ## Languages, copy logs and Settings navigation (2026-12-12 UTC)
 
 - Added English and Bahasa Indonesia resources and a persistent language setting. Raw process output remains unchanged.

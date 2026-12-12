@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "AndroidVPS"
-include(":app")
+include(":app", ":terminal-view")

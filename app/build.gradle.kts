@@ -105,6 +105,7 @@ val copyChangelog = tasks.register<Copy>("copyChangelog") {
 tasks.named("preBuild").configure { dependsOn(copyChangelog) }
 
 dependencies {
+    implementation(project(":terminal-view"))
     val composeBom = platform("androidx.compose:compose-bom:2025.10.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)

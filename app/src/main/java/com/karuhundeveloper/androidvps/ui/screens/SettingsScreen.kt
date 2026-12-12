@@ -947,6 +947,12 @@ internal fun SettingsScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
                             )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                stringResource(R.string.terminal_license),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                            )
                         }
                     }
                     SettingsPage.DEBIAN -> {
