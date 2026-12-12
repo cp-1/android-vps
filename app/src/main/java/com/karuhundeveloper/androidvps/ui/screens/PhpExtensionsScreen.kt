@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import com.karuhundeveloper.androidvps.core.PhpExtensionSapi
 import com.karuhundeveloper.androidvps.core.RuntimeKind
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.phpExtensionCatalog
+import com.karuhundeveloper.androidvps.ui.ActionButton
 import com.karuhundeveloper.androidvps.ui.LogText
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.ScreenTitle
@@ -118,10 +120,9 @@ internal fun PhpExtensionsScreen(controller: ServerController, onBack: () -> Uni
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                         )
-                        TextButton(
-                            onClick = { controller.runtimes.refreshPhpExtensions(version) },
-                            enabled = !busy,
-                        ) { Text(stringResource(R.string.ui_refresh_status), color = Accent) }
+                        ActionButton(stringResource(R.string.ui_refresh_status), Icons.Outlined.Refresh, enabled = !busy) {
+                            controller.runtimes.refreshPhpExtensions(version)
+                        }
                         if (busy) {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             Spacer(Modifier.height(6.dp))

@@ -15,6 +15,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +48,8 @@ import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.ScheduledJob
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
+import com.karuhundeveloper.androidvps.ui.ActionButton
+import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.LogText
 import com.karuhundeveloper.androidvps.ui.Panel
@@ -149,49 +155,22 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
                             ),
                         )
                     }
-                    Row {
-                        TextButton(
-                            onClick = { scope.launch { controller.schedules.runNow(job.id) } },
+                    ActionRow {
+                        ActionButton(
+                            stringResource(if (busy == job.id) R.string.ui_running_7ef25a7 else R.string.ui_run_now),
+                            Icons.Outlined.PlayArrow,
                             enabled = busy == null,
-                        ) {
-                            Text(
-                                if (busy == job.id) stringResource(R.string.ui_running_7ef25a7) else stringResource(R.string.ui_run_now),
-                                color = if (busy == null) Accent else TextSecondary,
-                            )
-                        }
-                        TextButton(onClick = { logJob = job }) {
-                            Text(stringResource(R.string.ui_log), color = TextSecondary)
-                        }
-                        TextButton(onClick = { deleteJob = job }) {
-                            Text(stringResource(R.string.ui_delete), color = Danger)
-                        }
+                        ) { scope.launch { controller.schedules.runNow(job.id) } }
+                        ActionButton(stringResource(R.string.ui_log), Icons.Outlined.Description, color = TextSecondary) { logJob = job }
+                        ActionButton(stringResource(R.string.ui_delete), enabled = busy == null, color = Danger) { deleteJob = job }
                     }
                 }
 
                 Spacer(Modifier.height(6.dp))
-                TextButton(onClick = { showJobDialog = true }, enabled = busy == null) {
-                    Text(if (busy == "cron") stringResource(R.string.ui_installing_cron) else stringResource(R.string.ui_add_job), color = Accent)
-                }
-                if (busy != null) {
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Accent,
-                        trackColor = TextSecondary.copy(alpha = 0.15f),
-                    )
-                }
-                message?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                }
-                if (jobs.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        stringResource(R.string.ui_cron_rereads_etc_cron_d),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
-                    )
-                }
+                ActionButton(
+                    stringResource(if (busy == "cron") R.string.ui_installing_cron else R.string.ui_add_job),
+                    Icons.Outlined.Add, enabled = busy == null,
+                ) { showJobDialog = true }
             }
         }
     }

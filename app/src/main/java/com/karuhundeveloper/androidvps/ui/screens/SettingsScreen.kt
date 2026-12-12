@@ -20,16 +20,34 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.SettingsEthernet
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,15 +65,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -76,6 +95,8 @@ import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.Updater
+import com.karuhundeveloper.androidvps.ui.ActionButton
+import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.AppLanguage
 import com.karuhundeveloper.androidvps.ui.CopyLogsButton
 import com.karuhundeveloper.androidvps.ui.Panel
@@ -99,17 +120,17 @@ private const val PHANTOM_COMMAND =
     "adb shell device_config put activity_manager max_phantom_processes 2147483647"
 
 
-internal enum class SettingsPage(val title: Int, val description: Int) {
-    DEVICE(R.string.settings_device, R.string.settings_device_description),
-    SERVER(R.string.settings_server, R.string.settings_server_description),
-    BACKUPS(R.string.settings_backups, R.string.settings_backups_description),
-    SSH(R.string.settings_ssh, R.string.settings_ssh_description),
-    MCP(R.string.settings_mcp, R.string.settings_mcp_description),
-    WEB(R.string.settings_web, R.string.settings_web_description),
-    LANGUAGE(R.string.settings_language, R.string.settings_language_description),
-    UPDATES(R.string.settings_updates, R.string.settings_updates_description),
-    ABOUT(R.string.settings_about, R.string.settings_about_description),
-    DEBIAN(R.string.settings_debian, R.string.settings_debian_description),
+internal enum class SettingsPage(val title: Int, val description: Int, val icon: ImageVector) {
+    DEVICE(R.string.settings_device, R.string.settings_device_description, Icons.Outlined.BatteryChargingFull),
+    SERVER(R.string.settings_server, R.string.settings_server_description, Icons.Outlined.Dns),
+    BACKUPS(R.string.settings_backups, R.string.settings_backups_description, Icons.Outlined.Backup),
+    SSH(R.string.settings_ssh, R.string.settings_ssh_description, Icons.Outlined.VpnKey),
+    MCP(R.string.settings_mcp, R.string.settings_mcp_description, Icons.Outlined.SettingsEthernet),
+    WEB(R.string.settings_web, R.string.settings_web_description, Icons.Outlined.Public),
+    LANGUAGE(R.string.settings_language, R.string.settings_language_description, Icons.Outlined.Language),
+    UPDATES(R.string.settings_updates, R.string.settings_updates_description, Icons.Outlined.SystemUpdate),
+    ABOUT(R.string.settings_about, R.string.settings_about_description, Icons.Outlined.Info),
+    DEBIAN(R.string.settings_debian, R.string.settings_debian_description, Icons.Outlined.Storage),
 }
 
 @Composable
@@ -345,8 +366,10 @@ internal fun SettingsScreen(
         ignoring = power.isIgnoringBatteryOptimizations(context.packageName)
     }
 
+    // Separate scroll state for the index and each detail page; shared operation state stays above.
+    val settingsScroll = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
-        key(page) {
+        settingsScroll.SaveableStateProvider(page?.name ?: "index") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -468,19 +491,16 @@ internal fun SettingsScreen(
                                 color = TextSecondary,
                             )
                             Spacer(Modifier.height(6.dp))
-                            Row {
-                                TextButton(onClick = { createBackup(includeDatabases = true) }, enabled = !backupBusy) {
-                                    Text(stringResource(R.string.ui_full_backup), color = Accent)
+                            ActionRow {
+                                ActionButton(stringResource(R.string.ui_full_backup), Icons.Outlined.Backup, enabled = !backupBusy) {
+                                    createBackup(includeDatabases = true)
                                 }
-                                TextButton(
-                                    onClick = { pickRestore.launch(arrayOf("application/gzip", "application/x-gzip", "*/*")) },
-                                    enabled = !backupBusy,
-                                ) {
-                                    Text(stringResource(R.string.ui_restore), color = Accent)
+                                ActionButton(stringResource(R.string.ui_restore), Icons.Outlined.Restore, enabled = !backupBusy) {
+                                    pickRestore.launch(arrayOf("application/gzip", "application/x-gzip", "*/*"))
                                 }
-                            }
-                            TextButton(onClick = { createBackup(includeDatabases = false) }, enabled = !backupBusy) {
-                                Text(stringResource(R.string.ui_back_up_projects_only), color = Accent)
+                                ActionButton(stringResource(R.string.ui_back_up_projects_only), enabled = !backupBusy) {
+                                    createBackup(includeDatabases = false)
+                                }
                             }
                             if (backupBusy) {
                                 Spacer(Modifier.height(8.dp))
@@ -511,14 +531,12 @@ internal fun SettingsScreen(
                                 color = TextSecondary,
                             )
                             Spacer(Modifier.height(6.dp))
-                            Row {
-                                TextButton(onClick = { exportManifest.launch("androidvps-projects.json") }) {
-                                    Text(stringResource(R.string.ui_export), color = Accent)
+                            ActionRow {
+                                ActionButton(stringResource(R.string.ui_export), Icons.Outlined.Upload) {
+                                    exportManifest.launch("androidvps-projects.json")
                                 }
-                                TextButton(
-                                    onClick = { importManifest.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                                ) {
-                                    Text(stringResource(R.string.ui_import), color = Accent)
+                                ActionButton(stringResource(R.string.ui_import), Icons.Outlined.Download) {
+                                    importManifest.launch(arrayOf("application/json", "text/plain", "*/*"))
                                 }
                             }
                             manifestMessage?.let {
@@ -756,9 +774,9 @@ internal fun SettingsScreen(
                                     color = TextSecondary,
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = { copy(context, controller.mcpToken(), context.getString(R.string.ui_mcp_token)) }) {
-                                        Text(stringResource(R.string.ui_copy_token), color = Accent)
+                                ActionRow {
+                                    ActionButton(stringResource(R.string.ui_copy_token), Icons.Outlined.ContentCopy) {
+                                        copy(context, controller.mcpToken(), context.getString(R.string.ui_mcp_token))
                                     }
                                     TextButton(
                                         onClick = {
@@ -778,8 +796,18 @@ internal fun SettingsScreen(
                         }
                     }
                     SettingsPage.WEB -> {
-                        Panel {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                        Panel(Modifier.selectableGroup()) {
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .selectable(
+                                        selected = state.webServer == "nginx",
+                                        enabled = true,
+                                        role = Role.RadioButton,
+                                        onClick = { controller.setWebServer("nginx") },
+                                    )
+                                    .heightIn(min = 48.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Column(Modifier.weight(1f)) {
                                     Text("nginx", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
@@ -790,15 +818,22 @@ internal fun SettingsScreen(
                                 }
                                 RadioButton(
                                     selected = state.webServer == "nginx",
-                                    onClick = { controller.setWebServer("nginx") },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = context.getString(R.string.ui_use_nginx_as_the_web)
-                                    },
+                                    onClick = null,
                                     colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = TextSecondary),
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .selectable(
+                                        selected = state.webServer == "caddy",
+                                        enabled = caddyInstalled,
+                                        role = Role.RadioButton,
+                                        onClick = { controller.setWebServer("caddy") },
+                                    )
+                                    .heightIn(min = 48.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Caddy", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
@@ -813,10 +848,7 @@ internal fun SettingsScreen(
                                 }
                                 RadioButton(
                                     selected = state.webServer == "caddy",
-                                    onClick = { controller.setWebServer("caddy") },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = context.getString(R.string.ui_use_caddy_as_the_web)
-                                    },
+                                    onClick = null,
                                     enabled = caddyInstalled,
                                     colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = TextSecondary),
                                 )
@@ -906,7 +938,8 @@ internal fun SettingsScreen(
                                 Spacer(Modifier.height(8.dp))
                                 Button(
                                     onClick = { downloadAndInstall(latest) },
-                                    enabled = !downloading,
+                                    enabled = updater.updatesEnabled && !checking && !downloading &&
+                                        !backupBusy && !databaseState.busy && !state.installing,
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
@@ -914,26 +947,12 @@ internal fun SettingsScreen(
                                     Text(if (downloading) stringResource(R.string.ui_downloading) else stringResource(R.string.ui_download_and_install))
                                 }
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { openChangelog() }) {
-                                    Text(stringResource(R.string.ui_changelog), color = Accent)
-                                }
-                                Spacer(Modifier.weight(1f))
-                                TextButton(
-                                    onClick = {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(
-                                                    Intent.ACTION_VIEW,
-                                                    Uri.parse(
-                                                        updater.releasesPage,
-                                                    ),
-                                                ),
-                                            )
-                                        }
-                                    },
-                                ) {
-                                    Text("GitHub", color = TextSecondary)
+                            ActionRow {
+                                ActionButton(stringResource(R.string.ui_changelog), Icons.Outlined.Article) { openChangelog() }
+                                ActionButton("GitHub", Icons.Outlined.OpenInNew, color = TextSecondary) {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updater.releasesPage)))
+                                    }
                                 }
                             }
                         }
@@ -1075,9 +1094,12 @@ private fun SettingsGroup(
                 Row(
                     modifier = Modifier.fillMaxWidth()
                         .clickable(role = Role.Button) { onSelect(page) }
+                        .heightIn(min = 56.dp)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Icon(page.icon, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(page.title), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                         Text(stringResource(page.description), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
@@ -1103,15 +1125,20 @@ private fun ToggleRow(
     description: String,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .semantics { contentDescription = description }
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
             Text(detail, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.semantics { contentDescription = description },
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = AccentInk,
                 checkedTrackColor = Accent,

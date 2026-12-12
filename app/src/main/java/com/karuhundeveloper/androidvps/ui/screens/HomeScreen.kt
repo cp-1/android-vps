@@ -18,7 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -26,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -47,6 +51,7 @@ import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.ServiceUi
 import com.karuhundeveloper.androidvps.core.SvcStatus
+import com.karuhundeveloper.androidvps.ui.ActionButton
 import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.EmptyHint
 import com.karuhundeveloper.androidvps.ui.LogText
@@ -94,9 +99,7 @@ fun HomeScreen(
 
         if (state.running && state.localIp != null) {
             val url = "http://${state.localIp}:${state.webPort}"
-            TextButton(onClick = { openUrl(context, url) }) {
-                Text(url, style = MaterialTheme.typography.labelLarge, color = Accent)
-            }
+            ActionButton(url, Icons.Outlined.OpenInNew) { openUrl(context, url) }
         }
 
         when (val phase = state.phase) {
@@ -192,7 +195,7 @@ private fun SetupCard(phase: Rootfs.Phase, state: ServerState, controller: Serve
                     color = Accent,
                     trackColor = TextSecondary.copy(alpha = 0.15f),
                 )
-                TextButton(onClick = controller::pauseRootfs) { Text(stringResource(R.string.ui_pause_download), color = Accent) }
+                ActionButton(stringResource(R.string.ui_pause_download), Icons.Outlined.Pause, onClick = controller::pauseRootfs)
             }
             is Rootfs.Phase.Paused -> {
                 Text(
@@ -201,7 +204,7 @@ private fun SetupCard(phase: Rootfs.Phase, state: ServerState, controller: Serve
                     color = TextSecondary,
                 )
                 Spacer(Modifier.height(10.dp))
-                PrimaryButton(stringResource(R.string.ui_resume_download), enabled = !state.installing) { controller.installRootfs() }
+                PrimaryButton(stringResource(R.string.ui_resume_download), Icons.Outlined.PlayArrow, enabled = !state.installing) { controller.installRootfs() }
             }
             Rootfs.Phase.Verifying -> {
                 Text(stringResource(R.string.ui_verifying_debian_archive), style = MaterialTheme.typography.labelLarge, color = TextSecondary)
@@ -224,11 +227,12 @@ private fun SetupCard(phase: Rootfs.Phase, state: ServerState, controller: Serve
             is Rootfs.Phase.Failed -> {
                 Text(phase.message, style = MaterialTheme.typography.bodyMedium, color = Danger)
                 Spacer(Modifier.height(12.dp))
-                PrimaryButton(stringResource(R.string.ui_retry), enabled = !state.installing) { controller.installRootfs() }
+                PrimaryButton(stringResource(R.string.ui_retry), Icons.Outlined.Refresh, enabled = !state.installing) { controller.installRootfs() }
             }
             else -> {
                 PrimaryButton(
                     stringResource(R.string.ui_install_debian),
+                    icon = Icons.Outlined.Download,
                     enabled = !state.installing,
                 ) { controller.installRootfs() }
             }
@@ -272,7 +276,7 @@ private fun StackCard(state: ServerState, controller: ServerController) {
                 trackColor = TextSecondary.copy(alpha = 0.15f),
             )
         } else {
-            PrimaryButton(stringResource(R.string.ui_install_stack)) { controller.installStack(maria) }
+            PrimaryButton(stringResource(R.string.ui_install_stack), Icons.Outlined.Download) { controller.installStack(maria) }
         }
         if (state.installLog.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
@@ -304,12 +308,12 @@ private fun ServiceLine(service: ServiceUi) {
 @Composable
 private fun TunnelCard(state: ServerState, onTunnel: () -> Unit) {
     val tunnel = state.services.firstOrNull { it.id == "tunnel" }
-    Panel(modifier = Modifier.clickable(onClick = onTunnel)) {
+    Panel(modifier = Modifier.clickable(role = Role.Button, onClick = onTunnel)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Cloud, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.ui_cloudflare_tunnel), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Spacer(Modifier.weight(1f))
+            Text(stringResource(R.string.ui_cloudflare_tunnel), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Spacer(Modifier.width(8.dp))
             StatusPill(
                 when {
                     !state.tokenSet -> SvcStatus.STOPPED

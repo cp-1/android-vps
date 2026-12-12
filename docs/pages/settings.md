@@ -1,7 +1,9 @@
 # Settings
 
 **Fungsi:** pengaturan AndroidVPS dibagi menjadi halaman khusus. Buka **Settings** dari sidebar,
-pilih satu kategori. Panah di header atau tombol Kembali Android membuka daftar pengaturan lagi.
+pilih satu kategori. Panah di header atau tombol Kembali Android membuka daftar pengaturan
+di posisi scroll sebelumnya. Tiap subhalaman menyimpan posisi scroll-nya sendiri.
+Di layar sempit atau saat font diperbesar, deretan tombol dapat turun ke baris berikutnya.
 
 | Halaman | Cara pakai |
 | --- | --- |

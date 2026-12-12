@@ -3,9 +3,9 @@ package com.karuhundeveloper.androidvps.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,13 +23,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SettingsEthernet
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,14 +46,17 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,6 +67,8 @@ import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.SvcStatus
+import com.karuhundeveloper.androidvps.ui.ActionButton
+import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.EmptyHint
 import com.karuhundeveloper.androidvps.ui.LogText
@@ -95,42 +104,57 @@ fun ServicesScreen(state: ServerState, controller: ServerController, allowBack: 
             Spacer(Modifier.height(14.dp))
             SegmentedRow(listOf(stringResource(R.string.ui_processes), stringResource(R.string.ui_runtimes), stringResource(R.string.ui_databases), stringResource(R.string.ui_schedules)), mode) { mode = it }
         }
-        when (mode) {
-            0 -> ServicesList(state, controller)
-            1 -> RuntimesList(controller, onPhpExtensions = { phpExtensionsOpen = true })
-            2 -> DatabasesList(state, controller)
-            else -> SchedulesSection(state, controller)
+        val tabState = rememberSaveableStateHolder()
+        tabState.SaveableStateProvider(mode) {
+            when (mode) {
+                0 -> ServicesList(state, controller)
+                1 -> RuntimesList(controller, onPhpExtensions = { phpExtensionsOpen = true })
+                2 -> DatabasesList(state, controller)
+                else -> SchedulesSection(state, controller)
+            }
         }
     }
 }
 
 @Composable
 private fun SegmentedRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
+    BoxWithConstraints(
+        Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(Surface)
             .border(1.dp, Line, RoundedCornerShape(10.dp))
-            .padding(4.dp),
+            .padding(4.dp)
+            .selectableGroup(),
     ) {
-        labels.forEachIndexed { index, label ->
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (index == selected) Accent else Color.Transparent)
-                    .selectable(selected = index == selected, role = Role.Tab) { onSelect(index) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (index == selected) AccentInk else TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        val scaledWidth = maxWidth / LocalDensity.current.fontScale
+        val columns = when {
+            scaledWidth >= 480.dp -> 4
+            scaledWidth >= 200.dp -> 2
+            else -> 1
+        }
+        Column {
+            labels.indices.chunked(columns).forEach { items ->
+                Row(Modifier.fillMaxWidth()) {
+                    items.forEach { index ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (index == selected) Accent else Color.Transparent)
+                                .selectable(selected = index == selected, role = Role.Tab) { onSelect(index) }
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                labels[index],
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (index == selected) AccentInk else TextSecondary,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -151,7 +175,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
             Panel {
                 Text(stringResource(R.string.ui_service_ports), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 Text(stringResource(R.string.ui_change_local_listeners_without_reinstalling), color = TextSecondary)
-                TextButton(onClick = { showPorts = true }) { Text(stringResource(R.string.ui_manage_ports)) }
+                ActionButton(stringResource(R.string.ui_manage_ports), Icons.Outlined.SettingsEthernet) { showPorts = true }
             }
         }
         if (state.services.isEmpty()) {
@@ -179,18 +203,37 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                 }
 
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        statusText(service.status),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = statusColor(service.status),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = {
-                        expanded = if (expanded == service.id) null else service.id
-                    }) {
-                        Text(
-                            if (expanded == service.id) stringResource(R.string.ui_hide_logs) else stringResource(R.string.ui_logs),
+                val running = service.status == SvcStatus.RUNNING || service.status == SvcStatus.STARTING
+                Text(statusText(service.status), style = MaterialTheme.typography.labelSmall, color = statusColor(service.status))
+                val managedPort = when (service.id) {
+                    "nginx", "caddy" -> ServicePort.WEB
+                    "node" -> ServicePort.NODE
+                    "mariadb" -> ServicePort.MARIADB
+                    "postgres" -> ServicePort.POSTGRES
+                    "ssh" -> ServicePort.SSH
+                    else -> null
+                }
+                ActionRow {
+                    ActionButton(
+                        stringResource(if (running) R.string.ui_stop else R.string.ui_start),
+                        if (running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
+                        color = if (running) Danger else Accent,
+                    ) {
+                        if (running) controller.stopService(service.id) else controller.startService(service.id)
+                    }
+                    ActionButton(
+                        stringResource(if (expanded == service.id) R.string.ui_hide_logs else R.string.ui_logs),
+                        Icons.Outlined.Description,
+                        color = TextSecondary,
+                    ) { expanded = if (expanded == service.id) null else service.id }
+                    if (managedPort != null || (service.port != null && service.id.startsWith("project:"))) {
+                        ActionButton(stringResource(R.string.ui_edit_port), Icons.Outlined.Edit) {
+                            if (managedPort != null) editPort = managedPort
+                            else projectId = service.id.removePrefix("project:")
+                        }
+                    }
+                }
+                if (expanded == service.id) stringResource(R.string.ui_hide_logs) else stringResource(R.string.ui_logs),
                             style = MaterialTheme.typography.labelLarge,
                             color = TextSecondary,
                         )
@@ -395,42 +438,30 @@ private fun RuntimeCard(
 
         entries.forEachIndexed { index, entry ->
             if (index > 0) Divider()
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(entry.label, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                    Text(
-                        entry.detail,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        color = TextSecondary,
-                        maxLines = 1,
-                    )
-                }
-                if (supportsDefault(kind)) {
-                    if (entry.version == default) {
-                        Text(stringResource(R.string.ui_default), style = MaterialTheme.typography.labelSmall, color = Accent)
-                    } else {
-                        TextButton(
-                            onClick = { controller.runtimes.setDefault(kind, entry.version) },
-                            enabled = !busy,
-                        ) {
-                            Text(stringResource(R.string.ui_set_default), style = MaterialTheme.typography.labelSmall, color = Accent)
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text(entry.label, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                Text(
+                    entry.detail,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = TextSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                ActionRow {
+                    if (supportsDefault(kind) && entry.version != default) {
+                        ActionButton(stringResource(R.string.ui_set_default), Icons.Outlined.Check, enabled = !busy) {
+                            controller.runtimes.setDefault(kind, entry.version)
                         }
                     }
-                }
-                TextButton(
-                    onClick = { controller.runtimes.uninstall(kind, entry.version) },
-                    enabled = !busy,
-                ) {
-                    Text(stringResource(R.string.ui_remove), style = MaterialTheme.typography.labelSmall, color = Danger)
+                    ActionButton(stringResource(R.string.ui_remove), enabled = !busy, color = Danger) {
+                        controller.runtimes.uninstall(kind, entry.version)
+                    }
                 }
             }
         }
 
         if (kind == RuntimeKind.PHP && entries.isNotEmpty()) {
-            TextButton(onClick = onPhpExtensions) { Text(stringResource(R.string.ui_php_extensions), color = Accent) }
+            ActionButton(stringResource(R.string.ui_php_extensions), Icons.Outlined.SettingsEthernet, onClick = onPhpExtensions)
         }
 
         if (available.isNotEmpty()) {

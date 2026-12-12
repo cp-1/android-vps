@@ -1,0 +1,19 @@
+# Mobile control audit
+
+The source review covered actions and selectors on all six app destinations, including Services subpages and the Settings index/details. It does not certify that every action works on a phone: the table is a device checklist for a later authorized build.
+
+| Area | Source change or review | Check on Android |
+| --- | --- | --- |
+| Navigation and guide | Kept the labeled bottom navigation, sidebar, and compact header icons. | Open all six destinations. Open/dismiss the guide; verify Back closes the drawer before leaving a page. |
+| Home | Allow primary buttons to grow with text; add recognizable icons to Debian actions. | Verify the start/stop and LAN link; during a Debian download, tap Pause then Resume once. |
+| Services | Space tabs by width and font size. Keep process and runtime actions in wrapping groups. | Tap each tab; try Start/Stop, Logs, and port Edit. In Runtimes, verify PHP Extensions shows status and Refresh updates it. Use disposable services. |
+| MariaDB | Wrap dialog tabs and put Browse Tables / Save Recovery Point in view without a swipe. Keep horizontal scrolling for table *data*. | Verify controls while database is stopped/unavailable and while busy; browse without edits, create a recovery point on a disposable database. Drop remains a separate confirmation. |
+| Schedules | Let Run Now, Log, and Delete wrap. Busy operations disable actions that could conflict. | Run a disposable no-op job; check that logs are visible and cancel the Delete confirmation. |
+| Projects | Hide New without Debian; show labeled start/stop, logs, and edit actions, with larger form selectors. | Verify the empty state on a fresh install; test New, Edit, Logs and start/stop using a disposable project. |
+| Terminal | Reserve at least 48 dp per key; keep the compact keyboard/menu and horizontally scrollable special keys to leave space for terminal output. | Tap the keyboard, switch key sets, send Esc/Tab/arrow keys, and use Ctrl+X inside Nano. Confirm the key row can still scroll. |
+| Tunnel | Wrap token and route actions; treat each tunnel selector as one tap target. | Verify Show/Hide, Save with valid vs. empty input, Refresh while busy, and Cancel on a disconnect confirmation. Use a test account or avoid saving. |
+| Settings | Save the scroll offset for the index and each detail; give categories icons, and make web selectors and applicable switch rows fully tappable. | Scroll to Updates or Debian, enter, and use the toolbar arrow; repeat with system Back. Both return to the same list position. Open a long detail, scroll, return, then reopen it. Repeat after rotation and check that disabled items do not look active. |
+
+Repeat at 320 and 360 dp portrait, in landscape, and on a wide screen; use English and Bahasa Indonesia and at least 1.0× and 1.5× system font sizes. Verify no inaccessible trailing actions, usable labels, predictable disabled/busy states, and a single activation per TalkBack action. Do not reset Debian or touch real projects, database records, or tokens for layout checks.
+
+Implementation references: [save UI state in Compose](https://developer.android.com/develop/ui/compose/state-saving), [Compose flow layouts](https://developer.android.com/develop/ui/compose/layouts/flow), and [Android touch target guidance](https://developer.android.com/guide/topics/ui/accessibility/apps#touch-targets).

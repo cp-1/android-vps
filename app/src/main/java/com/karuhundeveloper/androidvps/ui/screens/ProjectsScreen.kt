@@ -6,7 +6,6 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,12 +24,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -65,6 +71,8 @@ import com.karuhundeveloper.androidvps.core.ProjectStorage
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.SvcStatus
+import com.karuhundeveloper.androidvps.ui.ActionButton
+import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.EmptyHint
 import com.karuhundeveloper.androidvps.ui.LogText
@@ -107,6 +115,7 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
         }
     }
 
+    val debianReady = controller.rootfs.installed
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             val totalDisk = projects.sumOf { diskUsage[it.slug] ?: 0L }
@@ -120,16 +129,14 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
                     },
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(8.dp))
-                TextButton(onClick = { showCreate = true }) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, tint = Accent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.ui_new), color = Accent)
+                if (debianReady) {
+                    Spacer(Modifier.width(8.dp))
+                    ActionButton(stringResource(R.string.ui_new), Icons.Outlined.Add) { showCreate = true }
                 }
             }
         }
 
-        if (!controller.rootfs.installed) {
+        if (!debianReady) {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Panel { EmptyHint(stringResource(R.string.ui_install_debian_from_home_before)) }
             }
@@ -360,33 +367,26 @@ private fun ProjectCard(
         Divider()
         Spacer(Modifier.height(6.dp))
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            TextButton(onClick = {
+        ActionRow {
+            ActionButton(
+                text = when {
+                    running -> stringResource(R.string.ui_stop)
+                    status == SvcStatus.ERROR -> stringResource(R.string.ui_retry)
+                    else -> stringResource(R.string.ui_start)
+                },
+                icon = if (running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
+                color = if (running) Danger else Accent,
+            ) {
                 if (running) controller.projects.stop(project.id) else controller.projects.start(project.id)
-            }) {
-                Text(
-                    when {
-                        running -> stringResource(R.string.ui_stop)
-                        status == SvcStatus.ERROR -> stringResource(R.string.ui_retry)
-                        else -> stringResource(R.string.ui_start)
-                    },
-                    color = if (running) Danger else Accent,
-                )
             }
             if (project.enabled) {
-                TextButton(onClick = { controller.projects.restart(project.id) }) {
-                    Text(stringResource(R.string.ui_restart), color = TextSecondary)
-                }
+                ActionButton(stringResource(R.string.ui_restart), Icons.Outlined.Refresh,
+                    enabled = status != SvcStatus.STARTING, color = TextSecondary) { controller.projects.restart(project.id) }
             }
-            TextButton(onClick = onToggleLogs) {
-                Text(if (expanded) stringResource(R.string.ui_hide_logs) else stringResource(R.string.ui_logs), color = TextSecondary)
-            }
-            TextButton(onClick = onEdit) {
-                Text(stringResource(R.string.ui_edit), color = Accent)
-            }
-            TextButton(onClick = onRemove) {
-                Text(stringResource(R.string.ui_remove), color = Danger)
-            }
+            ActionButton(stringResource(if (expanded) R.string.ui_hide_logs else R.string.ui_logs),
+                Icons.Outlined.Description, color = TextSecondary, onClick = onToggleLogs)
+            ActionButton(stringResource(R.string.ui_edit), Icons.Outlined.Edit, onClick = onEdit)
+            ActionButton(stringResource(R.string.ui_remove), color = Danger, onClick = onRemove)
         }
 
         if (expanded) {
@@ -775,21 +775,26 @@ private fun ChoiceChip(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Text(
-        label,
+    Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(if (selected) Accent else Surface)
             .border(1.dp, if (selected) Accent else Line, RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        style = MaterialTheme.typography.labelSmall,
-        color = when {
-            !enabled -> TextSecondary.copy(alpha = 0.45f)
-            selected -> com.karuhundeveloper.androidvps.ui.theme.AccentInk
-            else -> TextPrimary
-        },
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = when {
+                !enabled -> TextSecondary.copy(alpha = 0.45f)
+                selected -> com.karuhundeveloper.androidvps.ui.theme.AccentInk
+                else -> TextPrimary
+            },
+        )
+    }
 }
 
 private fun projectStatus(project: Project, state: ServerState): SvcStatus {

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
+import com.karuhundeveloper.androidvps.ui.ActionButton
 import com.karuhundeveloper.androidvps.ui.theme.Danger
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
@@ -49,7 +52,7 @@ internal fun ServicePortsDialog(state: ServerState, onDismiss: () -> Unit, onEdi
                             Text(service.title, style = MaterialTheme.typography.titleSmall)
                             Text(stringResource(R.string.ui_port_1_s, (state.ports.getValue(service)).toString()), color = TextSecondary)
                         }
-                        TextButton(onClick = { onEdit(service) }) { Text(stringResource(R.string.ui_edit)) }
+                        ActionButton(stringResource(R.string.ui_edit_port), Icons.Outlined.Edit) { onEdit(service) }
                     }
                 }
                 Text(

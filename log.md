@@ -1,5 +1,12 @@
 # AndroidVPS fork change log
 
+## Mobile controls and Settings scroll (2026-12-12 UTC)
+
+- Restore the Settings list position after toolbar or Android Back; preserve separate detail scroll positions.
+- Wrap action groups across Projects, Services, MariaDB, Schedules, Tunnel, and Settings. Add icons with text to frequent actions, 48 dp targets for shared actions and terminal keys, and font-aware Services tabs.
+- Hide the unusable New Project action until Debian is ready. Match update-button availability to the existing operation guards, and make Settings web server rows and applicable toggles tappable as a whole.
+- Added source regressions and a mobile verification checklist. Package IDs, signing configuration, and build workflows are unchanged; no APK was built.
+
 ## APK compile fix (2026-12-12 UTC)
 
 - Keep the AndroidVPS and AndroidVPS Preview brand labels identical in both languages without disabling translation lint.

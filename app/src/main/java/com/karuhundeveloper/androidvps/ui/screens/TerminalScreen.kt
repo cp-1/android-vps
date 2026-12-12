@@ -371,7 +371,7 @@ private fun TerminalKey(
     TextButton(
         onClick = onClick, enabled = enabled,
         contentPadding = PaddingValues(horizontal = 2.dp),
-        modifier = Modifier.width(44.dp).heightIn(min = 48.dp)
+        modifier = Modifier.width(48.dp).heightIn(min = 48.dp)
             .semantics { contentDescription = a11y },
         colors = if (selected) androidx.compose.material3.ButtonDefaults.textButtonColors(
             containerColor = palette.foreground, contentColor = palette.background,

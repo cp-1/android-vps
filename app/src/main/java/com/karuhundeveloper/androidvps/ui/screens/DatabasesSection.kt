@@ -18,10 +18,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -51,6 +60,8 @@ import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.SvcStatus
+import com.karuhundeveloper.androidvps.ui.ActionButton
+import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.SectionHeader
@@ -109,20 +120,22 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
         ) {
+            Icon(Icons.Outlined.Storage, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.ui_manage_databases))
         }
         if (databases.installed) {
-            TextButton(onClick = { editPort = true }) { Text(stringResource(R.string.ui_edit_mariadb_port)) }
+            ActionButton(stringResource(R.string.ui_edit_mariadb_port), Icons.Outlined.Edit) { editPort = true }
         }
         if (databases.installed && !databases.configured) {
             Text(
                 stringResource(R.string.ui_the_app_login_is_missing),
                 style = MaterialTheme.typography.bodySmall, color = TextSecondary,
             )
-            TextButton(
-                onClick = { repairError = controller.repairMariaDbLogin() },
+            ActionButton(
+                stringResource(R.string.ui_repair_app_login), Icons.Outlined.Build,
                 enabled = runtimeBusy == null && mariadb?.status != SvcStatus.RUNNING && mariadb?.status != SvcStatus.STARTING,
-            ) { Text(stringResource(R.string.ui_repair_app_login)) }
+            ) { repairError = controller.repairMariaDbLogin() }
             repairError?.let { Text(it, color = Danger) }
             if (runtimeBusy == "mariadb:repair") {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -194,10 +207,7 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                     )
                 }
 
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                ActionRow {
                     listOf(stringResource(R.string.ui_databases), stringResource(R.string.ui_create), stringResource(R.string.ui_recovery)).forEachIndexed { index, label ->
                         FilterChip(selected = tab == index, onClick = { tab = index }, label = { Text(label) })
                     }
@@ -249,15 +259,12 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                             stringResource(R.string.ui_app_user_blank_derive_from),
                         )
                         DbField(stringResource(R.string.ui_password), password, { password = it.take(64) }, stringResource(R.string.ui_at_least_8_characters))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { password = controller.databases.generatePassword() }) {
-                                Text(stringResource(R.string.ui_new_password), color = Accent)
+                        ActionRow {
+                            ActionButton(stringResource(R.string.ui_new_password), Icons.Outlined.VpnKey) {
+                                password = controller.databases.generatePassword()
                             }
-                            Spacer(Modifier.weight(1f))
-                            TextButton(
-                                onClick = { copyText(context, "mysql://${user.ifBlank { "user" }}:$password@127.0.0.1:$tcpPort/${name.ifBlank { "db" }}") },
-                            ) {
-                                Text(stringResource(R.string.ui_copy_url), color = TextSecondary)
+                            ActionButton(stringResource(R.string.ui_copy_url), Icons.Outlined.ContentCopy, color = TextSecondary) {
+                                copyText(context, "mysql://${user.ifBlank { "user" }}:$password@127.0.0.1:$tcpPort/${name.ifBlank { "db" }}")
                             }
                         }
                         Button(
@@ -405,12 +412,9 @@ private fun DatabaseRow(
                 Text(stringResource(R.string.ui_drop), color = Danger)
             }
         }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            TextButton(onClick = onBrowse, enabled = !busy) { Text(stringResource(R.string.ui_browse_tables)) }
-            TextButton(onClick = onCheckpoint, enabled = !busy) { Text(stringResource(R.string.ui_save_recovery_point)) }
+        ActionRow {
+            ActionButton(stringResource(R.string.ui_browse_tables), Icons.Outlined.TableChart, enabled = !busy, onClick = onBrowse)
+            ActionButton(stringResource(R.string.ui_save_recovery_point), Icons.Outlined.Save, enabled = !busy, onClick = onCheckpoint)
         }
         if (credentials != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {

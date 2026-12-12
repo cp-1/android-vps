@@ -115,6 +115,9 @@ Tunnel, and Settings separately.
 Settings opens a short menu. Choose **Backups & projects** for archives or the project manifest,
 **SSH** or **MCP** for remote access, and **Debian storage** for removal. The app keeps updates,
 diagnostics, web server, device, and license information on their own pages.
+Back restores the Settings list at its previous position. Action groups wrap on
+small screens instead of hiding buttons horizontally. See the
+[mobile control audit and device checklist](docs/mobile-controls.md).
 
 ## Stable fork updates
 

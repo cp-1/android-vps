@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,12 +12,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -53,6 +59,8 @@ import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.SvcStatus
 import com.karuhundeveloper.androidvps.core.TunnelRoute
+import com.karuhundeveloper.androidvps.ui.ActionButton
+import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.LogText
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.ScreenTitle
@@ -127,11 +135,10 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                 colors = fieldColors(),
             )
             Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            ActionRow {
                 TextButton(onClick = { reveal = !reveal }) {
                     Text(if (reveal) stringResource(R.string.ui_hide) else stringResource(R.string.ui_show), color = TextSecondary)
                 }
-                Spacer(Modifier.weight(1f))
                 Button(
                     onClick = { controller.setToken(token) },
                     enabled = token.trim() != controller.token(),
@@ -259,14 +266,13 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     colors = fieldColors(),
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                ActionRow {
                     TextButton(onClick = { revealApi = !revealApi }) {
                         Text(if (revealApi) stringResource(R.string.ui_hide) else stringResource(R.string.ui_show), color = TextSecondary)
                     }
-                    TextButton(onClick = { openUrl(context, "https://dash.cloudflare.com/profile/api-tokens") }) {
-                        Text(stringResource(R.string.ui_open_api_tokens), color = TextSecondary)
+                    ActionButton(stringResource(R.string.ui_open_api_tokens), Icons.Outlined.OpenInNew, color = TextSecondary) {
+                        openUrl(context, "https://dash.cloudflare.com/profile/api-tokens")
                     }
-                    Spacer(Modifier.weight(1f))
                     Button(
                         onClick = {
                             controller.tunnels.saveApiToken(apiToken)
@@ -328,13 +334,12 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = Danger)
                 }
                 Spacer(Modifier.height(8.dp))
-                Row {
-                    TextButton(onClick = { controller.tunnels.refresh() }) {
-                        Text(stringResource(R.string.ui_refresh), color = Accent)
+                ActionRow {
+                    ActionButton(stringResource(R.string.ui_refresh), Icons.Outlined.Refresh, enabled = tunnel.busy == null) {
+                        controller.tunnels.refresh()
                     }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { confirmDisconnect = true }) {
-                        Text(stringResource(R.string.ui_disconnect), color = TextSecondary)
+                    ActionButton(stringResource(R.string.ui_disconnect), enabled = tunnel.busy == null, color = TextSecondary) {
+                        confirmDisconnect = true
                     }
                 }
             }
@@ -354,13 +359,20 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { controller.tunnels.selectTunnel(item.id) }
+                                .selectable(
+                                    selected = item.id == tunnel.tunnelId,
+                                    enabled = tunnel.busy == null,
+                                    role = Role.RadioButton,
+                                    onClick = { controller.tunnels.selectTunnel(item.id) },
+                                )
+                                .heightIn(min = 48.dp)
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(
                                 selected = item.id == tunnel.tunnelId,
-                                onClick = { controller.tunnels.selectTunnel(item.id) },
+                                onClick = null,
+                                enabled = tunnel.busy == null,
                                 colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = TextSecondary),
                             )
                             Column(Modifier.weight(1f)) {
@@ -391,7 +403,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                                 color = TextSecondary,
                             )
                         }
-                        TextButton(onClick = { showAddRoute = true }) { Text(stringResource(R.string.ui_add), color = Accent) }
+                        ActionButton(stringResource(R.string.ui_add), Icons.Outlined.Add, enabled = tunnel.busy == null) { showAddRoute = true }
                     }
 
                     TextButton(
@@ -508,17 +520,15 @@ private fun RouteRow(
     onRemove: () -> Unit,
 ) {
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(route.hostname, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                Text(
-                    "→ 127.0.0.1:${route.port}" + (project?.let { " · ${it.name}" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
-                )
-            }
-            TextButton(onClick = onTest) { Text(stringResource(R.string.ui_test), color = TextSecondary) }
-            TextButton(onClick = onRemove) { Text(stringResource(R.string.ui_remove), color = Danger) }
+        Text(route.hostname, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+        Text(
+            "→ 127.0.0.1:${route.port}" + (project?.let { " · ${it.name}" } ?: ""),
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary,
+        )
+        ActionRow {
+            ActionButton(stringResource(R.string.ui_test), color = TextSecondary, onClick = onTest)
+            ActionButton(stringResource(R.string.ui_remove), color = Danger, onClick = onRemove)
         }
         test?.let {
             Text(
