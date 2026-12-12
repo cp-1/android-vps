@@ -1,0 +1,49 @@
+name: Requested AndroidVPS navbar APK
+on:
+  push:
+    branches: ['build/navbar-preview-20261212']
+    paths: ['.github/workflows/build-navbar-request.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.head_commit.message == 'Build navbar APK requested by Rendi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Simulate backup and restore
+        run: python3 -m unittest discover -s tests -v
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android SDK
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Compile and lint debug APK
+        run: bash ./gradlew assembleDebug lintDebug --no-daemon
+      - name: Verify signature and prepare debug APK
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" dist/AndroidVPS-debug.apk
+          (
+            cd dist
+            sha256sum AndroidVPS-debug.apk > SHA256SUMS.txt
+          )
+      - name: Upload verified debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AndroidVPS-debug-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
