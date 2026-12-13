@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PageHeading
+import com.karuhundeveloper.androidvps.ui.PageSpacing
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -10,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,7 +70,6 @@ import com.karuhundeveloper.androidvps.ui.EmptyHint
 import com.karuhundeveloper.androidvps.ui.LogText
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.PrimaryButton
-import com.karuhundeveloper.androidvps.ui.ScreenTitle
 import com.karuhundeveloper.androidvps.ui.StatusDot
 import com.karuhundeveloper.androidvps.ui.StatusPill
 import com.karuhundeveloper.androidvps.ui.statusColor
@@ -116,16 +116,19 @@ internal fun ServicesScreen(
 }
 
 @Composable
+internal fun ServicePageHeading(page: ServicesPage) = PageHeading(page.title, page.description)
+
+@Composable
 private fun ServicesIndex(onOpen: (ServicesPage) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(280.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PageSpacing.Content,
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            ScreenTitle(stringResource(R.string.ui_services), stringResource(R.string.ui_supervised_processes_runtimes_databases_and))
+            PageHeading(R.string.ui_services, R.string.ui_supervised_processes_runtimes_databases_and)
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Panel(featured = true) {
@@ -165,9 +168,10 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
     var projectId by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PageSpacing.Content,
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
+        item { ServicePageHeading(ServicesPage.PROCESSES) }
         if (state.services.isEmpty()) {
             item { Panel { EmptyHint(stringResource(R.string.ui_no_services_installed_install_the)) } }
         }
@@ -271,26 +275,24 @@ private fun RuntimesList(controller: ServerController, onPhpExtensions: () -> Un
     val log by controller.runtimes.log.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
 
-    // Jump to the operation log as soon as an install starts, then keep it in view.
-    LaunchedEffect(busy, log.size) {
+    // Reveal the log once when an install starts; do not steal scrolling on every line.
+    LaunchedEffect(busy, log.isNotEmpty()) {
         if (busy != null && log.isNotEmpty()) {
             delay(120)
-            runCatching { listState.animateScrollToItem(RuntimeKind.entries.size) }
+            runCatching { listState.animateScrollToItem(RuntimeKind.entries.size + 1) }
         }
-    }
-
-    if (!controller.rootfs.installed) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            Panel { EmptyHint(stringResource(R.string.ui_install_debian_from_home_before_cdca7b2)) }
-        }
-        return
     }
 
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PageSpacing.Content,
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
+        item { ServicePageHeading(ServicesPage.RUNTIMES) }
+        if (!controller.rootfs.installed) {
+            item { Panel { EmptyHint(stringResource(R.string.ui_install_debian_from_home_before_cdca7b2)) } }
+            return@LazyColumn
+        }
         items(RuntimeKind.entries, key = { it.name }) { kind ->
             RuntimeCard(
                 kind = kind,
@@ -399,7 +401,7 @@ private fun RuntimeCard(
                     OutlinedButton(
                         onClick = { controller.runtimes.install(kind, version) },
                         enabled = !busy,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = MaterialTheme.shapes.medium,
                     ) {
                         Text(
                             when {
@@ -429,11 +431,11 @@ private fun RuntimeCard(
 @Composable
 private fun DatabasesList(state: ServerState, controller: ServerController) {
     LazyColumn(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PageSpacing.Content,
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
         item {
-            ScreenTitle(stringResource(R.string.ui_databases), stringResource(R.string.services_databases_description))
+            ServicePageHeading(ServicesPage.DATABASES)
         }
         item {
             DatabasesSection(state, controller)

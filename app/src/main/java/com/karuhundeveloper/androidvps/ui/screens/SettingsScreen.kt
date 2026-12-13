@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PageSpacing
+import com.karuhundeveloper.androidvps.ui.AppDialog
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Public
@@ -51,7 +54,6 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.VpnKey
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -108,6 +110,7 @@ import com.karuhundeveloper.androidvps.ui.SectionHeader
 import com.karuhundeveloper.androidvps.ui.bytes
 import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.AccentInk
+import com.karuhundeveloper.androidvps.ui.theme.AppTheme
 import com.karuhundeveloper.androidvps.ui.theme.Danger
 import com.karuhundeveloper.androidvps.ui.theme.Line
 import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
@@ -130,6 +133,7 @@ internal enum class SettingsPage(val title: Int, val description: Int, val icon:
     SSH(R.string.settings_ssh, R.string.settings_ssh_description, Icons.Outlined.VpnKey),
     MCP(R.string.settings_mcp, R.string.settings_mcp_description, Icons.Outlined.SettingsEthernet),
     WEB(R.string.settings_web, R.string.settings_web_description, Icons.Outlined.Public),
+    APPEARANCE(R.string.settings_appearance, R.string.settings_appearance_description, Icons.Outlined.Palette),
     LANGUAGE(R.string.settings_language, R.string.settings_language_description, Icons.Outlined.Language),
     UPDATES(R.string.settings_updates, R.string.settings_updates_description, Icons.Outlined.SystemUpdate),
     ABOUT(R.string.settings_about, R.string.settings_about_description, Icons.Outlined.Info),
@@ -144,6 +148,8 @@ internal fun SettingsScreen(
     onSelectPage: (SettingsPage) -> Unit,
     language: AppLanguage,
     onLanguageChange: (AppLanguage) -> Unit,
+    appTheme: AppTheme,
+    onThemeChange: (AppTheme) -> Unit,
 ) {
     val context = LocalContext.current
     val power = context.getSystemService(PowerManager::class.java)
@@ -287,7 +293,7 @@ internal fun SettingsScreen(
     }
 
     pendingRestore?.let { uri ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { pendingRestore = null },
             title = { Text(stringResource(R.string.ui_restore_this_backup)) },
             text = {
@@ -378,8 +384,8 @@ internal fun SettingsScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(PageSpacing.Content),
+                verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
             ) {
                 if (page == null) {
                     ScreenTitle(stringResource(R.string.ui_settings), stringResource(R.string.ui_choose_what_you_want_to))
@@ -417,7 +423,7 @@ internal fun SettingsScreen(
                                     }
                                 },
                                 enabled = !ignoring,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MaterialTheme.shapes.medium,
                                 colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                             ) {
                                 Text(if (ignoring) stringResource(R.string.ui_already_exempt) else stringResource(R.string.ui_request_exemption))
@@ -587,7 +593,7 @@ internal fun SettingsScreen(
                                     singleLine = true,
                                     label = { Text(stringResource(R.string.ui_port), color = TextSecondary) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = Accent,
                                         unfocusedBorderColor = Line,
@@ -712,7 +718,7 @@ internal fun SettingsScreen(
                                     singleLine = true,
                                     label = { Text(stringResource(R.string.ui_port), color = TextSecondary) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = Accent,
                                         unfocusedBorderColor = Line,
@@ -858,6 +864,30 @@ internal fun SettingsScreen(
                             }
                         }
                     }
+                    SettingsPage.APPEARANCE -> {
+                        Panel(Modifier.selectableGroup()) {
+                            AppTheme.entries.forEachIndexed { index, option ->
+                                if (index > 0) HorizontalDivider(color = Line)
+                                val selected = appTheme == option
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .selectable(selected = selected, role = Role.RadioButton) {
+                                            if (!selected) onThemeChange(option)
+                                        }
+                                        .heightIn(min = PageSpacing.ToolbarHeight)
+                                        .padding(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(selected = selected, onClick = null)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(option.label), style = MaterialTheme.typography.titleSmall)
+                                        Text(stringResource(option.description), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     SettingsPage.LANGUAGE -> {
                         Panel {
                             Column(Modifier.selectableGroup()) {
@@ -932,7 +962,7 @@ internal fun SettingsScreen(
                                 onClick = { checkForUpdates() },
                                 enabled = updater.updatesEnabled && !checking && !downloading,
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MaterialTheme.shapes.medium,
                                 colors = ButtonDefaults.buttonColors(containerColor = SurfaceRaised, contentColor = Accent),
                             ) {
                                 Text(if (checking) stringResource(R.string.ui_checking) else stringResource(R.string.ui_check_for_updates))
@@ -944,7 +974,7 @@ internal fun SettingsScreen(
                                     enabled = updater.updatesEnabled && !checking && !downloading &&
                                         !backupBusy && !databaseState.busy && !state.installing,
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                     colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                                 ) {
                                     Text(if (downloading) stringResource(R.string.ui_downloading) else stringResource(R.string.ui_download_and_install))
@@ -994,7 +1024,7 @@ internal fun SettingsScreen(
                             Button(
                                 onClick = { confirmReset = true },
                                 enabled = state.phase is Rootfs.Phase.Ready && !state.installing && !backupBusy,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MaterialTheme.shapes.medium,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = SurfaceRaised,
                                     contentColor = Danger,
@@ -1010,7 +1040,7 @@ internal fun SettingsScreen(
     }
 
     if (confirmReset) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text(stringResource(R.string.ui_remove_debian_15f6005)) },
             text = { Text(stringResource(R.string.ui_every_file_database_and_site)) },
@@ -1027,14 +1057,12 @@ internal fun SettingsScreen(
                     Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                 }
             },
-            containerColor = SurfaceRaised,
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary,
         )
     }
 
     if (showChangelog) {
-        AlertDialog(
+        AppDialog(
+            bodyScrolls = true,
             onDismissRequest = { showChangelog = false },
             title = { Text(stringResource(R.string.ui_changelog)) },
             text = {
@@ -1064,9 +1092,6 @@ internal fun SettingsScreen(
                     Text(stringResource(R.string.ui_close), color = Accent)
                 }
             },
-            containerColor = SurfaceRaised,
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary,
         )
     }
 }
@@ -1085,7 +1110,7 @@ private fun SettingsIndex(onSelect: (SettingsPage) -> Unit) {
             SettingsGroup(stringResource(R.string.ui_system), listOf(SettingsPage.DEVICE, SettingsPage.SERVER, SettingsPage.WEB), onSelect, width)
             SettingsGroup(stringResource(R.string.ui_data), listOf(SettingsPage.BACKUPS), onSelect, width)
             SettingsGroup(stringResource(R.string.ui_remote_access), listOf(SettingsPage.SSH, SettingsPage.MCP), onSelect, width)
-            SettingsGroup(stringResource(R.string.ui_application), listOf(SettingsPage.LANGUAGE, SettingsPage.UPDATES, SettingsPage.ABOUT), onSelect, width)
+            SettingsGroup(stringResource(R.string.ui_application), listOf(SettingsPage.APPEARANCE, SettingsPage.LANGUAGE, SettingsPage.UPDATES, SettingsPage.ABOUT), onSelect, width)
             SettingsGroup(stringResource(R.string.ui_maintenance), listOf(SettingsPage.DEBIAN), onSelect, width)
         }
     }
@@ -1100,16 +1125,14 @@ private fun SettingsGroup(
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionHeader(title)
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SurfaceRaised),
-        ) {
+        Panel {
             pages.forEachIndexed { index, page ->
-                if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = Line)
+                if (index > 0) HorizontalDivider(color = Line)
                 Row(
                     modifier = Modifier.fillMaxWidth()
                         .clickable(role = Role.Button) { onSelect(page) }
                         .heightIn(min = 56.dp)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(page.icon, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))

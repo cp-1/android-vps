@@ -1,5 +1,9 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PageHeading
+import com.karuhundeveloper.androidvps.ui.Panel
+import com.karuhundeveloper.androidvps.ui.ScreenTitle
+import com.karuhundeveloper.androidvps.ui.PageSpacing
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -27,7 +31,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -160,7 +163,11 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
     }
 
     if (!installed) {
-        FileNotice(Icons.Outlined.FolderOpen, R.string.ui_install_debian_from_home, Modifier.padding(16.dp))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PageSpacing.Content),
+            verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap)) {
+            PageHeading(R.string.page_files, R.string.page_files_subtitle)
+            FileNotice(Icons.Outlined.FolderOpen, R.string.ui_install_debian_from_home)
+        }
         return
     }
     val previewName = preview
@@ -187,7 +194,9 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val grid = layout ?: (maxWidth >= 600.dp)
         val minimumTile = 138.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(PageSpacing.Content),
+            verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap)) {
+            PageHeading(R.string.page_files, R.string.page_files_subtitle)
             FolderToolbar(
                 parts = parts,
                 grid = grid,
@@ -206,7 +215,7 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).focusRequester(focus),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     label = { Text(stringResource(R.string.files_filter)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     singleLine = true,
@@ -216,13 +225,12 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             // Do not restore a grid against a one-row loading placeholder: that can clamp its saved index.
             if (listing == null && loadError != null) {
-                FileNotice(Icons.Outlined.FolderOpen, loadError, Modifier.padding(12.dp))
+                FileNotice(Icons.Outlined.FolderOpen, loadError)
             }
             if (listing != null) folders.SaveableStateProvider(path) {
                 LazyVerticalGrid(
                     columns = if (grid) GridCells.Adaptive(minimumTile) else GridCells.Fixed(1),
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 18.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(if (grid) 8.dp else 0.dp),
                 ) {
@@ -275,7 +283,7 @@ private fun FolderToolbar(
     var menu by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     LaunchedEffect(parts) { list.scrollToItem(parts.size) }
-    Column(Modifier.fillMaxWidth().background(SurfaceRaised)) {
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(SurfaceRaised)) {
         LazyRow(
             state = list,
             modifier = Modifier.fillMaxWidth(),
@@ -372,7 +380,7 @@ private fun FileEntryTile(entry: DebianFiles.Entry, grid: Boolean, onOpen: () ->
         else -> stringResource(R.string.files_special_skipped)
     }
     val name = entry.name.visibleName()
-    val shape = RoundedCornerShape(if (grid) 14.dp else 8.dp)
+    val shape = if (grid) MaterialTheme.shapes.large else MaterialTheme.shapes.small
     val clickable = Modifier.fillMaxWidth().clip(shape).clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
     val tint = if (entry.kind == DebianFiles.Kind.DIRECTORY) Accent else TextSecondary
     if (grid) {
@@ -408,13 +416,14 @@ private fun FileEntryTile(entry: DebianFiles.Entry, grid: Boolean, onOpen: () ->
 
 @Composable
 private fun FileNotice(icon: ImageVector, title: Int, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SurfaceRaised).padding(18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(icon, null, Modifier.size(28.dp), tint = Accent)
-        Text(stringResource(title), color = TextSecondary)
+    Panel(modifier) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, Modifier.size(24.dp), tint = Accent)
+            Text(stringResource(title), Modifier.weight(1f), color = TextSecondary)
+        }
     }
 }
 
@@ -424,17 +433,16 @@ private fun FilePreview(
 ) {
     var result by remember(name, parts) { mutableStateOf<FileResult<String>?>(null) }
     LaunchedEffect(name, parts) { result = fileResult { browser.readText(parts, name) } }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(PageSpacing.Content),
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap)) {
+        ScreenTitle(name.visibleName(), parts.debianPath().visibleName(), maxTitleLines = 2, maxSubtitleLines = 1)
         Row(
-            Modifier.fillMaxWidth().background(SurfaceRaised).padding(horizontal = 6.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(SurfaceRaised),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ToolIcon(Icons.AutoMirrored.Outlined.ArrowBack, R.string.files_back_to_folder, onClick = onClose)
-            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                Text(name.visibleName(), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                Text(parts.debianPath().visibleName(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-            }
+            Text(stringResource(R.string.files_read_only_label), Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall)
             ToolIcon(Icons.Outlined.ContentCopy, R.string.files_copy_path, onClick = onCopyPath)
         }
         HorizontalDivider(color = Line)
@@ -444,7 +452,7 @@ private fun FilePreview(
             failure != null -> FileNotice(Icons.Outlined.Description, failure, Modifier.padding(12.dp))
             content == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
             content.isEmpty() -> FileNotice(Icons.Outlined.Description, R.string.files_text_empty, Modifier.padding(12.dp))
-            else -> Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            else -> Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(PageSpacing.Card)) {
                 SelectionContainer { Text(content, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) }
             }
         }

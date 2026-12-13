@@ -1,8 +1,9 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PageSpacing
+import com.karuhundeveloper.androidvps.ui.AppDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -41,7 +41,6 @@ import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.ui.Panel
-import com.karuhundeveloper.androidvps.ui.ScreenTitle
 import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.Danger
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
@@ -54,14 +53,11 @@ internal fun ServicePortsScreen(state: ServerState, controller: ServerController
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PageSpacing.Content,
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
         item {
-            ScreenTitle(
-                stringResource(R.string.ui_service_ports),
-                stringResource(R.string.ui_configured_tcp_listeners_databases_remain),
-            )
+            ServicePageHeading(ServicesPage.PORTS)
         }
         items(ServicePort.entries, key = { it.name }) { service ->
             Panel {
@@ -127,7 +123,7 @@ internal fun EditListenerDialog(
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val candidate = text.toIntOrNull()
-    AlertDialog(
+    AppDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(R.string.ui_1_s_port, (title).toString())) },
         text = {

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -99,7 +98,8 @@ private fun pageGuide(page: AppPage): Guide = when (page) {
 @Composable
 internal fun PageGuideDialog(page: AppPage, onDismiss: () -> Unit) {
     val guide = pageGuide(page)
-    AlertDialog(
+    AppDialog(
+        bodyScrolls = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.page_guide_title, stringResource(page.label))) },
         text = {

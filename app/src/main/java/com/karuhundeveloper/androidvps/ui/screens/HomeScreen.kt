@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PageHeading
+import com.karuhundeveloper.androidvps.ui.PageSpacing
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.FolderOpen
 import com.karuhundeveloper.androidvps.ui.ActionRow
@@ -85,9 +87,10 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .padding(PageSpacing.Content),
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
+        PageHeading(R.string.page_home, R.string.page_home_subtitle)
         Panel(featured = true) {
             Header(state)
             Spacer(Modifier.height(14.dp))
@@ -152,12 +155,6 @@ fun HomeScreen(
 private fun Header(state: ServerState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(
-                "ANDROIDVPS",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-            )
-            Spacer(Modifier.height(6.dp))
             Text(
                 if (state.running) stringResource(R.string.ui_server_running) else stringResource(R.string.ui_server_stopped),
                 style = MaterialTheme.typography.headlineSmall,

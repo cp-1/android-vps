@@ -586,4 +586,14 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_description">Choose how the app looks. The terminal has its own theme menu.</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_system_description">Match the current Android theme.</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_light_description">Bright surfaces with deep blue accents.</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_dark_description">Dark navy surfaces with blue accents.</string>
+    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_amoled_description">Pure black background with mint accents.</string>
 </resources>

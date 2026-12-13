@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.AppDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -12,10 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.VpnKey
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -64,7 +62,6 @@ import com.karuhundeveloper.androidvps.ui.ActionButton
 import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.Panel
-import com.karuhundeveloper.androidvps.ui.SectionHeader
 import com.karuhundeveloper.androidvps.ui.StatusPill
 import com.karuhundeveloper.androidvps.ui.bytes
 import com.karuhundeveloper.androidvps.ui.theme.Accent
@@ -95,7 +92,6 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
         controller.databases.refresh()
     }
 
-    SectionHeader(stringResource(R.string.ui_databases))
     Panel(featured = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -118,7 +114,7 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
             onClick = { showDialog = true },
             modifier = Modifier.fillMaxWidth(),
             enabled = databases.installed && databases.configured && mariadb?.status == SvcStatus.RUNNING,
-            shape = RoundedCornerShape(10.dp),
+            shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
         ) {
             Icon(Icons.Outlined.Storage, contentDescription = null)
@@ -178,7 +174,8 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
         controller.databases.refresh()
     }
 
-    AlertDialog(
+    AppDialog(
+        bodyScrolls = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ui_mariadb_databases)) },
         text = {
@@ -286,7 +283,7 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                             },
                             enabled = !databases.busy && name.isNotBlank() && password.length >= 8,
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.medium,
                             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                         ) {
                             Text(stringResource(R.string.ui_create_database))
@@ -327,13 +324,10 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                 Text(stringResource(R.string.ui_close), color = Accent)
             }
         },
-        containerColor = SurfaceRaised,
-        titleContentColor = TextPrimary,
-        textContentColor = TextSecondary,
     )
 
     dropTarget?.let { target ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { dropTarget = null },
             title = { Text(stringResource(R.string.ui_drop_1_s, (target).toString())) },
             text = {
@@ -363,13 +357,10 @@ private fun DatabaseDialog(controller: ServerController, tcpPort: Int, onDismiss
                     Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                 }
             },
-            containerColor = SurfaceRaised,
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary,
         )
     }
     restoreTarget?.let { point ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { restoreTarget = null },
             title = { Text(stringResource(R.string.ui_restore_1_s, (point.database).toString())) },
             text = { Text(stringResource(R.string.ui_the_database_will_be_recreated)) },
@@ -455,7 +446,7 @@ private fun DbField(
         singleLine = true,
         label = { Text(label, color = TextSecondary) },
         placeholder = { Text(placeholder, color = TextSecondary) },
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Accent,
             unfocusedBorderColor = Line,
@@ -501,7 +492,8 @@ private fun DatabaseBrowser(database: String, controller: ServerController, onCl
         }
     }
 
-    AlertDialog(
+    AppDialog(
+        bodyScrolls = true,
         onDismissRequest = { if (selected != null) selected = null else onClose() },
         title = { Text(selected ?: database) },
         text = {

@@ -121,6 +121,14 @@ small screens instead of hiding buttons horizontally. See the
 
 The app follows Android light/dark mode. For the layout and accessibility decisions, see the [UI design brief](docs/ui-design.md).
 
+## App appearance
+
+Open **Settings → Appearance** (Indonesian: **Pengaturan → Tampilan**) and choose
+**Follow system**, **Light**, **Dark**, or **AMOLED** (black with mint accents).
+Changes apply immediately and are saved for the next launch. The terminal keeps
+its independent theme menu. Services subpages share the same heading, page
+insets and card spacing, including when Debian or a runtime is missing.
+
 ## Debian File Manager
 
 Open **Menu → File Manager** after setting up Debian. Browse its private folders, navigate with breadcrumbs,

@@ -23,6 +23,12 @@ internal val LightVpsPalette = VpsPalette(
     success = Color(0xFF136544), danger = Color(0xFFA1243F), onDanger = Color(0xFFFFFFFF),
 )
 
+internal val AmoledVpsPalette = VpsPalette(
+    canvas = Color(0xFF000000), panel = Color(0xFF111519), raised = Color(0xFF1B2228), border = Color(0xFF6F858D),
+    text = Color(0xFFF0F8FA), muted = Color(0xFFB6CBD1), action = Color(0xFF82E4D1), onAction = Color(0xFF052C26),
+    success = Color(0xFF90DFAA), danger = Color(0xFFFFADB3), onDanger = Color(0xFF430B16),
+)
+
 internal val LocalVpsPalette = staticCompositionLocalOf { DarkVpsPalette }
 
 val Ink: Color @Composable @ReadOnlyComposable get() = LocalVpsPalette.current.canvas

@@ -584,4 +584,14 @@
     <plurals name="files_entry_count">
         <item quantity="other">%d item</item>
     </plurals>
+    <string name="settings_appearance">Tampilan</string>
+    <string name="settings_appearance_description">Pilih tampilan aplikasi. Terminal punya menu tema sendiri.</string>
+    <string name="theme_system">Ikuti sistem</string>
+    <string name="theme_system_description">Ikuti tema Android yang sedang aktif.</string>
+    <string name="theme_light">Terang</string>
+    <string name="theme_light_description">Permukaan terang dengan aksen biru tua.</string>
+    <string name="theme_dark">Gelap</string>
+    <string name="theme_dark_description">Permukaan biru tua dengan aksen biru muda.</string>
+    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_amoled_description">Latar hitam pekat dengan aksen hijau mint.</string>
 </resources>

@@ -1,6 +1,5 @@
 package com.karuhundeveloper.androidvps.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -11,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 
-private fun VpsPalette.asColors(base: ColorScheme) = base.copy(
+private fun VpsPalette.asColors(base: ColorScheme, dark: Boolean) = base.copy(
     primary = action,
     onPrimary = onAction,
     primaryContainer = raised,
@@ -21,7 +20,7 @@ private fun VpsPalette.asColors(base: ColorScheme) = base.copy(
     secondaryContainer = raised,
     onSecondaryContainer = text,
     tertiary = success,
-    onTertiary = if (this == DarkVpsPalette) canvas else onAction,
+    onTertiary = if (dark) canvas else onAction,
     background = canvas,
     onBackground = text,
     surface = panel,
@@ -40,8 +39,9 @@ private fun VpsPalette.asColors(base: ColorScheme) = base.copy(
     onError = onDanger,
 )
 
-private val DarkColors = DarkVpsPalette.asColors(darkColorScheme())
-private val LightColors = LightVpsPalette.asColors(lightColorScheme())
+private val DarkColors = DarkVpsPalette.asColors(darkColorScheme(), dark = true)
+private val LightColors = LightVpsPalette.asColors(lightColorScheme(), dark = false)
+private val AmoledColors = AmoledVpsPalette.asColors(darkColorScheme(), dark = true)
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
@@ -52,11 +52,20 @@ private val AppShapes = Shapes(
 )
 
 @Composable
-fun AndroidVpsTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    CompositionLocalProvider(LocalVpsPalette provides if (dark) DarkVpsPalette else LightVpsPalette) {
+internal fun AndroidVpsTheme(preference: AppTheme, dark: Boolean, content: @Composable () -> Unit) {
+    val palette = when {
+        preference == AppTheme.AMOLED -> AmoledVpsPalette
+        dark -> DarkVpsPalette
+        else -> LightVpsPalette
+    }
+    val colors = when {
+        preference == AppTheme.AMOLED -> AmoledColors
+        dark -> DarkColors
+        else -> LightColors
+    }
+    CompositionLocalProvider(LocalVpsPalette provides palette) {
         MaterialTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
+            colorScheme = colors,
             typography = AppTypography,
             shapes = AppShapes,
             content = content,

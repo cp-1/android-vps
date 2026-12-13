@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PageSpacing
+import com.karuhundeveloper.androidvps.ui.AppDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,17 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -89,9 +87,10 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
     val cron = state.services.firstOrNull { it.id == "cron" }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PageSpacing.Content,
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
+        item { ServicePageHeading(ServicesPage.SCHEDULES) }
         item {
             Panel(featured = true) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -180,7 +179,7 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
     }
 
     logJob?.let { job ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { logJob = null },
             title = { Text(job.name) },
             text = {
@@ -201,14 +200,11 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
                     Text(stringResource(R.string.ui_close), color = Accent)
                 }
             },
-            containerColor = SurfaceRaised,
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary,
         )
     }
 
     deleteJob?.let { job ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { deleteJob = null },
             title = { Text(stringResource(R.string.ui_delete_1_s, (job.name).toString())) },
             text = { Text(stringResource(R.string.ui_the_schedule_and_its_log)) },
@@ -225,9 +221,6 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
                     Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                 }
             },
-            containerColor = SurfaceRaised,
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary,
         )
     }
 }
@@ -251,7 +244,8 @@ private fun JobDialog(controller: ServerController, onDismiss: () -> Unit) {
         "0 3 1 * *" to stringResource(R.string.ui_monthly),
     )
 
-    AlertDialog(
+    AppDialog(
+        bodyScrolls = true,
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(R.string.ui_new_scheduled_job)) },
         text = {
@@ -259,7 +253,7 @@ private fun JobDialog(controller: ServerController, onDismiss: () -> Unit) {
                 Modifier
                     .heightIn(max = 520.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
             ) {
                 JobLabel(stringResource(R.string.ui_name))
                 JobField(
@@ -276,7 +270,7 @@ private fun JobDialog(controller: ServerController, onDismiss: () -> Unit) {
                     presets.forEach { (expression, label) ->
                         OutlinedButton(
                             onClick = { schedule = expression; error = null },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.medium,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         ) {
                             Text(
@@ -342,9 +336,6 @@ private fun JobDialog(controller: ServerController, onDismiss: () -> Unit) {
                 Text(stringResource(R.string.ui_cancel), color = TextSecondary)
             }
         },
-        containerColor = SurfaceRaised,
-        titleContentColor = TextPrimary,
-        textContentColor = TextSecondary,
     )
 }
 
@@ -372,7 +363,7 @@ private fun JobField(
         textStyle = MaterialTheme.typography.bodyMedium.let {
             if (monospace) it.copy(fontFamily = FontFamily.Monospace) else it
         },
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Accent,
             unfocusedBorderColor = Line,

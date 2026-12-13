@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PageSpacing
+import com.karuhundeveloper.androidvps.ui.AppDialog
 import com.karuhundeveloper.androidvps.ui.PrimaryButton
 import android.content.Context
 import android.content.Intent
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,7 +38,6 @@ import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -87,7 +87,6 @@ import com.karuhundeveloper.androidvps.ui.theme.Danger
 import com.karuhundeveloper.androidvps.ui.theme.Line
 import com.karuhundeveloper.androidvps.ui.theme.Success
 import com.karuhundeveloper.androidvps.ui.theme.Surface
-import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
 
@@ -117,31 +116,29 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
     }
 
     val debianReady = controller.rootfs.installed
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-            val totalDisk = projects.sumOf { diskUsage[it.slug] ?: 0L }
-            ScreenTitle(
-                stringResource(R.string.ui_projects),
-                if (totalDisk > 0) stringResource(R.string.ui_sites_apps_and_workers_1, bytes(totalDisk))
-                else stringResource(R.string.ui_sites_apps_and_workers_with),
-            )
-            if (debianReady) {
-                Spacer(Modifier.height(10.dp))
-                PrimaryButton(stringResource(R.string.ui_new), Icons.Outlined.Add) { showCreate = true }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PageSpacing.Content,
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
+    ) {
+        item {
+            Column {
+                val totalDisk = projects.sumOf { diskUsage[it.slug] ?: 0L }
+                ScreenTitle(
+                    stringResource(R.string.ui_projects),
+                    if (totalDisk > 0) stringResource(R.string.ui_sites_apps_and_workers_1, bytes(totalDisk))
+                    else stringResource(R.string.ui_sites_apps_and_workers_with),
+                )
+                if (debianReady) {
+                    Spacer(Modifier.height(10.dp))
+                    PrimaryButton(stringResource(R.string.ui_new), Icons.Outlined.Add) { showCreate = true }
             }
+          }
         }
 
         if (!debianReady) {
-            Column(Modifier.padding(horizontal = 20.dp)) {
-                Panel { EmptyHint(stringResource(R.string.ui_install_debian_from_home_before)) }
-            }
-            return@Column
-        }
-
-        LazyColumn(
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+            item { Panel { EmptyHint(stringResource(R.string.ui_install_debian_from_home_before)) } }
+        } else {
             if (projects.isEmpty()) {
                 item {
                     Panel {
@@ -218,7 +215,7 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
     }
 
     removeTarget?.let { project ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { removeTarget = null },
             title = { Text(stringResource(R.string.ui_remove_1_s, (project.name).toString())) },
             text = {
@@ -239,9 +236,6 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
                     Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                 }
             },
-            containerColor = SurfaceRaised,
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary,
         )
     }
 }
@@ -451,7 +445,8 @@ private fun ProjectDialog(
     val canSave = name.isNotBlank() && (!needsVersion || versions.isNotEmpty()) &&
         (isEdit || storage != ProjectStorage.SHARED || sharedReady)
 
-    AlertDialog(
+    AppDialog(
+        bodyScrolls = true,
         onDismissRequest = onDismiss,
         title = { Text(if (isEdit) stringResource(R.string.ui_edit_project) else stringResource(R.string.ui_new_project)) },
         text = {
@@ -723,9 +718,6 @@ private fun ProjectDialog(
                 Text(stringResource(R.string.ui_cancel), color = TextSecondary)
             }
         },
-        containerColor = SurfaceRaised,
-        titleContentColor = TextPrimary,
-        textContentColor = TextSecondary,
     )
 }
 
@@ -748,7 +740,7 @@ private fun ProjectField(
         singleLine = true,
         placeholder = { Text(placeholder, color = TextSecondary.copy(alpha = 0.7f)) },
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Accent,
             unfocusedBorderColor = Line,

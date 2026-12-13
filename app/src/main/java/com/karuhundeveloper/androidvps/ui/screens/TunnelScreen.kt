@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PageSpacing
+import com.karuhundeveloper.androidvps.ui.AppDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -31,7 +33,6 @@ import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -121,8 +122,8 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .padding(PageSpacing.Content),
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
         ScreenTitle(
             stringResource(R.string.ui_cloudflare_tunnel),
@@ -198,7 +199,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     placeholder = { Text("eyJhIjoi…", color = TextSecondary) },
                     visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     colors = fieldColors(),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -213,7 +214,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                             editConnector = false
                         },
                         enabled = token.trim() != controller.token(),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.medium,
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                     ) {
                         Text(stringResource(R.string.ui_save_token))
@@ -305,7 +306,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     label = { Text(stringResource(R.string.ui_cloudflare_api_token)) },
                     visualTransformation = if (revealApi) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     colors = fieldColors(),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -325,7 +326,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                             editingApi = false
                         },
                         enabled = apiToken.trim().isNotEmpty(),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.medium,
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
                     ) {
                         Text(stringResource(R.string.ui_save_connect))
@@ -545,7 +546,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
     }
 
     if (confirmDisconnect) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDisconnect = false },
             title = { Text(stringResource(R.string.ui_disconnect_cloudflare)) },
             text = {
@@ -613,7 +614,7 @@ private fun AddRouteDialog(
     var port by rememberSaveable { mutableStateOf(defaultPort.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ui_add_public_route)) },
         text = {
@@ -631,7 +632,7 @@ private fun AddRouteDialog(
                     singleLine = true,
                     label = { Text(stringResource(R.string.ui_hostname)) },
                     placeholder = { Text("app.example.com") },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.medium,
                     colors = fieldColors(),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -642,7 +643,7 @@ private fun AddRouteDialog(
                     singleLine = true,
                     label = { Text(stringResource(R.string.ui_local_port)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.medium,
                     colors = fieldColors(),
                 )
                 error?.let {

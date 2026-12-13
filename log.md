@@ -1,5 +1,12 @@
 # AndroidVPS fork change log
 
+## Consistent layout and saved appearance (2026-12-13 UTC)
+
+- Align all six Services detail pages and the seven main destinations with shared gutters, titles, panels and spacing. Preserve scrolling for detail pages, the file browser and the terminal viewport.
+- Standardize popup dialogs (including help, logs, confirmations and forms) and use a scrollable body with the action area kept separate.
+- Add Settings → Appearance with Follow system, Light, Dark and AMOLED, saved separately from Terminal. Add English/Indonesian labels and contrast/navigation regression checks.
+- No APK, package ID, versionCode or signing change.
+
 ## AndroidVPS 0.8.3 update build (2026-12-13 UTC)
 
 - Set versionCode 14 to update the permanently signed 0.8.2 APK (code 13), leaving the package and signing configuration unchanged.

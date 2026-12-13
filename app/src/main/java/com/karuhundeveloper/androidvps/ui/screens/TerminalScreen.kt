@@ -1,7 +1,8 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PageSpacing
+import com.karuhundeveloper.androidvps.ui.AppDialog
 import android.content.ClipboardManager
-import android.content.Context
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -20,13 +21,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -163,8 +162,10 @@ fun TerminalScreen(controller: ServerController) {
                 .padding(horizontal = 6.dp),
         ) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                    .clip(RoundedCornerShape(12.dp)).background(palette.line.copy(alpha = 0.28f)),
+                Modifier.fillMaxWidth()
+                    .padding(start = PageSpacing.Gutter - 6.dp, end = PageSpacing.Gutter - 6.dp, top = PageSpacing.Top)
+                    .heightIn(min = PageSpacing.ToolbarHeight)
+                    .clip(MaterialTheme.shapes.large).background(palette.line.copy(alpha = 0.28f)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(start = 6.dp)) {
@@ -338,7 +339,7 @@ fun TerminalScreen(controller: ServerController) {
         }
 
         pendingPaste?.let { text ->
-            AlertDialog(
+            AppDialog(
                 onDismissRequest = { pendingPaste = null },
                 title = { Text(stringResource(R.string.terminal_paste_title)) },
                 text = { Text(stringResource(R.string.terminal_paste_warning)) },
@@ -353,7 +354,7 @@ fun TerminalScreen(controller: ServerController) {
         }
 
         if (confirmRestart) {
-            AlertDialog(
+            AppDialog(
                 onDismissRequest = { confirmRestart = false },
                 title = { Text(stringResource(R.string.ui_restart_the_shell)) },
                 text = { Text(stringResource(R.string.terminal_restart_warning)) },

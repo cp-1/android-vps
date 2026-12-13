@@ -17,7 +17,7 @@ class SettingsTerminalSources(unittest.TestCase):
         labels = {e.attrib["name"]: (e.text or "").strip('"') for e in resources.findall("string")}
         enum = source.split("internal enum class SettingsPage", 1)[1].split("}", 1)[0]
         routes = dict(re.findall(r'^    ([A-Z]+)\(R.string.(settings_\w+),', enum, re.M))
-        self.assertEqual(10, len(routes))
+        self.assertEqual(11, len(routes))
         index = source.split("private fun SettingsIndex", 1)[1].split("private fun SettingsGroup", 1)[0]
         screens = source.split("when (page) {", 1)[1]
         self.assertCountEqual(routes.keys(), re.findall(r'SettingsPage\.([A-Z]+)', index))

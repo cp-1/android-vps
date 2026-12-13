@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -89,7 +90,7 @@ fun Panel(
             .clip(shape)
             .background(if (featured) MaterialTheme.colorScheme.primaryContainer else Surface)
             .border(1.dp, if (featured) Line else Line.copy(alpha = 0.50f), shape)
-            .padding(16.dp),
+            .padding(PageSpacing.Card),
         content = content,
     )
 }
@@ -319,12 +320,20 @@ fun TerminalText(
 }
 
 @Composable
-fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+fun ScreenTitle(
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    maxTitleLines: Int = Int.MAX_VALUE,
+    maxSubtitleLines: Int = Int.MAX_VALUE,
+) {
+    Column(modifier.fillMaxWidth()) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
+            maxLines = maxTitleLines, overflow = TextOverflow.Ellipsis)
         if (subtitle != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            Spacer(Modifier.height(PageSpacing.HeaderGap))
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary,
+                maxLines = maxSubtitleLines, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -16,7 +16,7 @@ def brightness(hex_color):
 class UiDesignSources(unittest.TestCase):
     def test_palette_text_and_primary_actions_have_aa_contrast(self):
         source = (UI / "theme/Color.kt").read_text()
-        for scheme in ("DarkVpsPalette", "LightVpsPalette"):
+        for scheme in ("DarkVpsPalette", "LightVpsPalette", "AmoledVpsPalette"):
             block = source.split(f"val {scheme} = VpsPalette(", 1)[1].split("\n)", 1)[0]
             palette = dict(re.findall(r"(\w+) = Color\(0xFF([0-9A-F]{6})\)", block))
             pairs = [(f, b) for f in ("text", "muted", "action", "success", "danger")
@@ -30,10 +30,41 @@ class UiDesignSources(unittest.TestCase):
         theme = (UI / "theme/Theme.kt").read_text()
         activity = (UI.parent / "MainActivity.kt").read_text()
         shell = (UI / "AppRoot.kt").read_text()
-        self.assertIn("isSystemInDarkTheme()", theme)
+        self.assertIn("appTheme.isDark(isSystemInDarkTheme())", activity)
+        self.assertIn("isAppearanceLightStatusBars = !dark", activity)
         self.assertIn("LocalVpsPalette provides", theme)
         self.assertEqual(2, activity.count("SystemBarStyle.auto("))
         self.assertIn("page == AppPage.TERMINAL) Modifier else Modifier.widthIn(max = 1080.dp)", shell)
+
+    def test_services_detail_pages_share_heading_and_spacing(self):
+        files = ("ServicesScreen.kt", "SchedulesSection.kt", "ServicePortsDialog.kt", "PhpExtensionsScreen.kt")
+        sources = [(UI / "screens" / file).read_text() for file in files]
+        for source in sources:
+            self.assertIn("contentPadding = PageSpacing.Content", source)
+        for route in ("PROCESSES", "RUNTIMES", "DATABASES", "SCHEDULES", "PORTS", "PHP_EXTENSIONS"):
+            self.assertEqual(1, sum(source.count(f"ServicePageHeading(ServicesPage.{route})") for source in sources))
+        self.assertLess(sources[0].index("ServicePageHeading(ServicesPage.RUNTIMES)"),
+                        sources[0].index("if (!controller.rootfs.installed)"))
+
+    def test_every_app_dialog_uses_the_same_frame(self):
+        sources = [*UI.glob("screens/*.kt"), UI / "PageGuide.kt"]
+        self.assertTrue(any("AppDialog(" in file.read_text() for file in sources))
+        for file in sources:
+            self.assertNotIn("AlertDialog(", file.read_text(), file.name)
+        shell = (UI / "Layout.kt").read_text()
+        self.assertIn("MaterialTheme.shapes.extraLarge", shell)
+        self.assertIn("verticalScroll(rememberScrollState())", shell)
+
+    def test_theme_selection_is_saved_independently_of_terminal(self):
+        preference = (UI / "theme/AppTheme.kt").read_text()
+        self.assertEqual(["system", "light", "dark", "amoled"], re.findall(r'^    [A-Z]+\("([^"]+)"', preference, re.M))
+        self.assertIn('KEY = "app_theme"', preference)
+        self.assertIn("?: SYSTEM", preference)
+        self.assertIn("putString(KEY, key).apply()", preference)
+        settings = (UI / "screens/SettingsScreen.kt").read_text()
+        self.assertIn("AppTheme.entries.forEachIndexed", settings)
+        self.assertIn("onThemeChange(option)", settings)
+        self.assertNotIn("app_theme", (UI / "screens/TerminalScreen.kt").read_text())
 
     def test_responsive_indexes_and_loading_do_not_compose_a_placeholder_grid(self):
         services = (UI / "screens/ServicesScreen.kt").read_text()

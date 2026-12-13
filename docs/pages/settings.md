@@ -13,6 +13,7 @@ Di layar sempit atau saat font diperbesar, deretan tombol dapat turun ke baris b
 | **Backups & projects** | Pilih **Full backup** untuk proyek dan database yang dikonfigurasi, atau **Back up projects only** untuk file proyek dan manifest saja. Bagian manifest menyediakan ekspor/impor JSON tanpa file proyek. |
 | **SSH** | Atur server SSH, port, dan kunci akses. Matikan jika tidak digunakan. |
 | **MCP** | Kelola MCP secara terpisah. Matikan jika tidak digunakan dan jangan bagikan token atau buka endpoint ke internet. |
+| **Appearance** | Pilih **Ikuti sistem**, **Terang**, **Gelap**, atau **AMOLED**. Tema langsung berlaku dan tersimpan; warna terminal diatur dari menu Terminal. |
 | **Language** | Pilih **English** atau **Bahasa Indonesia**. Pilihan disimpan untuk pembukaan berikutnya. Output Debian dan log layanan tetap dalam bahasa aslinya. |
 | **Updates** | Periksa rilis stabil fork. Pilih **Perbarui** tanpa uninstall; Preview tidak ikut jalur stabil. Baca [panduan update aman](../safe-updates.md) jika sertifikat lama berbeda. |
 | **About** | Lihat versi dan informasi lisensi. |

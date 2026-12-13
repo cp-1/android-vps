@@ -70,6 +70,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -87,6 +89,7 @@ import com.karuhundeveloper.androidvps.ui.screens.TerminalScreen
 import com.karuhundeveloper.androidvps.ui.screens.TunnelScreen
 import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.AccentInk
+import com.karuhundeveloper.androidvps.ui.theme.AppTheme
 import com.karuhundeveloper.androidvps.ui.theme.Ink
 import com.karuhundeveloper.androidvps.ui.theme.Line
 import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
@@ -112,7 +115,13 @@ private val bottomNavPages = listOf(
 )
 
 @Composable
-fun AppRoot(controller: ServerController, language: AppLanguage, onLanguageChange: (AppLanguage) -> Unit) {
+internal fun AppRoot(
+    controller: ServerController,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
+    appTheme: AppTheme,
+    onThemeChange: (AppTheme) -> Unit,
+) {
     val state by controller.state.collectAsStateWithLifecycle()
     var pageKey by rememberSaveable { mutableStateOf(AppPage.HOME.name) }
     var guideVisible by rememberSaveable { mutableStateOf(false) }
@@ -179,7 +188,7 @@ fun AppRoot(controller: ServerController, language: AppLanguage, onLanguageChang
                 AppPage.FILES -> FilesScreen(state, controller, allowBack = !drawer.isOpen)
                 AppPage.SETTINGS -> SettingsScreen(
                     state, controller, settingsPage, { settingsKey = it.name },
-                    language, onLanguageChange,
+                    language, onLanguageChange, appTheme, onThemeChange,
                 )
             }
         }
@@ -303,7 +312,7 @@ private fun PageScaffold(
         topBar = {
             Column(Modifier.fillMaxWidth().background(SurfaceRaised).statusBarsPadding()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = PageSpacing.ToolbarHeight).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onBack != null) {
@@ -318,7 +327,7 @@ private fun PageScaffold(
                     }
                     Text(
                         text = title,
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleLarge,

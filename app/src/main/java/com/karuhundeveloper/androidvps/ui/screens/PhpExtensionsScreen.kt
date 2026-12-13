@@ -1,20 +1,19 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PageSpacing
+import com.karuhundeveloper.androidvps.ui.AppDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -41,8 +40,6 @@ import com.karuhundeveloper.androidvps.core.phpExtensionCatalog
 import com.karuhundeveloper.androidvps.ui.ActionButton
 import com.karuhundeveloper.androidvps.ui.LogText
 import com.karuhundeveloper.androidvps.ui.Panel
-import com.karuhundeveloper.androidvps.ui.ScreenTitle
-import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.Danger
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
@@ -78,11 +75,11 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PageSpacing.Content,
+            verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
         ) {
             item {
-                ScreenTitle(stringResource(R.string.ui_php_extensions), stringResource(R.string.ui_check_and_configure_modules_for))
+                ServicePageHeading(ServicesPage.PHP_EXTENSIONS)
             }
             if (version == null) {
                 item { Panel { Text(stringResource(R.string.ui_install_php_from_runtimes_first)) } }
@@ -155,7 +152,7 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
             PhpExtensionAction.ENABLE, PhpExtensionAction.DISABLE ->
                 stringResource(R.string.php_sapi_config, request.sapi?.label.orEmpty(), request.version)
         }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { pending = null },
             title = { Text("${request.action.localizedLabel()} ${request.name}?") },
             text = { Text(stringResource(R.string.php_extension_confirm, request.version, effect)) },
