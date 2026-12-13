@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.DialogButton
+import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
 import com.karuhundeveloper.androidvps.ui.AppDialog
 import android.content.ClipboardManager
@@ -344,12 +346,12 @@ fun TerminalScreen(controller: ServerController) {
                 title = { Text(stringResource(R.string.terminal_paste_title)) },
                 text = { Text(stringResource(R.string.terminal_paste_warning)) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    DialogButton(onClick = {
                         pendingPaste = null
                         if (running) session?.emulator?.paste(text)
                     }) { Text(stringResource(R.string.terminal_paste)) }
                 },
-                dismissButton = { TextButton(onClick = { pendingPaste = null }) { Text(stringResource(R.string.ui_cancel)) } },
+                dismissButton = { DialogButton(tone = DialogTone.SECONDARY, onClick = { pendingPaste = null }) { Text(stringResource(R.string.ui_cancel)) } },
             )
         }
 
@@ -359,9 +361,9 @@ fun TerminalScreen(controller: ServerController) {
                 title = { Text(stringResource(R.string.ui_restart_the_shell)) },
                 text = { Text(stringResource(R.string.terminal_restart_warning)) },
                 confirmButton = {
-                    TextButton(onClick = { confirmRestart = false; restart() }) { Text(stringResource(R.string.ui_restart)) }
+                    DialogButton(onClick = { confirmRestart = false; restart() }) { Text(stringResource(R.string.ui_restart)) }
                 },
-                dismissButton = { TextButton(onClick = { confirmRestart = false }) { Text(stringResource(R.string.ui_cancel)) } },
+                dismissButton = { DialogButton(tone = DialogTone.SECONDARY, onClick = { confirmRestart = false }) { Text(stringResource(R.string.ui_cancel)) } },
             )
         }
     }

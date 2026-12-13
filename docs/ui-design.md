@@ -6,7 +6,7 @@ AndroidVPS is a native Android control panel for a Debian environment, not a mar
 
 - Content starts 24 dp below the toolbar, with 20 dp side gutters and 24 dp bottom room on scrollable pages. Primary sections use a 12 dp gap; shared panels use 16 dp padding. The terminal aligns its toolbar but keeps its text viewport and key strip compact.
 - Processes, Runtimes, Databases, Schedules, Manage ports and PHP Extensions use the same heading component and page insets, including when no services/packages are installed. The toolbar still provides a back button and help. Settings uses the same margins for the index and every subpage.
-- Main cards use the shared Panel frame. Confirmation dialogs, form dialogs, page help and log dialogs use the same Material frame with a scrollable body and separate action area. File list entries, breadcrumb chips, and terminal key caps intentionally stay compact.
+- Main cards use the shared Panel frame. Confirmation dialogs, form dialogs, page help and log dialogs use the same Material frame with a scrollable body and separate action area, with high-contrast button borders, a visible keyboard focus edge and wrapping labels. File list entries, breadcrumb chips, and terminal key caps intentionally stay compact.
 
 ## Style and interaction
 
@@ -20,12 +20,12 @@ AndroidVPS is a native Android control panel for a Debian environment, not a mar
 | --- | --- |
 | Home | Show server status and start/stop together before system metrics. Test readiness and quick links to Services and Files. |
 | Services | Arrange the index in width-adaptive tiles, with a full-width Manage ports action. Open Processes, Runtimes/PHP, Databases, and Schedules. Open and cancel a port editor on a test instance. |
-| Projects | Present New as the single obvious creation action once Debian is ready. Confirm the form is available only when usable and a status or log view still works. |
+| Projects | Present New as the single obvious creation action once Debian is ready. Separate project status, files and operations, and avoid repeating the same heading in the toolbar and cards. Confirm the form is available only when usable and a status or log view still works. |
 | Terminal | Quiet toolbar and distinct key strip, native viewport fills available space. Verify keyboard toggling, Nano, and preservation of terminal-specific theme choices. |
 | Tunnel | Put connector status and start/stop in the prominent panel. Confirm API permissions and route details can still be expanded without changing configuration. |
-| Files | Maintain list/grid styling, use a labeled filter, and restore a scrolled folder only once its entries are loaded. Test preview→Back and child folder→Back independently. |
+| Files | Maintain list/grid styling, use a labeled filter, and restore a scrolled folder only once its entries are loaded. Project-scoped folders use the toolbar Back action for a nested folder or preview, and return to the project detail at the project root. Test preview→Back and child folder→Back independently. |
 | Settings | Keep grouped pages, with two columns when content width permits; confirm both Back controls preserve the original scroll. |
-| MariaDB | Use the native database list → database details → table sample hierarchy. Create and Recovery are full-page destinations; delete and restore still require confirmation. |
+| MariaDB | Use the native database list → database details → table sample hierarchy. Prefer row cards at narrow widths or large font sizes, with a separate option to show the table grid. Create and Recovery are full-page destinations; delete and restore still require confirmation. |
 | Dialogs | Keep raised theme surfaces, accessible actions and enough width for an actual field label. |
 
 Device acceptance: Follow system, Light, Dark and AMOLED (switch in-app, rotate and reopen to verify persistence), English and Bahasa Indonesia, 320/360 dp phones, landscape/tablet, 1.0× and 1.5× font, keyboard visible, and TalkBack. Use disposable projects and avoid real changes during the visual smoke test. Source and contrast tests do not replace these checks.

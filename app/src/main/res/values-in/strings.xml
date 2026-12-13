@@ -616,4 +616,13 @@
     <string name="project_open_folder">Buka folder</string>
     <string name="project_back_to_detail">Kembali ke detail proyek</string>
     <string name="project_back_to_list">Kembali ke daftar proyek</string>
+    <string name="project_files_title">File proyek</string>
+    <string name="project_back_inside_folder">Kembali satu tingkat</string>
+    <string name="db_sample_row">Baris %1$d</string>
+    <string name="db_sample_view_cards">Tampilkan kartu baris</string>
+    <string name="db_sample_view_grid">Tampilkan kisi tabel</string>
+    <string name="db_sample_scroll_hint">Geser ke samping untuk melihat kolom lain.</string>
+    <string name="db_filter_no_matches">Tidak ada nama yang cocok dengan filter ini.</string>
+    <string name="db_show_password">Tampilkan kata sandi</string>
+    <string name="db_hide_password">Sembunyikan kata sandi</string>
 </resources>

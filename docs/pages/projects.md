@@ -15,7 +15,7 @@ Bila port sudah dipakai, pilih port lain. Bila aplikasi gagal mulai, cek runtime
 salinan file branch default dari repo publik (bukan clone dengan riwayat Git).
 Pilih runtime yang terpasang dan isi folder web atau perintah mulai. Hasil impor
 terpisah dari proyek lain dan tetap berhenti sampai kamu menekan **Mulai**.
-Ketuk nama proyek → **Buka folder** untuk melihat file proyek yang dipilih. Link
+Ketuk nama proyek → **Buka folder** untuk melihat file proyek yang dipilih. Panah Kembali menutup pratinjau, naik folder, lalu kembali ke detail proyek dari folder awal. Link
 lokal tampil di detail jika proyek web berjalan.
 
 Simpan backup sebelum menghapus proyek. Untuk pindah penyimpanan, buat proyek baru dan pindahkan

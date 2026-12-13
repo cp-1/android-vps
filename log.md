@@ -1,5 +1,12 @@
 # AndroidVPS fork change log
 
+## Compact layouts and visible modal actions (2026-12-13 UTC)
+
+- Separate project status, files, and management controls; give scoped folders one breadcrumb path and a consistent Back action. Keep the shared 24 dp top inset and project-specific read-only file access.
+- Reflow Processes, Runtimes, PHP Extensions, Ports, Schedules, and MariaDB panels for small widths and enlarged type. MariaDB uses record cards on compact layouts, with a table view available, and uses transient success notices with dismissible errors.
+- Standardize visible borders for confirm, cancel, and destructive modal actions. Reduce visual padding in wrapped project selectors while retaining 48 dp touch targets and explicit row gaps.
+- Document Android acceptance checks and add host regressions. No APK, app ID, version, or signing change.
+
 ## AndroidVPS 0.8.4 update build (2026-12-13 UTC)
 
 - Set versionCode 15 for in-place upgrades from the permanently signed 0.8.3 build (code 14); package ID and signing configuration stay unchanged.

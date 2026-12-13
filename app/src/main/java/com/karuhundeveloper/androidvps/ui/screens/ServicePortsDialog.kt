@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.DialogButton
+import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
 import com.karuhundeveloper.androidvps.ui.AppDialog
 import androidx.compose.foundation.layout.Arrangement
@@ -11,12 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -24,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -42,7 +46,6 @@ import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.theme.Accent
-import com.karuhundeveloper.androidvps.ui.theme.Danger
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
@@ -51,12 +54,15 @@ internal fun ServicePortsScreen(state: ServerState, controller: ServerController
     var editingKey by rememberSaveable { mutableStateOf<String?>(null) }
     val editing = ServicePort.entries.firstOrNull { it.name == editingKey }
 
-    LazyColumn(
+    val largeText = LocalDensity.current.fontScale >= 1.4f
+    LazyVerticalGrid(
+        columns = if (largeText) GridCells.Fixed(1) else GridCells.Adaptive(300.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PageSpacing.Content,
+        horizontalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
         verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             ServicePageHeading(ServicesPage.PORTS)
         }
         items(ServicePort.entries, key = { it.name }) { service ->
@@ -70,7 +76,7 @@ internal fun ServicePortsScreen(state: ServerState, controller: ServerController
                 )
             }
         }
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
                 stringResource(R.string.ui_site_ports_live_in_projects),
                 color = TextSecondary,
@@ -100,7 +106,7 @@ internal fun servicePortEditHint(port: ServicePort): String = when (port) {
 @Composable
 internal fun PortEditButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
     OutlinedButton(
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 48.dp).widthIn(min = 48.dp),
         onClick = onClick,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),
     ) {
@@ -123,11 +129,12 @@ internal fun EditListenerDialog(
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val candidate = text.toIntOrNull()
+    val outOfRange = text.isNotEmpty() && (candidate == null || candidate !in 1024..65535)
     AppDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(R.string.ui_1_s_port, (title).toString())) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(note, style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = text,
@@ -135,21 +142,24 @@ internal fun EditListenerDialog(
                         text = it.filter { digit -> digit in '0'..'9' }.take(5)
                         error = null
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.ui_tcp_port_1024_65535)) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    label = { Text(stringResource(R.string.ui_port)) },
+                    isError = outOfRange || error != null,
+                    supportingText = {
+                        Text(error ?: stringResource(R.string.ui_tcp_port_1024_65535))
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     enabled = !saving,
                 )
                 if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                error?.let { Text(it, color = Danger, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
-            Button(
+            DialogButton(
                 enabled = candidate != null && candidate in 1024..65535 && candidate != current && !saving,
                 onClick = {
-                    val value = candidate ?: return@Button
+                    val value = candidate ?: return@DialogButton
                     saving = true
                     scope.launch {
                         try {
@@ -162,6 +172,6 @@ internal fun EditListenerDialog(
                 },
             ) { Text(stringResource(R.string.ui_save_port)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.ui_cancel)) } },
+        dismissButton = { DialogButton(tone = DialogTone.SECONDARY, onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.ui_cancel)) } },
     )
 }

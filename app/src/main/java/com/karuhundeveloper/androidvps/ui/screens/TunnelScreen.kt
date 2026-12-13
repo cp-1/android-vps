@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.DialogButton
+import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
 import com.karuhundeveloper.androidvps.ui.AppDialog
 import android.content.Context
@@ -555,16 +557,16 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                DialogButton(tone = DialogTone.DESTRUCTIVE, onClick = {
                     confirmDisconnect = false
                     controller.tunnels.disconnect()
                 }) {
-                    Text(stringResource(R.string.ui_disconnect), color = Danger)
+                    Text(stringResource(R.string.ui_disconnect))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDisconnect = false }) {
-                    Text(stringResource(R.string.ui_cancel), color = TextSecondary)
+                DialogButton(tone = DialogTone.SECONDARY, onClick = { confirmDisconnect = false }) {
+                    Text(stringResource(R.string.ui_cancel))
                 }
             },
         )
@@ -653,20 +655,20 @@ private fun AddRouteDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            DialogButton(onClick = {
                 val number = port.toIntOrNull()
                 if (number == null) {
                     error = context.getString(R.string.ui_port_must_be_a_number)
-                    return@TextButton
+                    return@DialogButton
                 }
                 val message = controller.tunnels.addRoute(hostname, number)
                 if (message == null) onDismiss() else error = message
             }) {
-                Text(stringResource(R.string.ui_add), color = Accent)
+                Text(stringResource(R.string.ui_add))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel), color = TextSecondary) }
+            DialogButton(tone = DialogTone.SECONDARY, onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) }
         },
     )
 }

@@ -1,15 +1,16 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.DialogButton
+import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
 import com.karuhundeveloper.androidvps.ui.AppDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -18,7 +19,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +51,6 @@ private data class ExtensionChange(
     val sapi: PhpExtensionSapi? = null,
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PhpExtensionsScreen(controller: ServerController) {
     val runtimes by controller.runtimes.state.collectAsStateWithLifecycle()
@@ -85,11 +84,12 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
                 item { Panel { Text(stringResource(R.string.ui_install_php_from_runtimes_first)) } }
             } else {
                 item {
-                    Panel(featured = true) {
+                    Panel(featured = true, verticalSpace = 8.dp) {
                         Text(stringResource(R.string.ui_php_version), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ServiceActionRow {
                             versions.forEach { value ->
                                 FilterChip(
+                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                                     selected = value == version,
                                     onClick = { selection = value },
                                     enabled = !busy,
@@ -117,9 +117,9 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
                 if (current?.readable == true) {
                     item {
                         Panel {
-                            TextButton(onClick = { showModules = !showModules }) {
-                                Text(if (showModules) stringResource(R.string.ui_hide_loaded_modules) else stringResource(R.string.ui_show_all_loaded_modules))
-                            }
+                            ActionButton(
+                                stringResource(if (showModules) R.string.ui_hide_loaded_modules else R.string.ui_show_all_loaded_modules),
+                            ) { showModules = !showModules }
                             if (showModules) {
                                 Text("CLI: ${current.cli.sorted().joinToString()}", style = MaterialTheme.typography.bodySmall)
                                 Spacer(Modifier.height(6.dp))
@@ -134,9 +134,9 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
                 if (log.isNotEmpty() && (activeTask?.startsWith("php-extensions:") == true || current != null)) {
                     item {
                         Panel {
-                            TextButton(onClick = { showLog = !showLog }) {
-                                Text(if (showLog) stringResource(R.string.ui_hide_runtime_log) else stringResource(R.string.ui_show_runtime_log))
-                            }
+                            ActionButton(
+                                stringResource(if (showLog) R.string.ui_hide_runtime_log else R.string.ui_show_runtime_log),
+                            ) { showLog = !showLog }
                             if (showLog) LogText(log, maxLines = 24)
                         }
                     }
@@ -157,7 +157,7 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
             title = { Text("${request.action.localizedLabel()} ${request.name}?") },
             text = { Text(stringResource(R.string.php_extension_confirm, request.version, effect)) },
             confirmButton = {
-                TextButton(
+                DialogButton(
                     onClick = {
                         pending = null
                         controller.runtimes.changePhpExtension(request.version, request.name, request.action, request.sapi)
@@ -165,12 +165,11 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
                     enabled = !busy && request.version == version,
                 ) { Text(request.action.localizedLabel()) }
             },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(R.string.ui_cancel)) } },
+            dismissButton = { DialogButton(tone = DialogTone.SECONDARY, onClick = { pending = null }) { Text(stringResource(R.string.ui_cancel)) } },
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PhpExtensionCard(
     name: String,
@@ -178,37 +177,35 @@ private fun PhpExtensionCard(
     busy: Boolean,
     onChange: (ExtensionChange) -> Unit,
 ) {
-    val cli = name in inventory.cli
-    val fpm = name in inventory.fpm
+    val configuredSapis = listOf(
+        PhpExtensionSapi.CLI to (name in inventory.cli),
+        PhpExtensionSapi.FPM to (name in inventory.fpm),
+    )
     val registered = name in inventory.registered
-    Panel {
+    Panel(verticalSpace = 8.dp) {
         Text(name, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-        Text(
-            stringResource(
-                R.string.php_extension_sapis,
-                stringResource(if (cli) R.string.php_module_loaded else R.string.php_module_unloaded),
-                stringResource(if (fpm) R.string.php_module_loaded else R.string.php_module_unloaded),
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary,
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (registered) {
-                for ((sapi, loaded) in listOf(PhpExtensionSapi.CLI to cli, PhpExtensionSapi.FPM to fpm)) {
-                    val action = if (loaded) PhpExtensionAction.DISABLE else PhpExtensionAction.ENABLE
-                    TextButton(
-                        onClick = { onChange(ExtensionChange(inventory.version, name, action, sapi)) },
-                        enabled = !busy,
-                    ) { Text("${action.localizedLabel()} ${sapi.label}") }
-                }
-            } else if (!cli && !fpm) {
-                TextButton(
-                    onClick = { onChange(ExtensionChange(inventory.version, name, PhpExtensionAction.INSTALL)) },
-                    enabled = !busy,
-                ) { Text(stringResource(R.string.ui_install_package)) }
-            } else {
-                Text(stringResource(R.string.ui_loaded_outside_debian_module_management), style = MaterialTheme.typography.bodySmall)
+        // Status is separate from its action so neither is squeezed at larger font sizes.
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            configuredSapis.forEach { (sapi, loaded) ->
+                val status = stringResource(if (loaded) R.string.php_module_loaded else R.string.php_module_unloaded)
+                Text("${sapi.label}: $status", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             }
+        }
+        if (registered) {
+            ServiceActionRow {
+                for ((sapi, loaded) in configuredSapis) {
+                    val action = if (loaded) PhpExtensionAction.DISABLE else PhpExtensionAction.ENABLE
+                    ActionButton("${action.localizedLabel()} ${sapi.label}", enabled = !busy) {
+                        onChange(ExtensionChange(inventory.version, name, action, sapi))
+                    }
+                }
+            }
+        } else if (configuredSapis.none { (_, loaded) -> loaded }) {
+            ActionButton(stringResource(R.string.ui_install_package), enabled = !busy) {
+                onChange(ExtensionChange(inventory.version, name, PhpExtensionAction.INSTALL))
+            }
+        } else {
+            Text(stringResource(R.string.ui_loaded_outside_debian_module_management), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

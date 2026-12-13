@@ -140,8 +140,9 @@ for editing or runtime mounts such as `/mnt/projects`, use Terminal. See the
 ## Project details and imports
 
 Open **Projects**, tap a project, then use **Open folder** to browse that project's
-files without browsing the rest of Debian. The detail page also shows status,
-logs, controls, and the local HTTP link while the project is running.
+files without browsing the rest of Debian. The detail page separates status, file access, and project controls, with the local HTTP link
+while the project is running. In scoped folders, Back returns to the parent folder or the
+project detail when at the root.
 
 Use **Import ZIP** to pick an archive on Android, or **Import from GitHub** to copy
 the default branch of a public repo without credentials or Git history. Both

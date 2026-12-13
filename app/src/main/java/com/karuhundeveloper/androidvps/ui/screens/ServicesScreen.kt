@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karuhundeveloper.androidvps.R
@@ -64,15 +63,12 @@ import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.SvcStatus
 import com.karuhundeveloper.androidvps.ui.ActionButton
-import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.EmptyHint
 import com.karuhundeveloper.androidvps.ui.LogText
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.PrimaryButton
-import com.karuhundeveloper.androidvps.ui.StatusDot
 import com.karuhundeveloper.androidvps.ui.StatusPill
-import com.karuhundeveloper.androidvps.ui.statusColor
 import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.Danger
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
@@ -147,22 +143,34 @@ private fun ServicesIndex(onOpen: (ServicesPage) -> Unit) {
             listOf(ServicesPage.PROCESSES, ServicesPage.RUNTIMES, ServicesPage.DATABASES, ServicesPage.SCHEDULES),
             key = { it.name },
         ) { detail ->
-            Panel(Modifier.clickable(role = Role.Button) { onOpen(detail) }) {
+            Panel(Modifier.clickable(role = Role.Button) { onOpen(detail) }, verticalSpace = 4.dp) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(detail.icon, contentDescription = null, tint = Accent)
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(detail.title), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(detail.description), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    }
+                    Text(
+                        stringResource(detail.title),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = TextSecondary)
                 }
+                Text(stringResource(detail.description), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ServiceActionRow(content: @Composable () -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) { content() }
 }
 
 @Composable
@@ -172,6 +180,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
     var projectId by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PageSpacing.Content,
         verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
@@ -181,14 +190,11 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
         }
         items(state.services, key = { it.id }) { service ->
             Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusDot(service.status, 10.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(service.label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                        Text(service.detail, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                    }
-                    StatusPill(service.status)
+                // Give both the service details and status the full card width.
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(service.label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    StatusPill(service.status, label = statusText(service.status))
+                    Text(service.detail, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 }
 
                 if (service.message != null) {
@@ -202,7 +208,6 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
 
                 Spacer(Modifier.height(12.dp))
                 val running = service.status == SvcStatus.RUNNING || service.status == SvcStatus.STARTING
-                Text(statusText(service.status), style = MaterialTheme.typography.labelSmall, color = statusColor(service.status))
                 val managedPort = when (service.id) {
                     "nginx", "caddy" -> ServicePort.WEB
                     "node" -> ServicePort.NODE
@@ -211,7 +216,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                     "ssh" -> ServicePort.SSH
                     else -> null
                 }
-                ActionRow {
+                ServiceActionRow {
                     ActionButton(
                         stringResource(if (running) R.string.ui_stop else R.string.ui_start),
                         if (running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
@@ -289,6 +294,7 @@ private fun RuntimesList(controller: ServerController, onPhpExtensions: () -> Un
 
     LazyColumn(
         state = listState,
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PageSpacing.Content,
         verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
@@ -345,12 +351,15 @@ private fun RuntimeCard(
         .filter { version -> entries.none { it.version == version } }
 
     Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Text(kind.label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Spacer(Modifier.weight(1f))
             if (default != null) {
                 Text(
-                    stringResource(R.string.ui_default_1_s, (default).toString()),
+                    stringResource(R.string.ui_default_1_s, default),
                     style = MaterialTheme.typography.labelSmall,
                     color = Accent,
                     modifier = Modifier
@@ -376,10 +385,8 @@ private fun RuntimeCard(
                     entry.detail,
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                     color = TextSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                ActionRow {
+                ServiceActionRow {
                     if (supportsDefault(kind) && entry.version != default) {
                         ActionButton(stringResource(R.string.ui_set_default), Icons.Outlined.Check, enabled = !busy) {
                             controller.runtimes.setDefault(kind, entry.version)
@@ -398,11 +405,12 @@ private fun RuntimeCard(
 
         if (available.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ServiceActionRow {
                 available.forEach { version ->
                     val id = "${kind.key}:$version"
                     val installing = busyId == id
                     OutlinedButton(
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                         onClick = { controller.runtimes.install(kind, version) },
                         enabled = !busy,
                         shape = MaterialTheme.shapes.medium,
@@ -451,7 +459,7 @@ private fun description(kind: RuntimeKind): String = when (kind) {
 }
 
 @Composable
-private fun statusText(status: SvcStatus): String = when (status) {
+internal fun statusText(status: SvcStatus): String = when (status) {
     SvcStatus.RUNNING -> stringResource(R.string.ui_process_is_up)
     SvcStatus.STARTING -> stringResource(R.string.ui_starting)
     SvcStatus.ERROR -> stringResource(R.string.ui_process_failed)

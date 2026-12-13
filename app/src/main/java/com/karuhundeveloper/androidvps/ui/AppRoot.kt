@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -141,6 +142,10 @@ internal fun AppRoot(
     var databaseRoute by rememberSaveable(stateSaver = DatabaseRoute.Saver) { mutableStateOf(DatabaseRoute()) }
     var projectId by rememberSaveable { mutableStateOf<String?>(null) }
     var projectFiles by rememberSaveable { mutableStateOf(false) }
+    var projectFolderBack by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val setProjectFolderBack: ((() -> Unit)?) -> Unit = remember {
+        { callback: (() -> Unit)? -> projectFolderBack = callback }
+    }
     var projectImportKey by rememberSaveable { mutableStateOf<String?>(null) }
     val projectImport = if (page == AppPage.PROJECTS) {
         ProjectImportSource.entries.firstOrNull { it.name == projectImportKey }
@@ -150,7 +155,13 @@ internal fun AppRoot(
     val databaseParent = if (servicesPage == ServicesPage.DATABASES) databaseRoute.parent else null
     val goUp: (() -> Unit)? = when {
         projectImport != null -> { { projectImportKey = null; guideVisible = false } }
-        page == AppPage.PROJECTS && projectFiles -> { { projectFiles = false; guideVisible = false } }
+        page == AppPage.PROJECTS && projectFiles -> {
+            {
+                guideVisible = false
+                val nestedBack = projectFolderBack
+                if (nestedBack != null) nestedBack() else projectFiles = false
+            }
+        }
         page == AppPage.PROJECTS && projectId != null -> { { projectId = null; guideVisible = false } }
         databaseParent != null -> { { databaseRoute = databaseParent; guideVisible = false } }
         settingsPage != null -> { { settingsKey = null; guideVisible = false } }
@@ -158,6 +169,7 @@ internal fun AppRoot(
         else -> null
     }
     val backLabel = when {
+        page == AppPage.PROJECTS && projectFiles && projectFolderBack != null -> R.string.project_back_inside_folder
         page == AppPage.PROJECTS && projectFiles -> R.string.project_back_to_detail
         page == AppPage.PROJECTS -> R.string.project_back_to_list
         databaseParent != null && databaseRoute.page == DatabasePage.TABLE -> R.string.ui_back_to_tables
@@ -167,7 +179,7 @@ internal fun AppRoot(
         else -> R.string.services_back
     }
     val toolbarTitle = if (projectImport != null) stringResource(projectImport.title)
-    else if (page == AppPage.PROJECTS && projectFiles) stringResource(R.string.project_open_folder)
+    else if (page == AppPage.PROJECTS && projectFiles) stringResource(R.string.project_files_title)
     else if (activeProject != null) activeProject.name
     else if (servicesPage == ServicesPage.DATABASES) {
         when (databaseRoute.page) {
@@ -198,6 +210,7 @@ internal fun AppRoot(
         if (next == AppPage.SETTINGS) settingsKey = null
         if (next == AppPage.PROJECTS) {
             projectFiles = false
+            projectFolderBack = null
             projectId = null
             projectImportKey = null
         }
@@ -236,7 +249,10 @@ internal fun AppRoot(
                         }
                     }
                     projectFiles && activeProject != null -> pageState.SaveableStateProvider("project-files:${activeProject.id}") {
-                        FilesScreen(state, controller, allowBack = !drawer.isOpen, project = activeProject)
+                        FilesScreen(
+                            state, controller, allowBack = !drawer.isOpen, project = activeProject,
+                            onNavigateUpChanged = setProjectFolderBack,
+                        )
                     }
                     else -> pageState.SaveableStateProvider("project-detail:${projectId.orEmpty()}") {
                         ProjectsScreen(
@@ -308,7 +324,7 @@ internal fun AppRoot(
                     onBack = goUp,
                     backLabel = backLabel,
                     onMenu = { scope.launch { drawer.open() } },
-                    showBottomNav = !imeVisible,
+                    showBottomNav = !imeVisible && maxHeight >= 420.dp,
                     onSelectPage = choosePage,
                     onGuide = { guideVisible = true },
                     content = renderPage,
