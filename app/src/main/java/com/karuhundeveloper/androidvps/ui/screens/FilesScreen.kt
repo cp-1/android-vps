@@ -85,6 +85,8 @@ import androidx.compose.ui.unit.dp
 import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.DebianFiles
 import com.karuhundeveloper.androidvps.core.Rootfs
+import com.karuhundeveloper.androidvps.core.Project
+import com.karuhundeveloper.androidvps.core.ProjectStorage
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.ui.bytes
@@ -124,9 +126,30 @@ private suspend fun <T> fileResult(operation: () -> T): FileResult<T> = withCont
 }
 
 @Composable
-internal fun FilesScreen(state: ServerState, controller: ServerController, allowBack: Boolean) {
+internal fun FilesScreen(
+    state: ServerState,
+    controller: ServerController,
+    allowBack: Boolean,
+    project: Project? = null,
+) {
     val context = LocalContext.current
-    val browser = remember(controller) { DebianFiles(controller.paths.rootfs.toPath()) }
+    val scopeParts = remember(project) {
+        project?.let {
+            when (it.storage) {
+                ProjectStorage.INTERNAL -> listOf("root", "projects", it.slug)
+                ProjectStorage.SHARED -> listOf(it.slug)
+            }
+        }.orEmpty()
+    }
+    val browser = remember(controller, project) {
+        val root = if (project?.storage == ProjectStorage.SHARED) controller.paths.sharedProjects else controller.paths.rootfs
+        DebianFiles(root.toPath())
+    }
+    val displayBase = project?.path.orEmpty()
+    val guestPath: (List<String>) -> String = { parts ->
+        if (parts.isEmpty()) displayBase.ifEmpty { "/" } else displayBase + parts.debianPath()
+    }
+    val rootName = project?.name ?: stringResource(R.string.files_root)
     val installed = state.phase is Rootfs.Phase.Ready
     var path by rememberSaveable { mutableStateOf("/") }
     val parts = remember(path) { path.split('/').filter(String::isNotEmpty) }
@@ -155,7 +178,7 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
     LaunchedEffect(path, revision, installed) {
         if (installed) {
             loading = true
-            result = fileResult { browser.list(parts) }
+            result = fileResult { browser.list(scopeParts + parts) }
             loading = false
         } else {
             path = "/"
@@ -172,8 +195,8 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
     }
     val previewName = preview
     if (previewName != null) {
-        FilePreview(browser, parts, previewName, onClose = { preview = null }) {
-            copyFilePath(context, parts.plus(previewName).debianPath())
+        FilePreview(browser, scopeParts + parts, guestPath(parts), previewName, onClose = { preview = null }) {
+            copyFilePath(context, guestPath(parts + previewName))
         }
         return
     }
@@ -196,9 +219,11 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
         val minimumTile = 138.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
         Column(Modifier.fillMaxSize().padding(PageSpacing.Content),
             verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap)) {
-            PageHeading(R.string.page_files, R.string.page_files_subtitle)
+            if (project == null) PageHeading(R.string.page_files, R.string.page_files_subtitle)
+            else ScreenTitle(project.name, project.path)
             FolderToolbar(
                 parts = parts,
+                rootName = rootName,
                 grid = grid,
                 sort = sort,
                 filterOpen = filterOpen,
@@ -208,7 +233,7 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
                 onLayout = { layout = !grid },
                 onSort = { sortName = it.name },
                 onRefresh = { revision++ },
-                onCopy = { copyFilePath(context, path) },
+                onCopy = { copyFilePath(context, guestPath(parts)) },
             )
             if (filterOpen) {
                 val focus = remember { FocusRequester() }
@@ -276,7 +301,7 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
 
 @Composable
 private fun FolderToolbar(
-    parts: List<String>, grid: Boolean, sort: SortFiles, filterOpen: Boolean,
+    parts: List<String>, rootName: String, grid: Boolean, sort: SortFiles, filterOpen: Boolean,
     onNavigate: (String) -> Unit, onUp: () -> Unit, onFilter: () -> Unit,
     onLayout: () -> Unit, onSort: (SortFiles) -> Unit, onRefresh: () -> Unit, onCopy: () -> Unit,
 ) {
@@ -293,7 +318,7 @@ private fun FolderToolbar(
             item {
                 TextButton(onClick = { onNavigate("/") }, enabled = parts.isNotEmpty()) {
                     Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp))
-                    Text(stringResource(R.string.files_root), Modifier.padding(start = 6.dp),
+                    Text(rootName, Modifier.padding(start = 6.dp).widthIn(max = 176.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = if (parts.isEmpty()) TextPrimary else Accent)
                 }
             }
@@ -312,7 +337,7 @@ private fun FolderToolbar(
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             ToolIcon(Icons.AutoMirrored.Outlined.ArrowBack, R.string.files_up, enabled = parts.isNotEmpty(), onClick = onUp)
             Text(
-                if (parts.isEmpty()) "/" else parts.last().visibleName(),
+                if (parts.isEmpty()) rootName else parts.last().visibleName(),
                 Modifier.weight(1f).padding(horizontal = 4.dp),
                 maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
             )
@@ -429,13 +454,13 @@ private fun FileNotice(icon: ImageVector, title: Int, modifier: Modifier = Modif
 
 @Composable
 private fun FilePreview(
-    browser: DebianFiles, parts: List<String>, name: String, onClose: () -> Unit, onCopyPath: () -> Unit,
+    browser: DebianFiles, parts: List<String>, displayFolder: String, name: String, onClose: () -> Unit, onCopyPath: () -> Unit,
 ) {
     var result by remember(name, parts) { mutableStateOf<FileResult<String>?>(null) }
     LaunchedEffect(name, parts) { result = fileResult { browser.readText(parts, name) } }
     Column(Modifier.fillMaxSize().padding(PageSpacing.Content),
         verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap)) {
-        ScreenTitle(name.visibleName(), parts.debianPath().visibleName(), maxTitleLines = 2, maxSubtitleLines = 1)
+        ScreenTitle(name.visibleName(), displayFolder.visibleName(), maxTitleLines = 2, maxSubtitleLines = 1)
         Row(
             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(SurfaceRaised),
             verticalAlignment = Alignment.CenterVertically,

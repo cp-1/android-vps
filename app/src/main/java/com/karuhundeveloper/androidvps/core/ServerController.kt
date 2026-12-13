@@ -585,7 +585,7 @@ class ServerController(private val ctx: Context) {
     }
 
     fun reset() {
-        if (_state.value.installing || _state.value.stackInstalling || runtimes.busy.value != null) {
+        if (_state.value.installing || _state.value.stackInstalling || runtimes.busy.value != null || projects.busy.value != null) {
             _state.update { it.copy(error = "Wait for the current Debian or package operation before removing Debian.") }
             return
         }

@@ -1,8 +1,11 @@
 package com.karuhundeveloper.androidvps.core
 
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import com.karuhundeveloper.androidvps.service.ServerService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +17,13 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.util.Comparator
 import java.util.UUID
 
 enum class ProjectRuntime(val label: String, val key: String) {
@@ -36,6 +46,13 @@ enum class ProjectStorage(val label: String, val key: String) {
     INTERNAL("App storage", "internal"),
     SHARED("Shared storage", "shared"),
 }
+
+internal sealed interface ProjectInput {
+    data class Zip(val uri: Uri) : ProjectInput
+    data class GitHub(val url: String) : ProjectInput
+}
+
+internal data class ProjectImportOutcome(val key: String, val projectId: String? = null, val error: String? = null)
 
 enum class ProjectChange { CREATED, STARTED, STOPPED, RESTARTED, REMOVED, UPDATED, REFRESHED }
 
@@ -83,6 +100,8 @@ class ProjectManager(
 
     private val _projects = MutableStateFlow<List<Project>>(emptyList())
     private val _busy = MutableStateFlow<String?>(null)
+    private val _importOutcome = MutableStateFlow<ProjectImportOutcome?>(null)
+    internal val importOutcome = _importOutcome.asStateFlow()
     private val _log = MutableStateFlow<List<String>>(emptyList())
     private val _diskUsage = MutableStateFlow<Map<String, Long>>(emptyMap())
 
@@ -102,6 +121,8 @@ class ProjectManager(
     init {
         load()
         ensureConfigs()
+        val interruptedImports = paths.files.listFiles { file -> file.name.startsWith(".project-import-") }.orEmpty()
+        scope.launch { interruptedImports.forEach { cleanImportTree(it.toPath()) } }
     }
 
     private fun reservedPorts(): Set<Int> = managedPorts() + ServicePort.CADDY_ADMIN
@@ -115,6 +136,7 @@ class ProjectManager(
         return update(id, project.name, project.version, project.mode, port, project.webRoot, project.command)
     }
 
+    @Synchronized
     fun create(
         name: String,
         runtime: ProjectRuntime,
@@ -123,7 +145,6 @@ class ProjectManager(
         port: Int,
         webRoot: String,
         command: String,
-        gitUrl: String,
         storage: ProjectStorage = ProjectStorage.INTERNAL,
     ): String? {
         if (!rootfs.installed) return "Install Debian first."
@@ -170,25 +191,160 @@ class ProjectManager(
             port = safePort,
             mode = normalizedMode,
             enabled = false,
-            gitUrl = gitUrl.trim(),
+            gitUrl = "",
             storage = storage,
         )
 
         val dir = projectDir(project)
         if (!dir.exists() && !dir.mkdirs()) return "Could not create ${project.path}."
-        if (project.gitUrl.isBlank()) scaffold(project, dir)
+        scaffold(project, dir)
         _projects.update { it + project }
         save()
         append("Created ${project.name} at ${project.path}")
         onChanged?.invoke(ProjectChange.CREATED, project.id)
-        if (project.gitUrl.isNotBlank()) clone(project)
         return null
+    }
+
+    /**
+     * The input is copied/extracted into app-private staging. Only a successful verified import
+     * is published in the project list. No project command is started by this operation.
+     */
+    internal fun importFiles(
+        name: String,
+        runtime: ProjectRuntime,
+        version: String,
+        webRoot: String,
+        command: String,
+        input: ProjectInput,
+    ): String {
+        val key = UUID.randomUUID().toString()
+        val source = if (input is ProjectInput.GitHub) {
+            requireNotNull(GitHubProjectSource.parse(input.url)) { "Enter an HTTPS URL for a public GitHub repository." }
+        } else null
+        require(input !is ProjectInput.Zip || input.uri.scheme == "content") { "Select a ZIP with Android's file picker." }
+        check(rootfs.installed) { "Install Debian first." }
+        require(name.trim().length in 1..48) { "Give the project a name of 1–48 characters." }
+        val safeWebRoot = requireNotNull(sanitizeWebRoot(webRoot, runtime)) { "Web root must stay inside the project." }
+        require(safeWebRoot == "." || safeWebRoot.split('/').all {
+            it != "." && it.matches(Regex("[A-Za-z0-9_.-]+"))
+        }) { "Use a simple relative folder for the web root, such as public or dist." }
+        if (runtime !in listOf(ProjectRuntime.STATIC, ProjectRuntime.WORKER)) {
+            require(version.isNotBlank() && version in runtimeVersions(runtime)) { "Select an installed runtime." }
+        }
+        val mode = when (runtime) {
+            ProjectRuntime.STATIC, ProjectRuntime.PHP -> ProjectMode.SITE
+            ProjectRuntime.WORKER -> ProjectMode.SUPERVISOR
+            else -> ProjectMode.DIRECT
+        }
+        val startCommand = command.trim().ifBlank { defaultCommand(runtime, mode) }
+        require(mode == ProjectMode.SITE || startCommand.isNotBlank()) { "Add a start command for this project." }
+        check(_busy.compareAndSet(null, key)) { "Another project import is already running." }
+        val lease = try {
+            ServerService.acquireWork(ctx, ctx.getString(com.karuhundeveloper.androidvps.R.string.project_import_work))
+        } catch (e: Exception) {
+            _busy.value = null
+            throw e
+        }
+        _importOutcome.value = null
+        scope.launch {
+            var stage: Path? = null
+            try {
+                lease.awaitForeground()
+                val working = Files.createTempDirectory(paths.files.toPath(), ".project-import-")
+                stage = working
+                val extracted = Files.createDirectory(working.resolve("content"))
+                when (input) {
+                    is ProjectInput.Zip -> {
+                        val stream = ctx.contentResolver.openInputStream(input.uri)
+                            ?: throw IOException("Could not open the selected ZIP.")
+                        stream.use { ProjectZipImporter.unpack(it, extracted) }
+                    }
+                    is ProjectInput.GitHub -> {
+                        val archive = working.resolve("github.zip")
+                        GitHubProjectSource.download(checkNotNull(source), archive)
+                        Files.newInputStream(archive).use { ProjectZipImporter.unpack(it, extracted) }
+                    }
+                }
+                // GitHub archives have exactly one generated wrapper folder. User ZIPs are preserved.
+                val content = if (source != null) {
+                    val wrapper = Files.newDirectoryStream(extracted).use { it.toList().singleOrNull() }
+                    if (wrapper == null || !Files.isDirectory(wrapper, NOFOLLOW_LINKS)) {
+                        throw IOException("Unexpected GitHub archive structure.")
+                    }
+                    wrapper
+                } else extracted
+                val project = publishImport(
+                    content, name.trim(), runtime, version, mode, safeWebRoot, startCommand, source?.canonicalUrl.orEmpty(),
+                )
+                _importOutcome.value = ProjectImportOutcome(key, projectId = project.id)
+                append("Imported ${project.name} at ${project.path}")
+                runCatching { onChanged?.invoke(ProjectChange.CREATED, project.id) }
+                refreshDiskUsage()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _importOutcome.value = ProjectImportOutcome(key, error = when (e) {
+                    is java.nio.file.FileSystemException -> "Project storage is unavailable or full."
+                    else -> e.message ?: "Project import failed."
+                })
+            } finally {
+                stage?.let(::cleanImportTree)
+                _busy.compareAndSet(key, null)
+                lease.close()
+            }
+        }
+        return key
+    }
+
+    @Synchronized
+    private fun publishImport(
+        content: Path, name: String, runtime: ProjectRuntime, version: String, mode: ProjectMode,
+        webRoot: String, command: String, sourceUrl: String,
+    ): Project {
+        check(rootfs.installed) { "Debian is no longer available." }
+        var parent = paths.rootfs.toPath()
+        check(Files.isDirectory(parent, NOFOLLOW_LINKS)) { "Debian storage is unavailable." }
+        for (part in listOf("root", "projects")) {
+            parent = parent.resolve(part)
+            try {
+                Files.createDirectory(parent)
+            } catch (e: java.nio.file.FileAlreadyExistsException) {
+                if (!Files.isDirectory(parent, NOFOLLOW_LINKS)) throw e
+            }
+        }
+        val slug = uniqueSlug(name)
+        val port = if (mode == ProjectMode.SUPERVISOR) 0 else {
+            val unavailable = _projects.value.map { it.port }.toSet() + reservedPorts()
+            (8081..8999).firstOrNull { it !in unavailable && ServicePortFiles.available(it) }
+                ?: throw IOException("No free project port is available.")
+        }
+        val project = Project(
+            id = UUID.randomUUID().toString(), name = name, slug = slug, runtime = runtime, version = version,
+            path = guestProjectPath(slug, ProjectStorage.INTERNAL), webRoot = webRoot, command = command,
+            port = port, mode = mode, enabled = false, gitUrl = sourceUrl, storage = ProjectStorage.INTERNAL,
+        )
+        val target = parent.resolve(slug)
+        // Create the destination exclusively; only the empty directory we reserved can be replaced.
+        Files.createDirectory(target)
+        val next = _projects.value + project
+        var moved = false
+        try {
+            Files.move(content, target, ATOMIC_MOVE, REPLACE_EXISTING)
+            moved = true
+            writeManifest(next)
+        } catch (e: Exception) {
+            if (moved) cleanImportTree(target) else runCatching { Files.deleteIfExists(target) }
+            throw e
+        }
+        _projects.value = next
+        return project
     }
 
     /**
      * Rewrites a project in place. The running process is stopped first, then the new
      * command, port, runtime, or mode is applied and started again.
      */
+    @Synchronized
     fun update(
         id: String,
         name: String,
@@ -244,6 +400,7 @@ class ProjectManager(
         return null
     }
 
+    @Synchronized
     fun start(id: String) {
         val project = find(id) ?: return
         if (!rootfs.installed) return
@@ -254,6 +411,7 @@ class ProjectManager(
         onChanged?.invoke(ProjectChange.STARTED, id)
     }
 
+    @Synchronized
     fun stop(id: String) {
         val project = find(id) ?: return
         update(project.copy(enabled = false))
@@ -273,6 +431,7 @@ class ProjectManager(
         onChanged?.invoke(ProjectChange.RESTARTED, id)
     }
 
+    @Synchronized
     fun remove(id: String) {
         val project = find(id) ?: return
         // The command must be gone before the definition disappears from the list.
@@ -288,6 +447,7 @@ class ProjectManager(
     fun find(id: String): Project? = _projects.value.firstOrNull { it.id == id }
 
     /** Drops every definition when the Debian root filesystem is removed. */
+    @Synchronized
     fun clear() {
         _projects.value = emptyList()
         _log.value = emptyList()
@@ -590,33 +750,6 @@ class ProjectManager(
         ProjectRuntime.STATIC, ProjectRuntime.WORKER -> ""
     }.orEmpty()
 
-    private fun clone(project: Project) {
-        if (_busy.value != null) return
-        scope.launch {
-            _busy.value = project.id
-            _log.value = emptyList()
-            append("Cloning ${project.gitUrl}…")
-            val rc = runCatching {
-                proot.run(
-                    listOf(
-                        "/usr/bin/git", "clone", "--depth", "1", "--",
-                        project.gitUrl, project.path,
-                    ),
-                ) { line -> append(line) }
-            }.getOrElse { error ->
-                append("!! ${error.message}")
-                -1
-            }
-            if (rc == 0) {
-                append("Clone finished.")
-            } else {
-                append("Clone failed. The folder is ready for manual files.")
-            }
-            _busy.value = null
-            onChanged?.invoke(ProjectChange.UPDATED, project.id)
-        }
-    }
-
     private fun scaffold(project: Project, dir: File) {
         when (project.runtime) {
             ProjectRuntime.PHP -> {
@@ -791,7 +924,10 @@ class ProjectManager(
         var slug = base
         var n = 2
         val used = _projects.value.map { it.slug }.toSet()
-        while (slug in used) {
+        while (slug in used ||
+            Files.exists(File(paths.rootfs, "root/projects/$slug").toPath(), NOFOLLOW_LINKS) ||
+            Files.exists(File(paths.sharedProjects, slug).toPath(), NOFOLLOW_LINKS)
+        ) {
             slug = "$base-$n"
             n++
         }
@@ -858,6 +994,7 @@ class ProjectManager(
         return imported
     }
 
+    @Synchronized
     private fun importManifest(text: String, allowEmpty: Boolean): String? {
         val imported = runCatching { checkedManifest(text, allowEmpty) }
             .getOrElse { return it.message ?: "Invalid project manifest." }
@@ -944,16 +1081,28 @@ class ProjectManager(
         }
     }
 
-    private fun save() {
+    private fun cleanImportTree(path: Path) {
         runCatching {
-            val text = buildManifest(_projects.value)
-            val tmp = File(paths.files, "projects.json.tmp")
-            tmp.writeText(text)
-            if (!tmp.renameTo(manifest)) {
-                manifest.writeText(text)
-                tmp.delete()
+            // NIO walk does not follow symlinks, including links created while using Debian.
+            Files.walk(path).use { entries ->
+                entries.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
             }
-        }.onFailure { append("Could not save projects: ${it.message}") }
+        }
+    }
+
+    private fun save() {
+        runCatching { writeManifest(_projects.value) }
+            .onFailure { append("Could not save projects: ${it.message}") }
+    }
+
+    private fun writeManifest(projects: List<Project>) {
+        val temp = Files.createTempFile(paths.files.toPath(), "projects-", ".tmp")
+        try {
+            temp.toFile().writeText(buildManifest(projects))
+            Files.move(temp, manifest.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temp)
+        }
     }
 
     private fun append(line: String) {

@@ -1,5 +1,11 @@
 # AndroidVPS fork change log
 
+## Project detail pages and safe source imports (2026-12-13 UTC)
+
+- Add a compact projects list and dedicated project detail pages with local HTTP links, logs, and read-only folder shortcuts with a project-specific root.
+- Add full-page ZIP and public GitHub snapshot imports. Enforce file/size boundaries, publish to a separate app-storage folder with no overwrite, and never run imported code automatically.
+- Keep imports in a foreground-service work lease, add host checks for archive safety and public GitHub source restrictions, and update both language resources. No APK or signing change.
+
 ## Toolbar spacing and breadcrumb clarity (2026-12-13 UTC)
 
 - Increase the shared space below the navbar to 24 dp across primary pages and subpages. Keep breadcrumbs only for the nested File Manager path; other pages use headings and a back action where relevant.

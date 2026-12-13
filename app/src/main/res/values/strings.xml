@@ -599,4 +599,23 @@
     <string name="db_table_page_description">Read-only sample from %1$s.</string>
     <string name="db_open_table_sample">Open read-only sample</string>
     <string name="db_back_to_list">Back to databases</string>
+    <string name="project_import_zip">Import ZIP</string>
+    <string name="project_import_github">Import from GitHub</string>
+    <string name="project_import_zip_description">Choose a ZIP from Android Files. Its contents are kept in a new project directory.</string>
+    <string name="project_import_github_description">Download files from the default branch of a public GitHub repo. No Git history or private repos.</string>
+    <string name="project_choose_zip">Choose ZIP file</string>
+    <string name="project_no_zip">No ZIP selected</string>
+    <string name="project_github_url">Public GitHub repository URL</string>
+    <string name="project_import_missing_runtime">Install this runtime from Services first, or select Static to browse the files.</string>
+    <string name="project_import_web_root">Web root inside project</string>
+    <string name="project_import_start_command">Start command</string>
+    <string name="project_import_no_autorun">Files are imported into app storage. No code runs until you start the project.</string>
+    <string name="project_import_work">Importing project files…</string>
+    <string name="project_import_submit">Import project</string>
+    <string name="project_import_failed">Could not import project.</string>
+    <string name="project_not_found">This project is no longer in the list.</string>
+    <string name="project_detail_description">Project status, files, and controls.</string>
+    <string name="project_open_folder">Open folder</string>
+    <string name="project_back_to_detail">Back to project detail</string>
+    <string name="project_back_to_list">Back to projects</string>
 </resources>

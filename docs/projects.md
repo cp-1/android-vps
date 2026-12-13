@@ -20,10 +20,30 @@ Tap **New** and fill in:
 | Port | 1024–65535. 8080, 3000, 2222, 3306, 5432, and 2019 are reserved. |
 | Web root | PHP and Static only. `public` for Laravel, `.` for the project root. |
 | Start command | Direct, PM2, and Worker projects. `PORT` and `HOST` are injected. |
-| Git URL | Optional. Clones into the folder instead of writing a starter app. |
 
 Projects start disabled. Tap **Start** to write the generated configuration and run the
 project. If the server is not running, starting a project starts the whole server.
+
+## Importing an existing project
+
+- In **Projects**, choose **Import ZIP** and select an archive with Android Files.
+  ZIP folder structure is preserved. For a ZIP with a wrapper folder, choose its
+  relative web root (for example, `example/public`) or repackage the project
+  contents at the archive root.
+- **Import from GitHub** accepts a public `owner/repo` or
+  `https://github.com/owner/repo` URL and imports a snapshot of the default branch.
+  It strips GitHub's outer wrapper folder, not any actual project subfolders.
+  No Git history, private repositories, or submodules are fetched.
+- Select the installed runtime and web root or start command. Defaults use Debian's
+  app storage; imported projects are initially stopped. Inspect the files before
+  starting an imported project. Package installs and application builds are manual.
+- ZIP size limits: 128 MiB compressed for local ZIPs, 64 MiB for GitHub downloads,
+  512 MiB extracted, 64 MiB per file and 10,000 entries. Unsupported ZIP formats,
+  duplicate entries and links are rejected. Import does not overwrite existing projects.
+- Tap the project to view its detail page, then **Open folder** for a read-only
+  browser anchored to that folder. The local link is shown for a running web
+  project. Storage that cannot be browsed without following links is reported as
+  unavailable. The Terminal remains available to edit files.
 
 ## Shared storage
 
