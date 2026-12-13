@@ -180,7 +180,8 @@ fun SectionHeader(
 internal fun ActionRow(content: @Composable () -> Unit) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) { content() }
 }
 
@@ -192,17 +193,24 @@ internal fun ActionButton(
     color: Color = Accent,
     onClick: () -> Unit,
 ) {
-    TextButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-        colors = ButtonDefaults.textButtonColors(contentColor = color),
-    ) {
+    val label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
         }
         Text(text)
+    }
+    if (LocalDialogChrome.current) {
+        DialogButton(onClick = onClick, enabled = enabled,
+            tone = if (color == Danger) DialogTone.DESTRUCTIVE else DialogTone.SECONDARY, content = label)
+    } else {
+        TextButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = color),
+            content = label,
+        )
     }
 }
 
@@ -217,16 +225,17 @@ fun CopyLogsButton(
     content: () -> String,
 ) {
     val context = LocalContext.current
-    TextButton(
-        onClick = {
-            copyLogToClipboard(context, content())
-        },
-        modifier = modifier,
-        enabled = hasContent,
-    ) {
+    val onCopy = { copyLogToClipboard(context, content()) }
+    val label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text(stringResource(R.string.logs_copy), style = MaterialTheme.typography.labelMedium)
+    }
+    if (LocalDialogChrome.current) {
+        DialogButton(onClick = onCopy, modifier = modifier, enabled = hasContent,
+            tone = DialogTone.SECONDARY, content = label)
+    } else {
+        TextButton(onClick = onCopy, modifier = modifier, enabled = hasContent, content = label)
     }
 }
 

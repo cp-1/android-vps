@@ -3,11 +3,17 @@ package com.karuhundeveloper.androidvps.core
 import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,6 +45,9 @@ data class DatabaseState(
     val recoveryPoints: List<MariaDbPoint> = emptyList(),
 )
 
+/** UI-only event. Durable operation details stay in DatabaseState. */
+data class DatabaseNotice(val id: Long, val text: String, val isError: Boolean)
+
 /**
  * Creates and removes MariaDB databases and their app users through the guest client.
  * The server binds to 127.0.0.1; databases are never exposed by the tunnel automatically.
@@ -54,6 +63,28 @@ class DatabaseManager(
 
     private val operations = Mutex()
     private val recovery = MariaDbRecovery(paths, proot)
+
+    private val _notice = MutableStateFlow<DatabaseNotice?>(null)
+    val notice: StateFlow<DatabaseNotice?> = _notice.asStateFlow()
+    // The controller owns this manager across pages. Expiry is not tied to a route's scope.
+    private val noticeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var noticeExpiry: Job? = null
+    private var nextNoticeId = 0L
+
+    fun dismissNotice(id: Long) {
+        _notice.update { previous -> if (previous?.id == id) null else previous }
+    }
+
+    /** Call only while operations is held; each operation publishes a fresh identity. */
+    private fun publishNotice(text: String, isError: Boolean) {
+        noticeExpiry?.cancel()
+        val event = DatabaseNotice(++nextNoticeId, text, isError)
+        _notice.value = event
+        noticeExpiry = if (isError) null else noticeScope.launch {
+            delay(4_500)
+            dismissNotice(event.id)
+        }
+    }
 
     private val secrets by lazy {
         val key = MasterKey.Builder(ctx)
@@ -80,19 +111,24 @@ class DatabaseManager(
 
     fun installed(): Boolean = File(paths.rootfs, "usr/sbin/mariadbd").exists()
 
-    suspend fun refresh(): Unit = operations.withLock {
-        withContext(Dispatchers.IO) { refreshLocked() }
+    suspend fun refresh(reportErrors: Boolean = false): Unit = operations.withLock {
+        withContext(Dispatchers.IO) {
+            refreshLocked()
+            if (reportErrors) _state.value.error?.let { publishNotice(it, isError = true) }
+        }
     }
 
-    private fun refreshLocked() {
+    private fun refreshLocked(keepBusy: Boolean = false) {
         val installed = installed()
         if (!installed) {
-            _state.value = DatabaseState(installed = false, credentials = loadCredentials(), recoveryPoints = recovery.points())
+            _state.value = DatabaseState(
+                installed = false, credentials = loadCredentials(), recoveryPoints = recovery.points(), busy = keepBusy,
+            )
             return
         }
         if (!adminConfigured()) {
             _state.value = _state.value.copy(
-                installed = true, configured = false, running = false, busy = false,
+                installed = true, configured = false, running = false, busy = keepBusy,
                 error = "MariaDB app login is not configured. Stop MariaDB, then use Repair app login.",
             )
             return
@@ -115,7 +151,7 @@ class DatabaseManager(
             databases = if (code == 0) databases else _state.value.databases,
             credentials = loadCredentials(),
             recoveryPoints = recovery.points(),
-            busy = false,
+            busy = keepBusy,
             error = if (code == 0) null else failure ?: "MariaDB is not running.",
         )
     }
@@ -136,6 +172,7 @@ class DatabaseManager(
             }
             if (invalid != null) {
                 _state.value = _state.value.copy(error = invalid, message = null)
+                publishNotice(invalid, isError = true)
                 return@withContext invalid
             }
 
@@ -154,20 +191,20 @@ class DatabaseManager(
                 val credentials = loadCredentials().filterNot { it.name == db } +
                     DatabaseCredentials(name = db, user = dbUser, password = password, port = port())
                 saveCredentials(credentials)
+                val completed = "Created $db."
+                refreshLocked(keepBusy = true)
                 _state.value = _state.value.copy(
                     busy = false,
-                    message = "Created $db.",
+                    message = completed,
                     log = log.takeLast(12),
                 )
-                refreshLocked()
+                publishNotice(completed, isError = false)
                 null
             } else {
-                _state.value = _state.value.copy(
-                    busy = false,
-                    error = failure ?: "MariaDB rejected the statement.",
-                    log = log.takeLast(12),
-                )
-                _state.value.error
+                val error = failure ?: "MariaDB rejected the statement."
+                _state.value = _state.value.copy(busy = false, error = error, log = log.takeLast(12))
+                publishNotice(error, isError = true)
+                error
             }
         }
 
@@ -191,13 +228,16 @@ class DatabaseManager(
         withContext(Dispatchers.IO + NonCancellable) {
             _state.value = _state.value.copy(busy = true, error = null, message = null)
             val result = runCatching(action)
-            refreshLocked()
+            refreshLocked(keepBusy = true)
+            val completed = result.getOrNull()
+            val operationError = result.exceptionOrNull()?.let { it.message ?: "Could not complete MariaDB operation." }
             _state.value = _state.value.copy(
-                recoveryPoints = recovery.points(),
                 busy = false,
-                message = result.getOrNull(),
-                error = result.exceptionOrNull()?.message ?: _state.value.error,
+                message = completed,
+                error = operationError ?: _state.value.error,
             )
+            if (operationError != null) publishNotice(operationError, isError = true)
+            else if (completed != null) publishNotice(completed, isError = false)
         }
     }
 

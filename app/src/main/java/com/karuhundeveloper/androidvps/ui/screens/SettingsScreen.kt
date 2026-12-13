@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.DialogButton
+import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
 import com.karuhundeveloper.androidvps.ui.AppDialog
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -301,10 +303,10 @@ internal fun SettingsScreen(
                 Text(stringResource(R.string.ui_matching_files_and_data_in))
             },
             confirmButton = {
-                TextButton(onClick = { pendingRestore = null; restoreBackup(uri) }) { Text(stringResource(R.string.ui_restore)) }
+                DialogButton(tone = DialogTone.DESTRUCTIVE, onClick = { pendingRestore = null; restoreBackup(uri) }) { Text(stringResource(R.string.ui_restore)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRestore = null }) { Text(stringResource(R.string.ui_cancel)) }
+                DialogButton(tone = DialogTone.SECONDARY, onClick = { pendingRestore = null }) { Text(stringResource(R.string.ui_cancel)) }
             },
         )
     }
@@ -1046,16 +1048,17 @@ internal fun SettingsScreen(
             title = { Text(stringResource(R.string.ui_remove_debian_15f6005)) },
             text = { Text(stringResource(R.string.ui_every_file_database_and_site)) },
             confirmButton = {
-                TextButton(
+                DialogButton(
+                    tone = DialogTone.DESTRUCTIVE,
                     onClick = { confirmReset = false; controller.reset() },
                     enabled = !backupBusy && !state.installing && projectImportBusy == null,
                 ) {
-                    Text(stringResource(R.string.ui_remove), color = Danger)
+                    Text(stringResource(R.string.ui_remove))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmReset = false }) {
-                    Text(stringResource(R.string.ui_cancel), color = TextSecondary)
+                DialogButton(tone = DialogTone.SECONDARY, onClick = { confirmReset = false }) {
+                    Text(stringResource(R.string.ui_cancel))
                 }
             },
         )
@@ -1089,8 +1092,8 @@ internal fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showChangelog = false }) {
-                    Text(stringResource(R.string.ui_close), color = Accent)
+                DialogButton(onClick = { showChangelog = false }) {
+                    Text(stringResource(R.string.ui_close))
                 }
             },
         )

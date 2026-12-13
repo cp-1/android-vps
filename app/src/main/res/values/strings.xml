@@ -618,4 +618,13 @@
     <string name="project_open_folder">Open folder</string>
     <string name="project_back_to_detail">Back to project detail</string>
     <string name="project_back_to_list">Back to projects</string>
+    <string name="project_files_title">Project files</string>
+    <string name="project_back_inside_folder">Back one level</string>
+    <string name="db_sample_row">Row %1$d</string>
+    <string name="db_sample_view_cards">Show row cards</string>
+    <string name="db_sample_view_grid">Show table grid</string>
+    <string name="db_sample_scroll_hint">Swipe sideways to see more columns.</string>
+    <string name="db_filter_no_matches">No names match this filter.</string>
+    <string name="db_show_password">Show password</string>
+    <string name="db_hide_password">Hide password</string>
 </resources>

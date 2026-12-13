@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -59,11 +60,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -92,6 +95,7 @@ import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.ui.bytes
 import com.karuhundeveloper.androidvps.ui.theme.Accent
 import com.karuhundeveloper.androidvps.ui.theme.Line
+import com.karuhundeveloper.androidvps.ui.theme.Surface
 import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
@@ -131,6 +135,7 @@ internal fun FilesScreen(
     controller: ServerController,
     allowBack: Boolean,
     project: Project? = null,
+    onNavigateUpChanged: (((() -> Unit)?) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scopeParts = remember(project) {
@@ -149,12 +154,12 @@ internal fun FilesScreen(
     val guestPath: (List<String>) -> String = { parts ->
         if (parts.isEmpty()) displayBase.ifEmpty { "/" } else displayBase + parts.debianPath()
     }
-    val rootName = project?.name ?: stringResource(R.string.files_root)
+    val rootName = project?.name?.visibleName() ?: stringResource(R.string.files_root)
     val installed = state.phase is Rootfs.Phase.Ready
     var path by rememberSaveable { mutableStateOf("/") }
     val parts = remember(path) { path.split('/').filter(String::isNotEmpty) }
     var revision by remember { mutableIntStateOf(0) }
-    var preview by remember(path, installed) { mutableStateOf<String?>(null) }
+    var preview by rememberSaveable(path, installed) { mutableStateOf<String?>(null) }
     var filterOpen by rememberSaveable(path) { mutableStateOf(false) }
     var query by rememberSaveable(path) { mutableStateOf("") }
     var layout by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -171,7 +176,14 @@ internal fun FilesScreen(
             else -> Unit
         }
     }
-    BackHandler(enabled = installed && allowBack && (preview != null || filterOpen || path != "/"), onBack = goBack)
+    val canGoBack = installed && (preview != null || filterOpen || path != "/")
+    val latestBack by rememberUpdatedState(goBack)
+    val reportNavigateUp by rememberUpdatedState(onNavigateUpChanged)
+    DisposableEffect(canGoBack) {
+        reportNavigateUp?.invoke(if (canGoBack) { { latestBack() } } else null)
+        onDispose { reportNavigateUp?.invoke(null) }
+    }
+    BackHandler(enabled = allowBack && canGoBack, onBack = goBack)
 
     var result by remember(path, installed) { mutableStateOf<FileResult<DebianFiles.Listing>?>(null) }
     var loading by remember(path, installed) { mutableStateOf(installed) }
@@ -195,9 +207,11 @@ internal fun FilesScreen(
     }
     val previewName = preview
     if (previewName != null) {
-        FilePreview(browser, scopeParts + parts, guestPath(parts), previewName, onClose = { preview = null }) {
-            copyFilePath(context, guestPath(parts + previewName))
-        }
+        FilePreview(browser, scopeParts + parts, guestPath(parts), previewName,
+            showInlineBack = onNavigateUpChanged == null,
+            onClose = { preview = null },
+            onCopyPath = { copyFilePath(context, guestPath(parts + previewName)) },
+        )
         return
     }
 
@@ -216,25 +230,11 @@ internal fun FilesScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val grid = layout ?: (maxWidth >= 600.dp)
-        val minimumTile = 138.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
-        Column(Modifier.fillMaxSize().padding(PageSpacing.Content),
-            verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap)) {
-            if (project == null) PageHeading(R.string.page_files, R.string.page_files_subtitle)
-            else ScreenTitle(project.name, project.path)
-            FolderToolbar(
-                parts = parts,
-                rootName = rootName,
-                grid = grid,
-                sort = sort,
-                filterOpen = filterOpen,
-                onNavigate = { path = it },
-                onUp = up,
-                onFilter = { if (filterOpen) clearFilter() else filterOpen = true },
-                onLayout = { layout = !grid },
-                onSort = { sortName = it.name },
-                onRefresh = { revision++ },
-                onCopy = { copyFilePath(context, guestPath(parts)) },
-            )
+        val minimumTile = 138.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)
+        Column(
+            Modifier.fillMaxSize().imePadding().padding(PageSpacing.Content),
+            verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
+        ) {
             if (filterOpen) {
                 val focus = remember { FocusRequester() }
                 OutlinedTextField(
@@ -243,9 +243,26 @@ internal fun FilesScreen(
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     label = { Text(stringResource(R.string.files_filter)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = { ToolIcon(Icons.Outlined.Close, R.string.ui_close, onClick = clearFilter) },
                     singleLine = true,
                 )
                 LaunchedEffect(focus) { focus.requestFocus() }
+            } else {
+                FolderToolbar(
+                    parts = parts,
+                    rootName = rootName,
+                    total = listing?.let { names.size },
+                    grid = grid,
+                    sort = sort,
+                    showParentAction = onNavigateUpChanged == null,
+                    onNavigate = { path = it },
+                    onUp = up,
+                    onFilter = { filterOpen = true },
+                    onLayout = { layout = !grid },
+                    onSort = { sortName = it.name },
+                    onRefresh = { revision++ },
+                    onCopy = { copyFilePath(context, guestPath(parts)) },
+                )
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             // Do not restore a grid against a one-row loading placeholder: that can clamp its saved index.
@@ -257,31 +274,12 @@ internal fun FilesScreen(
                     columns = if (grid) GridCells.Adaptive(minimumTile) else GridCells.Fixed(1),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (grid) 8.dp else 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (grid) 8.dp else 4.dp),
                 ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                if (listing == null) stringResource(R.string.files_read_only_label)
-                                else pluralStringResource(R.plurals.files_entry_count, names.size, names.size),
-                                Modifier.weight(1f),
-                                color = TextSecondary,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            if (listing != null) Text(
-                                stringResource(R.string.files_read_only_label),
-                                color = TextSecondary, style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                    }
-                    if (listing?.limited == true) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (listing.limited) item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.files_listing_limited), Modifier.padding(8.dp), color = TextSecondary)
                     }
-                    if (!loading && listing != null && names.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (!loading && names.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                         FileNotice(Icons.Outlined.FolderOpen, R.string.files_empty)
                     }
                     items(names, key = { it.name }) { entry ->
@@ -301,9 +299,19 @@ internal fun FilesScreen(
 
 @Composable
 private fun FolderToolbar(
-    parts: List<String>, rootName: String, grid: Boolean, sort: SortFiles, filterOpen: Boolean,
-    onNavigate: (String) -> Unit, onUp: () -> Unit, onFilter: () -> Unit,
-    onLayout: () -> Unit, onSort: (SortFiles) -> Unit, onRefresh: () -> Unit, onCopy: () -> Unit,
+    parts: List<String>,
+    rootName: String,
+    total: Int?,
+    grid: Boolean,
+    sort: SortFiles,
+    showParentAction: Boolean,
+    onNavigate: (String) -> Unit,
+    onUp: () -> Unit,
+    onFilter: () -> Unit,
+    onLayout: () -> Unit,
+    onSort: (SortFiles) -> Unit,
+    onRefresh: () -> Unit,
+    onCopy: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
@@ -311,49 +319,60 @@ private fun FolderToolbar(
     Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(SurfaceRaised)) {
         LazyRow(
             state = list,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             contentPadding = PaddingValues(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             item {
-                TextButton(onClick = { onNavigate("/") }, enabled = parts.isNotEmpty()) {
-                    Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp))
-                    Text(rootName, Modifier.padding(start = 6.dp).widthIn(max = 176.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = if (parts.isEmpty()) TextPrimary else Accent)
+                if (parts.isEmpty()) {
+                    BreadcrumbLabel(rootName, isRoot = true)
+                } else {
+                    TextButton(
+                        onClick = { onNavigate("/") },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { BreadcrumbLabel(rootName, isRoot = true, active = false) }
                 }
             }
             itemsIndexed(parts) { i, part ->
                 Icon(Icons.Outlined.ChevronRight, null, Modifier.size(16.dp), tint = TextSecondary)
-                TextButton(
-                    onClick = { onNavigate(parts.take(i + 1).debianPath()) },
-                    enabled = i < parts.lastIndex,
-                ) {
-                    Text(part.visibleName(), Modifier.widthIn(max = 176.dp),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = if (i == parts.lastIndex) TextPrimary else Accent)
+                if (i == parts.lastIndex) {
+                    BreadcrumbLabel(part.visibleName())
+                } else {
+                    TextButton(
+                        onClick = { onNavigate(parts.take(i + 1).debianPath()) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { BreadcrumbLabel(part.visibleName(), active = false) }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            ToolIcon(Icons.AutoMirrored.Outlined.ArrowBack, R.string.files_up, enabled = parts.isNotEmpty(), onClick = onUp)
-            Text(
-                if (parts.isEmpty()) rootName else parts.last().visibleName(),
-                Modifier.weight(1f).padding(horizontal = 4.dp),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
-            )
-            ToolIcon(
-                if (filterOpen) Icons.Outlined.Close else Icons.Outlined.Search,
-                if (filterOpen) R.string.ui_close else R.string.files_filter,
-                onClick = onFilter,
-            )
-            ToolIcon(
-                if (grid) Icons.Outlined.ViewList else Icons.Outlined.GridView,
-                if (grid) R.string.files_view_list else R.string.files_view_grid,
-                onClick = onLayout,
-            )
+        HorizontalDivider(color = Line)
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                if (total != null) Text(
+                    pluralStringResource(R.plurals.files_entry_count, total, total),
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Text(stringResource(R.string.files_read_only_label),
+                    color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+            ToolIcon(Icons.Outlined.Search, R.string.files_filter, onClick = onFilter)
             Box {
                 ToolIcon(Icons.Outlined.MoreVert, R.string.files_options) { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (showParentAction && parts.isNotEmpty()) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.files_up)) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, null) },
+                        onClick = { menu = false; onUp() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (grid) R.string.files_view_list else R.string.files_view_grid)) },
+                        leadingIcon = { Icon(if (grid) Icons.Outlined.ViewList else Icons.Outlined.GridView, null) },
+                        onClick = { menu = false; onLayout() },
+                    )
                     SortFiles.entries.forEach { choice ->
                         DropdownMenuItem(
                             text = { Text(stringResource(choice.label), color = if (choice == sort) Accent else TextPrimary) },
@@ -375,7 +394,20 @@ private fun FolderToolbar(
                 }
             }
         }
-        HorizontalDivider(color = Line)
+    }
+}
+
+@Composable
+private fun BreadcrumbLabel(label: String, isRoot: Boolean = false, active: Boolean = true) {
+    val color = if (active) TextPrimary else Accent
+    Row(
+        Modifier.padding(horizontal = if (active) 4.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (isRoot) Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp), tint = color)
+        Text(label, Modifier.widthIn(max = 156.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = color, style = if (active) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -418,23 +450,23 @@ private fun FileEntryTile(entry: DebianFiles.Entry, grid: Boolean, onOpen: () ->
             Text(detail, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
         }
     } else {
-        Column {
-            Row(
-                clickable.heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(icon, null, Modifier.size(23.dp), tint = tint)
-                Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        if (entry.kind == DebianFiles.Kind.FILE && date.isNotEmpty()) "$detail · $date" else detail,
-                        color = TextSecondary, style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                if (enabled) Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = TextSecondary)
+        Row(
+            clickable.background(Surface).heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small)
+                .background(tint.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(20.dp), tint = tint)
             }
-            HorizontalDivider(Modifier.padding(start = 45.dp), color = Line)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (entry.kind == DebianFiles.Kind.FILE && date.isNotEmpty()) "$detail · $date" else detail,
+                    color = TextSecondary, style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (enabled) Icon(Icons.Outlined.ChevronRight, null, Modifier.size(16.dp), tint = TextSecondary)
         }
     }
 }
@@ -454,31 +486,39 @@ private fun FileNotice(icon: ImageVector, title: Int, modifier: Modifier = Modif
 
 @Composable
 private fun FilePreview(
-    browser: DebianFiles, parts: List<String>, displayFolder: String, name: String, onClose: () -> Unit, onCopyPath: () -> Unit,
+    browser: DebianFiles,
+    parts: List<String>,
+    displayFolder: String,
+    name: String,
+    showInlineBack: Boolean,
+    onClose: () -> Unit,
+    onCopyPath: () -> Unit,
 ) {
     var result by remember(name, parts) { mutableStateOf<FileResult<String>?>(null) }
     LaunchedEffect(name, parts) { result = fileResult { browser.readText(parts, name) } }
-    Column(Modifier.fillMaxSize().padding(PageSpacing.Content),
-        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap)) {
-        ScreenTitle(name.visibleName(), displayFolder.visibleName(), maxTitleLines = 2, maxSubtitleLines = 1)
-        Row(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(SurfaceRaised),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ToolIcon(Icons.AutoMirrored.Outlined.ArrowBack, R.string.files_back_to_folder, onClick = onClose)
-            Text(stringResource(R.string.files_read_only_label), Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall)
-            ToolIcon(Icons.Outlined.ContentCopy, R.string.files_copy_path, onClick = onCopyPath)
+    Column(
+        Modifier.fillMaxSize().padding(PageSpacing.Content),
+        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
+    ) {
+        Panel(verticalSpace = 4.dp) {
+            ScreenTitle(name.visibleName(), displayFolder.visibleName(), maxTitleLines = 2, maxSubtitleLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (showInlineBack) ToolIcon(Icons.AutoMirrored.Outlined.ArrowBack, R.string.files_back_to_folder, onClick = onClose)
+                Text(stringResource(R.string.files_read_only_label), Modifier.weight(1f),
+                    color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                ToolIcon(Icons.Outlined.ContentCopy, R.string.files_copy_path, onClick = onCopyPath)
+            }
         }
-        HorizontalDivider(color = Line)
         val failure = result?.error
         val content = result?.value
         when {
-            failure != null -> FileNotice(Icons.Outlined.Description, failure, Modifier.padding(12.dp))
+            failure != null -> FileNotice(Icons.Outlined.Description, failure)
             content == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            content.isEmpty() -> FileNotice(Icons.Outlined.Description, R.string.files_text_empty, Modifier.padding(12.dp))
-            else -> Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(PageSpacing.Card)) {
-                SelectionContainer { Text(content, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) }
+            content.isEmpty() -> FileNotice(Icons.Outlined.Description, R.string.files_text_empty)
+            else -> Panel(Modifier.weight(1f)) {
+                Box(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                    SelectionContainer { Text(content, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) }
+                }
             }
         }
     }

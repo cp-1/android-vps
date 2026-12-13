@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.DialogButton
+import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
 import com.karuhundeveloper.androidvps.ui.AppDialog
 import com.karuhundeveloper.androidvps.ui.PrimaryButton
@@ -23,12 +25,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,13 +52,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -84,10 +88,11 @@ import com.karuhundeveloper.androidvps.ui.EmptyHint
 import com.karuhundeveloper.androidvps.ui.LogText
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.ScreenTitle
-import com.karuhundeveloper.androidvps.ui.StatusDot
+import com.karuhundeveloper.androidvps.ui.SectionHeader
 import com.karuhundeveloper.androidvps.ui.StatusPill
 import com.karuhundeveloper.androidvps.ui.bytes
 import com.karuhundeveloper.androidvps.ui.theme.Accent
+import com.karuhundeveloper.androidvps.ui.theme.AccentInk
 import com.karuhundeveloper.androidvps.ui.theme.Danger
 import com.karuhundeveloper.androidvps.ui.theme.Line
 import com.karuhundeveloper.androidvps.ui.theme.Success
@@ -113,7 +118,7 @@ internal fun ProjectsScreen(
     var showCreate by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<Project?>(null) }
     var removeTarget by remember { mutableStateOf<Project?>(null) }
-    var expanded by remember { mutableStateOf<String?>(null) }
+    var expanded by rememberSaveable(projectId) { mutableStateOf<String?>(null) }
     var fileLogs by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
 
     LaunchedEffect(projects) {
@@ -158,8 +163,6 @@ internal fun ProjectsScreen(
                 }
             }
           }
-        } else {
-            item { ScreenTitle(selected?.name ?: stringResource(R.string.ui_projects), stringResource(R.string.project_detail_description)) }
         }
 
         if (projectId == null && (busy != null || importOutcome?.error != null)) {
@@ -195,26 +198,42 @@ internal fun ProjectsScreen(
                     ProjectListRow(project, state) { onOpen(project.id) }
                 }
             } else if (selected != null) {
-              item(key = selected.id) {
                 val project = selected
-                ProjectCard(
-                    project = project,
-                    state = state,
-                    controller = controller,
-                    health = health[project.id],
-                    diskBytes = diskUsage[project.slug],
-                    expanded = expanded == project.id,
-                    logs = if (project.hasProcess) {
-                        state.services.firstOrNull { it.id == project.serviceId }?.logs.orEmpty()
-                    } else {
-                        fileLogs[project.id].orEmpty()
-                    },
-                    onOpenFolder = onOpenFolder,
-                    onToggleLogs = { expanded = if (expanded == project.id) null else project.id },
-                    onEdit = { editTarget = project },
-                    onRemove = { removeTarget = project },
-                )
-              }
+                val status = projectStatus(project, state)
+                val running = project.enabled && (status == SvcStatus.RUNNING || status == SvcStatus.STARTING)
+                val showLogs = expanded == project.id
+                val logs = if (project.hasProcess) {
+                    state.services.firstOrNull { it.id == project.serviceId }?.logs.orEmpty()
+                } else fileLogs[project.id].orEmpty()
+
+                item(key = "overview") {
+                    ProjectOverview(project, state, status, health[project.id])
+                }
+                item(key = "files") {
+                    ProjectFilesCard(project, diskUsage[project.slug], controller, onOpenFolder)
+                }
+                item(key = "controls") {
+                    ProjectControls(
+                        project = project,
+                        running = running,
+                        status = status,
+                        enabled = project.enabled,
+                        onRun = {
+                            if (running) controller.projects.stop(project.id)
+                            else controller.projects.start(project.id)
+                        },
+                        onRestart = { controller.projects.restart(project.id) },
+                        onEdit = { editTarget = project },
+                    )
+                }
+                item(key = "logs") {
+                    ProjectLogsCard(project, showLogs, logs) {
+                        expanded = if (showLogs) null else project.id
+                    }
+                }
+                item(key = "remove") {
+                    ActionButton(stringResource(R.string.ui_remove), color = Danger) { removeTarget = project }
+                }
             } else {
                 item { Panel { EmptyHint(stringResource(R.string.project_not_found)) } }
             }
@@ -271,23 +290,22 @@ internal fun ProjectsScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                DialogButton(tone = DialogTone.DESTRUCTIVE, onClick = {
                     removeTarget = null
                     controller.projects.remove(project.id)
                 }) {
-                    Text(stringResource(R.string.ui_remove), color = Danger)
+                    Text(stringResource(R.string.ui_remove))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { removeTarget = null }) {
-                    Text(stringResource(R.string.ui_cancel), color = TextSecondary)
+                DialogButton(tone = DialogTone.SECONDARY, onClick = { removeTarget = null }) {
+                    Text(stringResource(R.string.ui_cancel))
                 }
             },
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProjectListRow(project: Project, state: ServerState, onClick: () -> Unit) {
     Panel(Modifier.clickable(role = Role.Button, onClick = onClick)) {
@@ -296,132 +314,134 @@ private fun ProjectListRow(project: Project, state: ServerState, onClick: () -> 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
         ) {
-            Icon(Icons.Outlined.FolderOpen, null, tint = Accent)
-            Column(Modifier.weight(1f)) {
-                Text(project.name, style = MaterialTheme.typography.titleMedium)
-                Text("${project.runtime.localizedLabel()} · ${project.mode.localizedLabel()}",
-                    style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Box(
+                Modifier.size(44.dp).clip(MaterialTheme.shapes.medium)
+                    .background(Accent.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.FolderOpen, null, tint = Accent)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    project.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${project.runtime.localizedLabel()} · ${project.mode.localizedLabel()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
                 StatusPill(projectStatus(project, state))
             }
-            Icon(Icons.Outlined.ChevronRight, null, tint = TextSecondary)
+            Icon(Icons.Outlined.ChevronRight, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
         }
     }
 }
 
 @Composable
-private fun ProjectCard(
+private fun ProjectOverview(
     project: Project,
     state: ServerState,
-    controller: ServerController,
+    status: SvcStatus,
     health: ProjectHealth?,
-    diskBytes: Long?,
-    expanded: Boolean,
-    logs: List<String>,
-    onOpenFolder: () -> Unit,
-    onToggleLogs: () -> Unit,
-    onEdit: () -> Unit,
-    onRemove: () -> Unit,
 ) {
-    val status = projectStatus(project, state)
     val context = LocalContext.current
-    val running = project.enabled && (status == SvcStatus.RUNNING || status == SvcStatus.STARTING)
-
-    val sharedLabel = stringResource(R.string.project_storage_shared_tag)
     val modeLabel = project.mode.localizedLabel()
     val runtimeLabel = project.runtime.localizedLabel()
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusDot(status, 10.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(project.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+    Panel(featured = true, verticalSpace = 8.dp) {
+        StatusPill(status)
+        Text(
+            buildString {
+                append(runtimeLabel)
+                if (project.version.isNotBlank()) append(" ${project.version}")
+                append(" · $modeLabel")
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary,
+        )
+        if (project.urlPort != null) {
+            Text(stringResource(R.string.ui_port_1_s, project.port.toString()), color = TextSecondary)
+        }
+        if (project.urlPort != null && status == SvcStatus.RUNNING) {
+            val host = state.localIp ?: "127.0.0.1"
+            val address = "http://$host:${project.port}"
+            ActionButton(address, Icons.Outlined.OpenInNew) { openUrl(context, address) }
+            health?.let { probe ->
                 Text(
-                    buildString {
-                        append(runtimeLabel)
-                        if (project.version.isNotBlank()) append(" ${project.version}")
-                        append(" · $modeLabel")
-                        if (project.urlPort != null) append(" · :${project.port}")
-                        if (project.storage == ProjectStorage.SHARED) append(" · ").append(sharedLabel)
+                    when (probe.up) {
+                        true -> stringResource(R.string.ui_healthy_http_1_s_2, probe.code.toString(), probe.latencyMs.toString())
+                        false -> stringResource(R.string.ui_no_response_on_port_1, project.port.toString())
+                        null -> stringResource(R.string.ui_checking)
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = when (probe.up) {
+                        true -> Success
+                        false -> Danger
+                        null -> TextSecondary
+                    },
                 )
             }
-            StatusPill(status)
         }
+    }
+}
 
-        Spacer(Modifier.height(10.dp))
+@Composable
+private fun ProjectDetailValue(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = TextPrimary)
         Text(
-            project.path,
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+            value,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             color = TextSecondary,
-            maxLines = 1,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun ProjectFilesCard(project: Project, diskBytes: Long?, controller: ServerController, onOpenFolder: () -> Unit) {
+    Panel(verticalSpace = 8.dp) {
+        SectionHeader(stringResource(R.string.page_files))
+        ProjectDetailValue(stringResource(R.string.files_path_label), project.path)
+        Text(project.storage.localizedLabel(), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         if (project.storage == ProjectStorage.SHARED) {
             Text(
                 controller.projects.hostPath(project),
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                color = Accent.copy(alpha = 0.8f),
-                maxLines = 1,
-            )
-        }
-        if (!project.isSite && project.command.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                project.command,
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 color = TextSecondary,
-                maxLines = 2,
-            )
-        }
-        if (project.isSite && project.webRoot != ".") {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.ui_web_root_1_s, (project.webRoot).toString()),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         if (diskBytes != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.ui_1_s_on_disk, (bytes(diskBytes)).toString()),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-            )
+            Text(stringResource(R.string.ui_1_s_on_disk, bytes(diskBytes)),
+                style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         }
-
-        if (project.urlPort != null && status == SvcStatus.RUNNING) {
-            val host = state.localIp ?: "127.0.0.1"
-            TextButton(onClick = { openUrl(context, "http://$host:${project.port}") }) {
-                Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("http://$host:${project.port}", color = Accent)
-            }
-            health?.let { probe ->
-                val color = when (probe.up) {
-                    true -> Success
-                    false -> Danger
-                    null -> TextSecondary
-                }
-                Text(
-                    when {
-                        probe.up == true -> stringResource(R.string.ui_healthy_http_1_s_2, (probe.code).toString(), (probe.latencyMs).toString())
-                        probe.up == false -> stringResource(R.string.ui_no_response_on_port_1, (project.port).toString())
-                        else -> stringResource(R.string.ui_checking)
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = color,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(PageSpacing.Gap))
         PrimaryButton(stringResource(R.string.project_open_folder), Icons.Outlined.FolderOpen, onClick = onOpenFolder)
-        Spacer(Modifier.height(6.dp))
-        Divider()
-        Spacer(Modifier.height(6.dp))
+    }
+}
 
+@Composable
+private fun ProjectControls(
+    project: Project,
+    running: Boolean,
+    status: SvcStatus,
+    enabled: Boolean,
+    onRun: () -> Unit,
+    onRestart: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    Panel(verticalSpace = 8.dp) {
+        SectionHeader(stringResource(R.string.ui_manage))
+        if (!project.isSite && project.command.isNotBlank()) {
+            ProjectDetailValue(stringResource(R.string.ui_start_command), project.command)
+        }
+        if (project.isSite && project.webRoot != ".") {
+            ProjectDetailValue(stringResource(R.string.ui_web_root), project.webRoot)
+        }
         ActionRow {
             ActionButton(
                 text = when {
@@ -431,29 +451,37 @@ private fun ProjectCard(
                 },
                 icon = if (running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
                 color = if (running) Danger else Accent,
-            ) {
-                if (running) controller.projects.stop(project.id) else controller.projects.start(project.id)
+                onClick = onRun,
+            )
+            if (enabled) {
+                ActionButton(
+                    stringResource(R.string.ui_restart),
+                    Icons.Outlined.Refresh,
+                    enabled = status != SvcStatus.STARTING,
+                    color = TextSecondary,
+                    onClick = onRestart,
+                )
             }
-            if (project.enabled) {
-                ActionButton(stringResource(R.string.ui_restart), Icons.Outlined.Refresh,
-                    enabled = status != SvcStatus.STARTING, color = TextSecondary) { controller.projects.restart(project.id) }
-            }
-            ActionButton(stringResource(if (expanded) R.string.ui_hide_logs else R.string.ui_logs),
-                Icons.Outlined.Description, color = TextSecondary, onClick = onToggleLogs)
             ActionButton(stringResource(R.string.ui_edit), Icons.Outlined.Edit, onClick = onEdit)
-            ActionButton(stringResource(R.string.ui_remove), color = Danger, onClick = onRemove)
         }
+    }
+}
 
+@Composable
+private fun ProjectLogsCard(project: Project, expanded: Boolean, logs: List<String>, onToggle: () -> Unit) {
+    Panel(verticalSpace = 8.dp) {
+        ActionButton(
+            stringResource(if (expanded) R.string.ui_hide_logs else R.string.ui_logs),
+            Icons.Outlined.Description,
+            onClick = onToggle,
+        )
         if (expanded) {
-            Spacer(Modifier.height(8.dp))
             Divider()
-            Spacer(Modifier.height(10.dp))
             LogText(logs, maxLines = 60)
             if (project.isWorker) {
-                Spacer(Modifier.height(8.dp))
                 Text(
-                    stringResource(R.string.ui_worker_output_root_avps_logs, (project.slug).toString()),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    stringResource(R.string.ui_worker_output_root_avps_logs, project.slug),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     color = TextSecondary,
                 )
             }
@@ -537,15 +565,13 @@ private fun ProjectDialog(
                     Text(
                         "${runtime.localizedLabel()} · ${project?.path.orEmpty()}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary,
                     )
                     Text(
                         stringResource(R.string.ui_runtime_and_folder_cannot_change),
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
                     )
                 } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProjectChoices {
                         ProjectRuntime.entries.forEach { item ->
                             ChoiceChip(
                                 label = item.localizedLabel(),
@@ -568,18 +594,16 @@ private fun ProjectDialog(
                     Text(
                         "${project?.storage?.localizedLabel().orEmpty()} · ${project?.path.orEmpty()}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary,
                     )
                     project?.let {
                         Text(
                             controller.projects.hostPath(it),
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                            color = TextSecondary,
                         )
                     }
                 } else {
                     FieldLabel(stringResource(R.string.ui_location))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProjectChoices {
                         ProjectStorage.entries.forEach { item ->
                             ChoiceChip(
                                 label = item.localizedLabel(),
@@ -603,7 +627,6 @@ private fun ProjectDialog(
                             stringResource(R.string.ui_files_live_inside_debian_at)
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
                     )
                     if (storage == ProjectStorage.SHARED && !sharedReady) {
                         Text(
@@ -613,11 +636,10 @@ private fun ProjectDialog(
                                 stringResource(R.string.ui_shared_project_storage_needs_android)
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = Danger,
                         )
                         if (controller.projects.sharedStorageSupported()) {
-                            TextButton(onClick = { openAllFilesAccess(context) }) {
-                                Text(stringResource(R.string.ui_allow_all_files_access), color = Accent)
+                            DialogButton(tone = DialogTone.SECONDARY, onClick = { openAllFilesAccess(context) }) {
+                                Text(stringResource(R.string.ui_allow_all_files_access))
                             }
                         }
                     }
@@ -629,10 +651,9 @@ private fun ProjectDialog(
                         Text(
                             stringResource(R.string.ui_no_1_s_version_installed, (runtime.localizedLabel()).toString()),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Danger,
                         )
                     } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProjectChoices {
                             versions.forEach { item ->
                                 ChoiceChip(
                                     label = if (item.isBlank()) stringResource(R.string.ui_system) else item,
@@ -649,14 +670,13 @@ private fun ProjectDialog(
                         Text(
                             stringResource(R.string.ui_site_mode_uses_the_default),
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary,
                         )
                     }
                 }
 
                 if (modes.size > 1) {
                     FieldLabel(stringResource(R.string.ui_process_mode))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProjectChoices {
                         modes.forEach { item ->
                             ChoiceChip(
                                 label = item.localizedLabel(),
@@ -673,7 +693,6 @@ private fun ProjectDialog(
                         Text(
                             stringResource(R.string.ui_pm2_is_installed_with_a),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Danger,
                         )
                     }
                 }
@@ -689,7 +708,6 @@ private fun ProjectDialog(
                     Text(
                         stringResource(R.string.project_port_description),
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
                     )
                 }
 
@@ -707,7 +725,6 @@ private fun ProjectDialog(
                             stringResource(R.string.ui_use_for_the_project_root)
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
                     )
                 } else {
                     FieldLabel(stringResource(R.string.ui_start_command))
@@ -726,17 +743,16 @@ private fun ProjectDialog(
                                 stringResource(R.string.project_start_examples)
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
                     )
                 }
 
                 error?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Danger)
+                    Text(it, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },
         confirmButton = {
-            TextButton(
+            DialogButton(
                 enabled = canSave && busy == null,
                 onClick = {
                     val failure = if (project == null) {
@@ -764,12 +780,12 @@ private fun ProjectDialog(
                     if (failure == null) onDismiss() else error = failure
                 },
             ) {
-                Text(if (isEdit) stringResource(R.string.ui_save) else stringResource(R.string.ui_create), color = Accent)
+                Text(if (isEdit) stringResource(R.string.ui_save) else stringResource(R.string.ui_create))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.ui_cancel), color = TextSecondary)
+            DialogButton(tone = DialogTone.SECONDARY, onClick = onDismiss) {
+                Text(stringResource(R.string.ui_cancel))
             }
         },
     )
@@ -805,6 +821,16 @@ private fun ProjectField(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProjectChoices(content: @Composable () -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) { content() }
+}
+
 @Composable
 private fun ChoiceChip(
     label: String,
@@ -812,25 +838,36 @@ private fun ChoiceChip(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.small
+    val highlighted = selected && enabled
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Accent else Surface)
-            .border(1.dp, if (selected) Accent else Line, RoundedCornerShape(8.dp))
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(shape)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = when {
-                !enabled -> TextSecondary.copy(alpha = 0.45f)
-                selected -> com.karuhundeveloper.androidvps.ui.theme.AccentInk
-                else -> TextPrimary
-            },
-        )
+        // The compact visual pill is separate from the rounded, 48dp click target.
+        Box(
+            modifier = Modifier
+                .heightIn(min = 30.dp)
+                .clip(shape)
+                .background(if (highlighted) Accent else Surface)
+                .border(1.dp, if (highlighted) Accent else TextSecondary, shape)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = when {
+                    highlighted -> AccentInk
+                    !enabled -> TextSecondary
+                    else -> TextPrimary
+                },
+                softWrap = true,
+            )
+        }
     }
 }
 
