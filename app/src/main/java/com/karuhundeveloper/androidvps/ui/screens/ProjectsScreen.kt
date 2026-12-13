@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.PrimaryButton
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -119,20 +120,14 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             val totalDisk = projects.sumOf { diskUsage[it.slug] ?: 0L }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ScreenTitle(
-                    stringResource(R.string.ui_projects),
-                    if (totalDisk > 0) {
-                        stringResource(R.string.ui_sites_apps_and_workers_1, (bytes(totalDisk)).toString())
-                    } else {
-                        stringResource(R.string.ui_sites_apps_and_workers_with)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                if (debianReady) {
-                    Spacer(Modifier.width(8.dp))
-                    ActionButton(stringResource(R.string.ui_new), Icons.Outlined.Add) { showCreate = true }
-                }
+            ScreenTitle(
+                stringResource(R.string.ui_projects),
+                if (totalDisk > 0) stringResource(R.string.ui_sites_apps_and_workers_1, bytes(totalDisk))
+                else stringResource(R.string.ui_sites_apps_and_workers_with),
+            )
+            if (debianReady) {
+                Spacer(Modifier.height(10.dp))
+                PrimaryButton(stringResource(R.string.ui_new), Icons.Outlined.Add) { showCreate = true }
             }
         }
 
@@ -157,10 +152,6 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary,
                         )
-                        Spacer(Modifier.height(12.dp))
-                        TextButton(onClick = { showCreate = true }) {
-                            Text(stringResource(R.string.ui_create_the_first_project), color = Accent)
-                        }
                     }
                 }
             }

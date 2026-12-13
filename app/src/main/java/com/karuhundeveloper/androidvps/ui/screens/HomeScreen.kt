@@ -1,5 +1,8 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.FolderOpen
+import com.karuhundeveloper.androidvps.ui.ActionRow
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -74,6 +77,7 @@ fun HomeScreen(
     controller: ServerController,
     onServices: () -> Unit,
     onTunnel: () -> Unit,
+    onFiles: () -> Unit,
 ) {
     val context = LocalContext.current
     val metrics by controller.metrics.state.collectAsStateWithLifecycle()
@@ -84,28 +88,33 @@ fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Header(state)
-
-        MetricsPanel(metrics)
-
-        PrimaryButton(
-            text = if (state.running) stringResource(R.string.ui_stop_server) else stringResource(R.string.ui_start_server),
-            icon = if (state.running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
-            enabled = state.phase is Rootfs.Phase.Ready && (state.stackInstalled || state.services.isNotEmpty()),
-            onClick = {
-                if (state.running) controller.stopAll() else controller.startAll()
-            },
-        )
-
-        if (state.running && state.localIp != null) {
-            val url = "http://${state.localIp}:${state.webPort}"
-            ActionButton(url, Icons.Outlined.OpenInNew) { openUrl(context, url) }
+        Panel(featured = true) {
+            Header(state)
+            Spacer(Modifier.height(14.dp))
+            PrimaryButton(
+                text = if (state.running) stringResource(R.string.ui_stop_server) else stringResource(R.string.ui_start_server),
+                icon = if (state.running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
+                enabled = state.phase is Rootfs.Phase.Ready && (state.stackInstalled || state.services.isNotEmpty()),
+                onClick = { if (state.running) controller.stopAll() else controller.startAll() },
+            )
+            if (state.running && state.localIp != null) {
+                val url = "http://${state.localIp}:${state.webPort}"
+                ActionButton(url, Icons.Outlined.OpenInNew) { openUrl(context, url) }
+            }
+            ActionRow {
+                ActionButton(stringResource(R.string.page_services), Icons.Outlined.Dns, onClick = onServices)
+                if (state.phase is Rootfs.Phase.Ready) {
+                    ActionButton(stringResource(R.string.page_files), Icons.Outlined.FolderOpen, onClick = onFiles)
+                }
+            }
         }
 
         when (val phase = state.phase) {
             is Rootfs.Phase.Ready -> if (!state.stackInstalled) StackCard(state, controller)
             else -> SetupCard(phase, state, controller)
         }
+
+        MetricsPanel(metrics)
 
         SectionHeader(
             stringResource(R.string.ui_services),

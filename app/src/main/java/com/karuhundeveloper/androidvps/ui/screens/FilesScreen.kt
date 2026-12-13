@@ -207,14 +207,18 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).focusRequester(focus),
-                    placeholder = { Text(stringResource(R.string.files_filter)) },
+                    label = { Text(stringResource(R.string.files_filter)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     singleLine = true,
                 )
                 LaunchedEffect(focus) { focus.requestFocus() }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            folders.SaveableStateProvider(path) {
+            // Do not restore a grid against a one-row loading placeholder: that can clamp its saved index.
+            if (listing == null && loadError != null) {
+                FileNotice(Icons.Outlined.FolderOpen, loadError, Modifier.padding(12.dp))
+            }
+            if (listing != null) folders.SaveableStateProvider(path) {
                 LazyVerticalGrid(
                     columns = if (grid) GridCells.Adaptive(minimumTile) else GridCells.Fixed(1),
                     modifier = Modifier.fillMaxWidth().weight(1f),
@@ -240,9 +244,6 @@ internal fun FilesScreen(state: ServerState, controller: ServerController, allow
                                 color = TextSecondary, style = MaterialTheme.typography.labelMedium,
                             )
                         }
-                    }
-                    if (loadError != null) item(span = { GridItemSpan(maxLineSpan) }) {
-                        FileNotice(Icons.Outlined.FolderOpen, loadError)
                     }
                     if (listing?.limited == true) item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.files_listing_limited), Modifier.padding(8.dp), color = TextSecondary)

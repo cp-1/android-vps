@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -165,6 +166,7 @@ fun AppRoot(controller: ServerController, language: AppLanguage, onLanguageChang
                     state = state,
                     controller = controller,
                     onServices = { choosePage(AppPage.SERVICES) },
+                    onFiles = { choosePage(AppPage.FILES) },
                     onTunnel = { choosePage(AppPage.TUNNEL) },
                 )
                 AppPage.SERVICES -> ServicesScreen(state, controller, servicesPage) {
@@ -299,9 +301,9 @@ private fun PageScaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = { if (showBottomNav) PageBottomNav(page, onSelectPage) },
         topBar = {
-            Column(Modifier.statusBarsPadding()) {
+            Column(Modifier.fillMaxWidth().background(SurfaceRaised).statusBarsPadding()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onBack != null) {
@@ -317,9 +319,9 @@ private fun PageScaffold(
                     Text(
                         text = title,
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                     )
                     IconButton(onClick = onGuide) {
@@ -330,7 +332,10 @@ private fun PageScaffold(
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) { content() }
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            val contentWidth = if (page == AppPage.TERMINAL) Modifier else Modifier.widthIn(max = 1080.dp)
+            Box(contentWidth.fillMaxSize()) { content() }
+        }
     }
 }
 
@@ -339,7 +344,7 @@ private fun PageBottomNav(active: AppPage, onSelect: (AppPage) -> Unit) {
     Column {
         HorizontalDivider(color = Line)
         NavigationBar(
-            containerColor = Ink,
+            containerColor = SurfaceRaised,
             tonalElevation = 0.dp,
             // PageScaffold already applies the Android navigation-bar insets.
             windowInsets = WindowInsets(0, 0, 0, 0),
@@ -350,7 +355,7 @@ private fun PageBottomNav(active: AppPage, onSelect: (AppPage) -> Unit) {
                     onClick = { onSelect(page) },
                     icon = { Icon(page.icon, contentDescription = null) },
                     label = {
-                        Text(stringResource(page.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(page.label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = AccentInk,

@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -66,6 +68,7 @@ fun statusLabel(status: SvcStatus): String = when (status) {
     SvcStatus.STOPPED -> stringResource(R.string.ui_stopped)
 }
 
+@Composable
 fun statusColor(status: SvcStatus): Color = when (status) {
     SvcStatus.RUNNING -> Success
     SvcStatus.STARTING -> Accent
@@ -76,14 +79,16 @@ fun statusColor(status: SvcStatus): Color = when (status) {
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
+    featured: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.large
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Surface)
-            .border(1.dp, Line, RoundedCornerShape(14.dp))
+            .clip(shape)
+            .background(if (featured) MaterialTheme.colorScheme.primaryContainer else Surface)
+            .border(1.dp, if (featured) Line else Line.copy(alpha = 0.50f), shape)
             .padding(16.dp),
         content = content,
     )
@@ -153,11 +158,11 @@ fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            title.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = TextSecondary,
+            title,
+            modifier = Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleSmall,
+            color = TextPrimary,
         )
-        Spacer(Modifier.weight(1f))
         if (action != null && onAction != null) {
             TextButton(onClick = onAction) {
                 Text(action, style = MaterialTheme.typography.labelLarge, color = Accent)
@@ -300,7 +305,9 @@ fun TerminalText(
     text: String,
     fontSize: TextUnit = MaterialTheme.typography.labelSmall.fontSize,
 ) {
-    val styled = remember(text) { ansiAnnotated(text.ifEmpty { " " }) }
+    val foreground = TextPrimary
+    val background = Surface
+    val styled = remember(text, foreground, background) { ansiAnnotated(text.ifEmpty { " " }, foreground, background) }
     Text(
         text = styled,
         style = MaterialTheme.typography.bodyMedium.copy(
@@ -314,7 +321,7 @@ fun TerminalText(
 @Composable
 fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(title, style = MaterialTheme.typography.headlineSmall)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
         if (subtitle != null) {
             Spacer(Modifier.height(4.dp))
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)

@@ -66,7 +66,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Cron jobs, shown as a Services tab because they are part of the running stack.
+ * Cron jobs, shown on a Services subpage because they are part of the running stack.
  */
 @Composable
 fun SchedulesSection(state: ServerState, controller: ServerController) {
@@ -93,7 +93,7 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Panel {
+            Panel(featured = true) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.ui_scheduled_jobs), style = MaterialTheme.typography.titleMedium, color = TextPrimary)

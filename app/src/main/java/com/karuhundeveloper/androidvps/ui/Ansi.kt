@@ -6,7 +6,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 
 /**
  * Minimal ANSI renderer for PTY output.
@@ -16,8 +15,6 @@ import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
  * background. Other CSI/OSC sequences (cursor movement, titles, bracketed paste) are
  * dropped because the transcript is rendered as static lines.
  */
-private val TerminalInk = Color(0xFF07080A)
-
 private val AnsiPalette = listOf(
     Color(0xFF5C6370), // black
     Color(0xFFE06C75), // red
@@ -47,7 +44,7 @@ private data class AnsiState(
     val inverse: Boolean = false,
 )
 
-fun ansiAnnotated(raw: String): AnnotatedString {
+fun ansiAnnotated(raw: String, foreground: Color, background: Color): AnnotatedString {
     if (raw.indexOf('\u001B') < 0) return AnnotatedString(raw)
 
     val builder = AnnotatedString.Builder()
@@ -57,7 +54,7 @@ fun ansiAnnotated(raw: String): AnnotatedString {
 
     fun closeRun(end: Int) {
         if (end <= runStart) return
-        val style = spanFor(state)
+        val style = spanFor(state, foreground, background)
         if (style != SpanStyle()) builder.addStyle(style, runStart, end)
     }
 
@@ -107,14 +104,14 @@ fun ansiAnnotated(raw: String): AnnotatedString {
     return builder.toAnnotatedString()
 }
 
-private fun spanFor(state: AnsiState): SpanStyle {
+private fun spanFor(state: AnsiState, foreground: Color, background: Color): SpanStyle {
     val fg = when {
-        state.inverse -> TerminalInk
+        state.inverse -> background
         state.foreground != null -> state.foreground
-        else -> TextPrimary
+        else -> foreground
     }
     val bg = when {
-        state.inverse -> state.foreground ?: TextPrimary
+        state.inverse -> state.foreground ?: foreground
         state.background != null -> state.background
         else -> Color.Unspecified
     }

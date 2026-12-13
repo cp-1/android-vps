@@ -88,7 +88,7 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
                 item { Panel { Text(stringResource(R.string.ui_install_php_from_runtimes_first)) } }
             } else {
                 item {
-                    Panel {
+                    Panel(featured = true) {
                         Text(stringResource(R.string.ui_php_version), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             versions.forEach { value ->

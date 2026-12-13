@@ -139,6 +139,7 @@ internal fun EditListenerDialog(
                         text = it.filter { digit -> digit in '0'..'9' }.take(5)
                         error = null
                     },
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.ui_tcp_port_1024_65535)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,

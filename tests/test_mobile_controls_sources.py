@@ -35,7 +35,7 @@ class MobileControlSources(unittest.TestCase):
     def test_actions_without_prerequisites_do_not_look_tappable(self):
         projects = read("screens/ProjectsScreen.kt")
         self.assertIn("val debianReady = controller.rootfs.installed", projects)
-        self.assertRegex(projects, r"if \(debianReady\) \{[\s\S]*?ActionButton\(stringResource\(R.string.ui_new\)")
+        self.assertRegex(projects, r"if \(debianReady\) \{[\s\S]*?PrimaryButton\(stringResource\(R.string.ui_new\)")
         settings = read("screens/SettingsScreen.kt")
         install = settings.split("onClick = { downloadAndInstall(latest) }", 1)[1].split("modifier =", 1)[0]
         for guard in ("updater.updatesEnabled", "!backupBusy", "!databaseState.busy", "!state.installing"):

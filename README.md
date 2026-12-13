@@ -119,6 +119,8 @@ Back restores the Settings list at its previous position. Action groups wrap on
 small screens instead of hiding buttons horizontally. See the
 [mobile control audit and device checklist](docs/mobile-controls.md).
 
+The app follows Android light/dark mode. For the layout and accessibility decisions, see the [UI design brief](docs/ui-design.md).
+
 ## Debian File Manager
 
 Open **Menu → File Manager** after setting up Debian. Browse its private folders, navigate with breadcrumbs,

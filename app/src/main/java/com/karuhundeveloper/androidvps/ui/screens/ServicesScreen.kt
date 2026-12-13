@@ -1,5 +1,9 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -113,16 +117,18 @@ internal fun ServicesScreen(
 
 @Composable
 private fun ServicesIndex(onOpen: (ServicesPage) -> Unit) {
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(280.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             ScreenTitle(stringResource(R.string.ui_services), stringResource(R.string.ui_supervised_processes_runtimes_databases_and))
         }
-        item {
-            Panel {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Panel(featured = true) {
                 Text(stringResource(R.string.ui_change_local_listeners_without_reinstalling), color = TextSecondary)
                 Spacer(Modifier.height(8.dp))
                 PrimaryButton(stringResource(R.string.ui_manage_ports), Icons.Outlined.SettingsEthernet) {
@@ -130,7 +136,7 @@ private fun ServicesIndex(onOpen: (ServicesPage) -> Unit) {
                 }
             }
         }
-        items(
+        gridItems(
             listOf(ServicesPage.PROCESSES, ServicesPage.RUNTIMES, ServicesPage.DATABASES, ServicesPage.SCHEDULES),
             key = { it.name },
         ) { detail ->
@@ -426,6 +432,9 @@ private fun DatabasesList(state: ServerState, controller: ServerController) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            ScreenTitle(stringResource(R.string.ui_databases), stringResource(R.string.services_databases_description))
+        }
         item {
             DatabasesSection(state, controller)
         }

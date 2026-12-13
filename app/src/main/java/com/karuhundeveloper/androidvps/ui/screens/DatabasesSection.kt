@@ -96,7 +96,7 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
     }
 
     SectionHeader(stringResource(R.string.ui_databases))
-    Panel {
+    Panel(featured = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("MariaDB", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
@@ -116,6 +116,7 @@ fun DatabasesSection(state: ServerState, controller: ServerController) {
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = { showDialog = true },
+            modifier = Modifier.fillMaxWidth(),
             enabled = databases.installed && databases.configured && mariadb?.status == SvcStatus.RUNNING,
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),

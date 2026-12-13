@@ -84,15 +84,17 @@ private fun MetricCell(label: String, value: String, modifier: Modifier = Modifi
     Column(modifier) {
         Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
         Spacer(Modifier.height(3.dp))
-        Text(value, style = MaterialTheme.typography.titleMedium, color = TextPrimary, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
     }
 }
 
 @Composable
 private fun Sparkline(values: List<Float>, modifier: Modifier = Modifier) {
+    val baseline = Line
+    val series = Accent
     Canvas(modifier) {
         drawLine(
-            color = Line,
+            color = baseline,
             start = Offset(0f, size.height),
             end = Offset(size.width, size.height),
             strokeWidth = 1f,
@@ -107,7 +109,7 @@ private fun Sparkline(values: List<Float>, modifier: Modifier = Modifier) {
         }
         drawPath(
             path = path,
-            color = Accent,
+            color = series,
             style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
         )
     }

@@ -129,7 +129,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
             stringResource(R.string.ui_publish_this_phone_without_opening),
         )
 
-        Panel {
+        Panel(featured = true) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

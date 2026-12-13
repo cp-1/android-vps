@@ -1,5 +1,8 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -1069,13 +1072,23 @@ internal fun SettingsScreen(
 }
 
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsIndex(onSelect: (SettingsPage) -> Unit) {
-    SettingsGroup(stringResource(R.string.ui_system), listOf(SettingsPage.DEVICE, SettingsPage.SERVER, SettingsPage.WEB), onSelect)
-    SettingsGroup(stringResource(R.string.ui_data), listOf(SettingsPage.BACKUPS), onSelect)
-    SettingsGroup(stringResource(R.string.ui_remote_access), listOf(SettingsPage.SSH, SettingsPage.MCP), onSelect)
-    SettingsGroup(stringResource(R.string.ui_application), listOf(SettingsPage.LANGUAGE, SettingsPage.UPDATES, SettingsPage.ABOUT), onSelect)
-    SettingsGroup(stringResource(R.string.ui_maintenance), listOf(SettingsPage.DEBIAN), onSelect)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val groupWidth = if (maxWidth >= 680.dp) (maxWidth - 12.dp) / 2 else maxWidth
+        val width = Modifier.width(groupWidth)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SettingsGroup(stringResource(R.string.ui_system), listOf(SettingsPage.DEVICE, SettingsPage.SERVER, SettingsPage.WEB), onSelect, width)
+            SettingsGroup(stringResource(R.string.ui_data), listOf(SettingsPage.BACKUPS), onSelect, width)
+            SettingsGroup(stringResource(R.string.ui_remote_access), listOf(SettingsPage.SSH, SettingsPage.MCP), onSelect, width)
+            SettingsGroup(stringResource(R.string.ui_application), listOf(SettingsPage.LANGUAGE, SettingsPage.UPDATES, SettingsPage.ABOUT), onSelect, width)
+            SettingsGroup(stringResource(R.string.ui_maintenance), listOf(SettingsPage.DEBIAN), onSelect, width)
+        }
+    }
 }
 
 @Composable
@@ -1083,8 +1096,9 @@ private fun SettingsGroup(
     title: String,
     pages: List<SettingsPage>,
     onSelect: (SettingsPage) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionHeader(title)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SurfaceRaised),

@@ -1,5 +1,11 @@
 # AndroidVPS fork change log
 
+## App-wide adaptive UI and accessibility (2026-12-13 UTC)
+
+- Apply UI UX Pro Max guidance to the seven destinations: shared light/dark tones, typography and action hierarchy; wide-screen layouts for Services and Settings; dedicated terminal chrome; and readable dialogs.
+- Promote the main Home/Projects/Tunnel actions; keep all existing service and data operations. Preserve File Manager scroll when its parent folder is loading again.
+- Document design decisions and add palette contrast and navigation checks. No APK, package, or signing change.
+
 ## File Manager mobile redesign (2026-12-13 UTC)
 
 - Add tappable path breadcrumbs, a compact list and adaptive grid, on-demand search, and sorting by name, modification time, or size.
