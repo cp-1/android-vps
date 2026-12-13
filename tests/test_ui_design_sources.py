@@ -66,6 +66,18 @@ class UiDesignSources(unittest.TestCase):
         self.assertIn("onThemeChange(option)", settings)
         self.assertNotIn("app_theme", (UI / "screens/TerminalScreen.kt").read_text())
 
+    def test_every_main_page_uses_shared_space_below_the_toolbar(self):
+        spacing = (UI / "Layout.kt").read_text()
+        self.assertIn("val Top = 24.dp", spacing)
+        self.assertIn("top = Top", spacing)
+        for name in ("Home", "Services", "Projects", "Tunnel", "Files", "Settings"):
+            source = (UI / "screens" / f"{name}Screen.kt").read_text()
+            self.assertIn("PageSpacing.Content", source, name)
+        terminal = (UI / "screens/TerminalScreen.kt").read_text()
+        self.assertIn("top = PageSpacing.Top", terminal)
+        app = (UI / "AppRoot.kt").read_text()
+        self.assertIn("Box(Modifier.fillMaxSize().padding(padding)", app)
+
     def test_responsive_indexes_and_loading_do_not_compose_a_placeholder_grid(self):
         services = (UI / "screens/ServicesScreen.kt").read_text()
         settings = (UI / "screens/SettingsScreen.kt").read_text()

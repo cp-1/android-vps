@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 /** Shared screen rhythm. Insets from the system and navbar belong to PageScaffold. */
 internal object PageSpacing {
     val Gutter = 20.dp
-    val Top = 16.dp
+    val Top = 24.dp
     val Bottom = 24.dp
     val Gap = 12.dp
     val Card = 16.dp

@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## Toolbar spacing and breadcrumb clarity (2026-12-13 UTC)
+
+- Increase the shared space below the navbar to 24 dp across primary pages and subpages. Keep breadcrumbs only for the nested File Manager path; other pages use headings and a back action where relevant.
+- Add a source guard covering all seven destinations, and keep the terminal viewport and horizontal database sample independent. No APK built.
+
 ## MariaDB list and table navigation (2026-12-13 UTC)
 
 - Replace the database management and table-browser popups with full-screen database, table, create, and recovery pages using the shared spacing. Preserve list scroll and provide a toolbar back path.
