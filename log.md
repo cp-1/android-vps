@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## AndroidVPS 0.8.3 update build (2026-12-13 UTC)
+
+- Set versionCode 14 to update the permanently signed 0.8.2 APK (code 13), leaving the package and signing configuration unchanged.
+- Include the seven-page UI redesign and refreshed File Manager layout in the signed Actions artifact; no public release.
+
 ## App-wide adaptive UI and accessibility (2026-12-13 UTC)
 
 - Apply UI UX Pro Max guidance to the seven destinations: shared light/dark tones, typography and action hierarchy; wide-screen layouts for Services and Settings; dedicated terminal chrome; and readable dialogs.
