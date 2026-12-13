@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## AndroidVPS 0.8.2 update build (2026-12-13 UTC)
+
+- Set versionCode 13 for upgrades from the signed 0.8.1 artifact (code 12). Keep the ordinary app ID and existing signing configuration.
+- This build includes the Services subpages, Tunnel layout, and read-only Debian File Manager; it is an Actions artifact, not a GitHub Release.
+
 ## Tunnel layout and Debian File Manager (2026-12-13 UTC)
 
 - Reorganize Tunnel around connector status, Cloudflare account management, and routes. Collapse the token editor after setup, permission instructions, and route logs until needed.
