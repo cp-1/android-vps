@@ -83,6 +83,8 @@ import com.karuhundeveloper.androidvps.ui.screens.DatabaseRoute
 import com.karuhundeveloper.androidvps.ui.screens.FilesScreen
 import com.karuhundeveloper.androidvps.ui.screens.HomeScreen
 import com.karuhundeveloper.androidvps.ui.screens.ProjectsScreen
+import com.karuhundeveloper.androidvps.ui.screens.ProjectImportScreen
+import com.karuhundeveloper.androidvps.ui.screens.ProjectImportSource
 import com.karuhundeveloper.androidvps.ui.screens.ServicesPage
 import com.karuhundeveloper.androidvps.ui.screens.ServicesScreen
 import com.karuhundeveloper.androidvps.ui.screens.SettingsPage
@@ -137,21 +139,37 @@ internal fun AppRoot(
         ServicesPage.entries.firstOrNull { it.name == servicesKey }
     } else null
     var databaseRoute by rememberSaveable(stateSaver = DatabaseRoute.Saver) { mutableStateOf(DatabaseRoute()) }
+    var projectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var projectFiles by rememberSaveable { mutableStateOf(false) }
+    var projectImportKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val projectImport = if (page == AppPage.PROJECTS) {
+        ProjectImportSource.entries.firstOrNull { it.name == projectImportKey }
+    } else null
+    val projects by controller.projects.state.collectAsStateWithLifecycle()
+    val activeProject = if (page == AppPage.PROJECTS) projects.firstOrNull { it.id == projectId } else null
     val databaseParent = if (servicesPage == ServicesPage.DATABASES) databaseRoute.parent else null
     val goUp: (() -> Unit)? = when {
+        projectImport != null -> { { projectImportKey = null; guideVisible = false } }
+        page == AppPage.PROJECTS && projectFiles -> { { projectFiles = false; guideVisible = false } }
+        page == AppPage.PROJECTS && projectId != null -> { { projectId = null; guideVisible = false } }
         databaseParent != null -> { { databaseRoute = databaseParent; guideVisible = false } }
         settingsPage != null -> { { settingsKey = null; guideVisible = false } }
         servicesPage != null -> { { servicesKey = servicesPage.parent?.name; guideVisible = false } }
         else -> null
     }
     val backLabel = when {
+        page == AppPage.PROJECTS && projectFiles -> R.string.project_back_to_detail
+        page == AppPage.PROJECTS -> R.string.project_back_to_list
         databaseParent != null && databaseRoute.page == DatabasePage.TABLE -> R.string.ui_back_to_tables
         databaseParent != null -> R.string.db_back_to_list
         servicesPage == ServicesPage.PHP_EXTENSIONS -> R.string.ui_back_to_runtimes
         servicesPage == null -> R.string.settings_back
         else -> R.string.services_back
     }
-    val toolbarTitle = if (servicesPage == ServicesPage.DATABASES) {
+    val toolbarTitle = if (projectImport != null) stringResource(projectImport.title)
+    else if (page == AppPage.PROJECTS && projectFiles) stringResource(R.string.project_open_folder)
+    else if (activeProject != null) activeProject.name
+    else if (servicesPage == ServicesPage.DATABASES) {
         when (databaseRoute.page) {
             DatabasePage.LIST -> stringResource(ServicesPage.DATABASES.title)
             DatabasePage.DETAIL -> databaseRoute.database
@@ -178,6 +196,11 @@ internal fun AppRoot(
 
     val choosePage: (AppPage) -> Unit = { next ->
         if (next == AppPage.SETTINGS) settingsKey = null
+        if (next == AppPage.PROJECTS) {
+            projectFiles = false
+            projectId = null
+            projectImportKey = null
+        }
         if (next == AppPage.SERVICES) {
             servicesKey = null
             databaseRoute = DatabaseRoute()
@@ -204,7 +227,26 @@ internal fun AppRoot(
                     servicesKey = it.name
                     guideVisible = false
                 }
-                AppPage.PROJECTS -> ProjectsScreen(state, controller)
+                AppPage.PROJECTS -> when {
+                    projectImport != null -> pageState.SaveableStateProvider("project-import:${projectImport.name}") {
+                        ProjectImportScreen(controller, projectImport) { id ->
+                            projectImportKey = null
+                            projectId = id
+                            guideVisible = false
+                        }
+                    }
+                    projectFiles && activeProject != null -> pageState.SaveableStateProvider("project-files:${activeProject.id}") {
+                        FilesScreen(state, controller, allowBack = !drawer.isOpen, project = activeProject)
+                    }
+                    else -> pageState.SaveableStateProvider("project-detail:${projectId.orEmpty()}") {
+                        ProjectsScreen(
+                            state, controller, projectId,
+                            onOpen = { projectId = it; guideVisible = false },
+                            onOpenFolder = { projectFiles = true; guideVisible = false },
+                            onImport = { projectImportKey = it.name; guideVisible = false },
+                        )
+                    }
+                }
                 AppPage.TERMINAL -> TerminalScreen(controller)
                 AppPage.TUNNEL -> TunnelScreen(state, controller)
                 AppPage.FILES -> FilesScreen(state, controller, allowBack = !drawer.isOpen)

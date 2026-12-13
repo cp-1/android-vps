@@ -16,7 +16,11 @@ class NavigationGuideSources(unittest.TestCase):
         self.assertEqual(PAGES, tuple(re.findall(r"^    ([A-Z]+)\(", enum, re.M)))
         for page in PAGES:
             with self.subTest(page=page):
-                self.assertIn(f"AppPage.{page} -> {page.title()}Screen(", app)
+                if page == "PROJECTS":
+                    self.assertIn("AppPage.PROJECTS -> when", app)
+                    self.assertIn("ProjectsScreen(", app)
+                else:
+                    self.assertIn(f"AppPage.{page} -> {page.title()}Screen(", app)
                 self.assertEqual(1, guides.count(f"AppPage.{page} -> Guide("))
         self.assertIn("PageGuideDialog(page)", app)
 

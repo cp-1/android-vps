@@ -137,6 +137,17 @@ and open a full-page preview of small UTF-8 files. File Manager is read-only;
 for editing or runtime mounts such as `/mnt/projects`, use Terminal. See the
 [Indonesian File Manager guide](docs/pages/files.md).
 
+## Project details and imports
+
+Open **Projects**, tap a project, then use **Open folder** to browse that project's
+files without browsing the rest of Debian. The detail page also shows status,
+logs, controls, and the local HTTP link while the project is running.
+
+Use **Import ZIP** to pick an archive on Android, or **Import from GitHub** to copy
+the default branch of a public repo without credentials or Git history. Both
+create a new, stopped project in app storage; nothing runs as part of import.
+See [project setup and limits](docs/projects.md#importing-an-existing-project).
+
 ## Stable fork updates
 
 Stable APKs come from [the fork's GitHub Releases](https://github.com/cp-1/android-vps/releases)

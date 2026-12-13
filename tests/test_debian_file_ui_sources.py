@@ -17,7 +17,7 @@ class DebianFileUiSources(unittest.TestCase):
     def test_breadcrumbs_and_preview_use_debian_relative_paths(self):
         source = SCREEN.read_text()
         self.assertIn("onNavigate(parts.take(i + 1).debianPath())", source)
-        self.assertIn("parts.plus(previewName).debianPath()", source)
+        self.assertIn("guestPath(parts + previewName)", source)
         self.assertIn("browser.readText(parts, name)", source)
         self.assertIn("preview != null -> preview = null", source)
         self.assertIn("Modifier.size(48.dp)", source)

@@ -597,4 +597,23 @@
     <string name="db_table_page_description">Sampel baca saja dari %1$s.</string>
     <string name="db_open_table_sample">Buka sampel baca saja</string>
     <string name="db_back_to_list">Kembali ke daftar database</string>
+    <string name="project_import_zip">Impor ZIP</string>
+    <string name="project_import_github">Impor dari GitHub</string>
+    <string name="project_import_zip_description">Pilih ZIP dari aplikasi File Android. Isinya masuk ke folder proyek baru.</string>
+    <string name="project_import_github_description">Ambil file dari branch utama repo GitHub publik. Riwayat Git dan repo privat tidak ikut.</string>
+    <string name="project_choose_zip">Pilih file ZIP</string>
+    <string name="project_no_zip">Belum ada ZIP yang dipilih</string>
+    <string name="project_github_url">URL repositori GitHub publik</string>
+    <string name="project_import_missing_runtime">Instal runtime ini dari Layanan terlebih dahulu, atau pilih Statis untuk membuka file.</string>
+    <string name="project_import_web_root">Folder web di dalam proyek</string>
+    <string name="project_import_start_command">Perintah mulai</string>
+    <string name="project_import_no_autorun">File masuk ke penyimpanan aplikasi. Kode baru berjalan jika kamu menyalakan proyek.</string>
+    <string name="project_import_work">Mengimpor file proyek…</string>
+    <string name="project_import_submit">Impor proyek</string>
+    <string name="project_import_failed">Proyek gagal diimpor.</string>
+    <string name="project_not_found">Proyek ini sudah tidak ada di daftar.</string>
+    <string name="project_detail_description">Status, file, dan kontrol proyek.</string>
+    <string name="project_open_folder">Buka folder</string>
+    <string name="project_back_to_detail">Kembali ke detail proyek</string>
+    <string name="project_back_to_list">Kembali ke daftar proyek</string>
 </resources>

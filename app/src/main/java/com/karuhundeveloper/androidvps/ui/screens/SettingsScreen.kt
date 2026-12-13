@@ -157,6 +157,7 @@ internal fun SettingsScreen(
         mutableStateOf(power.isIgnoringBatteryOptimizations(context.packageName))
     }
     var confirmReset by remember { mutableStateOf(false) }
+    val projectImportBusy by controller.projects.busy.collectAsStateWithLifecycle()
     val runtimes by controller.runtimes.state.collectAsStateWithLifecycle()
     val sshInstalled = runtimes.any { it.kind == RuntimeKind.SSH }
     val caddyInstalled = runtimes.any { it.kind == RuntimeKind.CADDY }
@@ -1023,7 +1024,7 @@ internal fun SettingsScreen(
                             Spacer(Modifier.height(12.dp))
                             Button(
                                 onClick = { confirmReset = true },
-                                enabled = state.phase is Rootfs.Phase.Ready && !state.installing && !backupBusy,
+                                enabled = state.phase is Rootfs.Phase.Ready && !state.installing && !backupBusy && projectImportBusy == null,
                                 shape = MaterialTheme.shapes.medium,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = SurfaceRaised,
@@ -1047,7 +1048,7 @@ internal fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = { confirmReset = false; controller.reset() },
-                    enabled = !backupBusy && !state.installing,
+                    enabled = !backupBusy && !state.installing && projectImportBusy == null,
                 ) {
                     Text(stringResource(R.string.ui_remove), color = Danger)
                 }

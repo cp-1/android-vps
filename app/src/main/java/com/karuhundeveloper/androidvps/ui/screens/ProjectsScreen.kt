@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.OpenInNew
@@ -55,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -91,9 +97,17 @@ import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
 
 @Composable
-fun ProjectsScreen(state: ServerState, controller: ServerController) {
+internal fun ProjectsScreen(
+    state: ServerState,
+    controller: ServerController,
+    projectId: String?,
+    onOpen: (String) -> Unit,
+    onOpenFolder: () -> Unit,
+    onImport: (ProjectImportSource) -> Unit,
+) {
     val projects by controller.projects.state.collectAsStateWithLifecycle()
     val busy by controller.projects.busy.collectAsStateWithLifecycle()
+    val importOutcome by controller.projects.importOutcome.collectAsStateWithLifecycle()
     val operationLog by controller.projects.log.collectAsStateWithLifecycle()
     val diskUsage by controller.projects.diskUsage.collectAsStateWithLifecycle()
     val health by controller.health.state.collectAsStateWithLifecycle()
@@ -116,12 +130,14 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
     }
 
     val debianReady = controller.rootfs.installed
+    val selected = projects.firstOrNull { it.id == projectId }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PageSpacing.Content,
         verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
-        item {
+        if (projectId == null) {
+          item {
             Column {
                 val totalDisk = projects.sumOf { diskUsage[it.slug] ?: 0L }
                 ScreenTitle(
@@ -131,15 +147,37 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
                 )
                 if (debianReady) {
                     Spacer(Modifier.height(10.dp))
-                    PrimaryButton(stringResource(R.string.ui_new), Icons.Outlined.Add) { showCreate = true }
+                    PrimaryButton(stringResource(R.string.ui_new), Icons.Outlined.Add, enabled = busy == null) { showCreate = true }
+                    ActionRow {
+                        ActionButton(stringResource(R.string.project_import_zip), Icons.Outlined.UploadFile, enabled = busy == null) {
+                            onImport(ProjectImportSource.ZIP)
+                        }
+                        ActionButton(stringResource(R.string.project_import_github), Icons.Outlined.CloudDownload, enabled = busy == null) {
+                            onImport(ProjectImportSource.GITHUB)
+                        }
+                    }
+                }
             }
           }
+        } else {
+            item { ScreenTitle(selected?.name ?: stringResource(R.string.ui_projects), stringResource(R.string.project_detail_description)) }
         }
 
+        if (projectId == null && (busy != null || importOutcome?.error != null)) {
+            item {
+                Panel(verticalSpace = PageSpacing.Gap) {
+                    if (busy != null) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.project_import_work))
+                    }
+                    importOutcome?.error?.let { Text(it, color = Danger) }
+                }
+            }
+        }
         if (!debianReady) {
             item { Panel { EmptyHint(stringResource(R.string.ui_install_debian_from_home_before)) } }
         } else {
-            if (projects.isEmpty()) {
+            if (projectId == null && projects.isEmpty()) {
                 item {
                     Panel {
                         Text(stringResource(R.string.ui_no_projects_yet), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
@@ -153,7 +191,13 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
                 }
             }
 
-            items(projects, key = { it.id }) { project ->
+            if (projectId == null) {
+                items(projects, key = { it.id }) { project ->
+                    ProjectListRow(project, state) { onOpen(project.id) }
+                }
+            } else if (selected != null) {
+              item(key = selected.id) {
+                val project = selected
                 ProjectCard(
                     project = project,
                     state = state,
@@ -166,10 +210,14 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
                     } else {
                         fileLogs[project.id].orEmpty()
                     },
+                    onOpenFolder = onOpenFolder,
                     onToggleLogs = { expanded = if (expanded == project.id) null else project.id },
                     onEdit = { editTarget = project },
                     onRemove = { removeTarget = project },
                 )
+              }
+            } else {
+                item { Panel { EmptyHint(stringResource(R.string.project_not_found)) } }
             }
 
             if (operationLog.isNotEmpty()) {
@@ -242,6 +290,26 @@ fun ProjectsScreen(state: ServerState, controller: ServerController) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+private fun ProjectListRow(project: Project, state: ServerState, onClick: () -> Unit) {
+    Panel(Modifier.clickable(role = Role.Button, onClick = onClick)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
+        ) {
+            Icon(Icons.Outlined.FolderOpen, null, tint = Accent)
+            Column(Modifier.weight(1f)) {
+                Text(project.name, style = MaterialTheme.typography.titleMedium)
+                Text("${project.runtime.localizedLabel()} · ${project.mode.localizedLabel()}",
+                    style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                StatusPill(projectStatus(project, state))
+            }
+            Icon(Icons.Outlined.ChevronRight, null, tint = TextSecondary)
+        }
+    }
+}
+
+@Composable
 private fun ProjectCard(
     project: Project,
     state: ServerState,
@@ -250,6 +318,7 @@ private fun ProjectCard(
     diskBytes: Long?,
     expanded: Boolean,
     logs: List<String>,
+    onOpenFolder: () -> Unit,
     onToggleLogs: () -> Unit,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
@@ -348,6 +417,8 @@ private fun ProjectCard(
             }
         }
 
+        Spacer(Modifier.height(PageSpacing.Gap))
+        PrimaryButton(stringResource(R.string.project_open_folder), Icons.Outlined.FolderOpen, onClick = onOpenFolder)
         Spacer(Modifier.height(6.dp))
         Divider()
         Spacer(Modifier.height(6.dp))
@@ -437,7 +508,6 @@ private fun ProjectDialog(
         mutableStateOf(project?.webRoot ?: if (runtime == ProjectRuntime.PHP) "public" else ".")
     }
     var command by remember(runtime) { mutableStateOf(project?.command.orEmpty()) }
-    var gitUrl by remember { mutableStateOf(project?.gitUrl.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
     val modes = modesFor(runtime)
@@ -661,20 +731,6 @@ private fun ProjectDialog(
                     )
                 }
 
-                if (!isEdit) {
-                    FieldLabel(stringResource(R.string.ui_git_url_optional))
-                    ProjectField(
-                        value = gitUrl,
-                        onValueChange = { gitUrl = it },
-                        placeholder = "https://github.com/user/repo.git",
-                    )
-                    Text(
-                        stringResource(R.string.ui_when_set_the_app_clones),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
-                    )
-                }
-
                 error?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = Danger)
                 }
@@ -693,7 +749,6 @@ private fun ProjectDialog(
                             port = port.toIntOrNull() ?: 0,
                             webRoot = webRoot,
                             command = command,
-                            gitUrl = gitUrl,
                             storage = storage,
                         )
                     } else {
@@ -840,7 +895,7 @@ private fun openAllFilesAccess(context: Context) {
 
 
 @Composable
-private fun ProjectRuntime.localizedLabel(): String = when (this) {
+internal fun ProjectRuntime.localizedLabel(): String = when (this) {
     ProjectRuntime.STATIC -> stringResource(R.string.project_static)
     ProjectRuntime.WORKER -> stringResource(R.string.project_worker)
     else -> label

@@ -11,6 +11,13 @@
 5. Simpan, jalankan jika diperlukan, dan buka alamat di kartu proyek. Periksa log bila gagal.
 
 Bila port sudah dipakai, pilih port lain. Bila aplikasi gagal mulai, cek runtime dan perintah start.
+**Impor ZIP** mengambil arsip dari Android, sedangkan **Impor dari GitHub** mengambil
+salinan file branch default dari repo publik (bukan clone dengan riwayat Git).
+Pilih runtime yang terpasang dan isi folder web atau perintah mulai. Hasil impor
+terpisah dari proyek lain dan tetap berhenti sampai kamu menekan **Mulai**.
+Ketuk nama proyek → **Buka folder** untuk melihat file proyek yang dipilih. Link
+lokal tampil di detail jika proyek web berjalan.
+
 Simpan backup sebelum menghapus proyek. Untuk pindah penyimpanan, buat proyek baru dan pindahkan
 data secara terencana; jangan hapus sumber sebelum tujuan bisa dijalankan.
 
