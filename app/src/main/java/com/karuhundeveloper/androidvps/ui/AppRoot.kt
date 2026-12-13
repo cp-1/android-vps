@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Menu
@@ -74,6 +75,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.ServerController
+import com.karuhundeveloper.androidvps.ui.screens.FilesScreen
 import com.karuhundeveloper.androidvps.ui.screens.HomeScreen
 import com.karuhundeveloper.androidvps.ui.screens.ProjectsScreen
 import com.karuhundeveloper.androidvps.ui.screens.ServicesPage
@@ -97,6 +99,7 @@ internal enum class AppPage(val label: Int, val icon: ImageVector, val subtitle:
     PROJECTS(R.string.page_projects, Icons.Outlined.Folder, R.string.page_projects_subtitle),
     TERMINAL(R.string.page_terminal, Icons.Outlined.Terminal, R.string.page_terminal_subtitle),
     TUNNEL(R.string.page_tunnel, Icons.Outlined.Cloud, R.string.page_tunnel_subtitle),
+    FILES(R.string.page_files, Icons.Outlined.FolderOpen, R.string.page_files_subtitle),
     SETTINGS(R.string.page_settings, Icons.Outlined.Settings, R.string.page_settings_subtitle),
 }
 
@@ -171,6 +174,7 @@ fun AppRoot(controller: ServerController, language: AppLanguage, onLanguageChang
                 AppPage.PROJECTS -> ProjectsScreen(state, controller)
                 AppPage.TERMINAL -> TerminalScreen(controller)
                 AppPage.TUNNEL -> TunnelScreen(state, controller)
+                AppPage.FILES -> FilesScreen(state, controller, allowBack = !drawer.isOpen)
                 AppPage.SETTINGS -> SettingsScreen(
                     state, controller, settingsPage, { settingsKey = it.name },
                     language, onLanguageChange,

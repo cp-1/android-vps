@@ -1,5 +1,11 @@
 # AndroidVPS fork change log
 
+## Tunnel layout and Debian File Manager (2026-12-13 UTC)
+
+- Reorganize Tunnel around connector status, Cloudflare account management, and routes. Collapse the token editor after setup, permission instructions, and route logs until needed.
+- Add File Manager to the sidebar: view the app-private Debian root, filter and refresh its folders, copy paths, and preview UTF-8 files up to 64 KiB.
+- Preserve a read-only boundary: descriptor-relative opens do not follow symlinks, and virtual mounts or shared files are not presented as private Debian files. No APK build or signing changes.
+
 ## Services subpages and visible port actions (2026-12-13 UTC)
 
 - Replace the Services tabs with separate screens. The toolbar and system Back return to the parent and preserve list scroll, including PHP Extensions → Runtimes.

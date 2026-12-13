@@ -5,7 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "app/src/main/java/com/karuhundeveloper/androidvps/ui"
-PAGES = ("HOME", "SERVICES", "PROJECTS", "TERMINAL", "TUNNEL", "SETTINGS")
+PAGES = ("HOME", "SERVICES", "PROJECTS", "TERMINAL", "TUNNEL", "FILES", "SETTINGS")
 
 
 class NavigationGuideSources(unittest.TestCase):

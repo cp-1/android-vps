@@ -107,10 +107,10 @@ Debian installation, project files, and databases.
 
 ## App navigation
 
-On phones, the bottom navigation opens Home, Services, Projects, and Terminal; the menu button opens all six pages. The bottom bar hides with the keyboard. Wide screens use a permanent sidebar instead. Each page has a
+On phones, the bottom navigation opens Home, Services, Projects, and Terminal; the menu button opens all pages. The bottom bar hides with the keyboard. Wide screens use a permanent sidebar instead. Each page has a
 **Cara pakai** help button with instructions and cautions for that screen. The
 [Indonesian page guides](docs/pages/README.md) cover Home, Services, Projects, Terminal,
-Tunnel, and Settings separately. In Services, open Processes, Runtimes, Databases, or Schedules as separate pages. **Manage ports** opens a dedicated list with an outlined **Edit port** button for each listener.
+Tunnel, File Manager, and Settings separately. In Services, open Processes, Runtimes, Databases, or Schedules as separate pages. **Manage ports** opens a dedicated list with an outlined **Edit port** button for each listener.
 
 Settings opens a short menu. Choose **Backups & projects** for archives or the project manifest,
 **SSH** or **MCP** for remote access, and **Debian storage** for removal. The app keeps updates,
@@ -118,6 +118,13 @@ diagnostics, web server, device, and license information on their own pages.
 Back restores the Settings list at its previous position. Action groups wrap on
 small screens instead of hiding buttons horizontally. See the
 [mobile control audit and device checklist](docs/mobile-controls.md).
+
+## Debian File Manager
+
+Open **Menu → File Manager** after setting up Debian. Browse its private folders, filter
+by name, copy Debian paths, and preview small UTF-8 text files. File Manager is read-only;
+for editing or runtime mounts such as `/mnt/projects`, use Terminal. See the
+[Indonesian File Manager guide](docs/pages/files.md).
 
 ## Stable fork updates
 

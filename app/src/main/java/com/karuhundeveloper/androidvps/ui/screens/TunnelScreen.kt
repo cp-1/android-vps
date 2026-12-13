@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -22,13 +23,21 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
@@ -63,6 +72,7 @@ import com.karuhundeveloper.androidvps.ui.ActionButton
 import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.LogText
 import com.karuhundeveloper.androidvps.ui.Panel
+import com.karuhundeveloper.androidvps.ui.PrimaryButton
 import com.karuhundeveloper.androidvps.ui.ScreenTitle
 import com.karuhundeveloper.androidvps.ui.SectionHeader
 import com.karuhundeveloper.androidvps.ui.StatusDot
@@ -79,10 +89,14 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun TunnelScreen(state: ServerState, controller: ServerController) {
-    var token by rememberSaveable { mutableStateOf(controller.token()) }
-    var reveal by rememberSaveable { mutableStateOf(false) }
-    var apiToken by rememberSaveable { mutableStateOf("") }
-    var revealApi by rememberSaveable { mutableStateOf(false) }
+    // Keep secret drafts out of the saved instance state and reset visibility when returning.
+    var token by remember { mutableStateOf(controller.token()) }
+    var reveal by remember { mutableStateOf(false) }
+    var apiToken by remember { mutableStateOf("") }
+    var revealApi by remember { mutableStateOf(false) }
+    var editConnector by rememberSaveable { mutableStateOf(false) }
+    var showPermissions by rememberSaveable { mutableStateOf(false) }
+    var showRouteLog by rememberSaveable { mutableStateOf(false) }
     var editingApi by rememberSaveable { mutableStateOf(false) }
     var showAddRoute by remember { mutableStateOf(false) }
     var confirmDisconnect by remember { mutableStateOf(false) }
@@ -90,6 +104,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
     val tunnel by controller.tunnels.state.collectAsStateWithLifecycle()
     val projects by controller.projects.state.collectAsStateWithLifecycle()
     val service = state.services.firstOrNull { it.id == "tunnel" }
+    val connectorActive = service?.status == SvcStatus.RUNNING || service?.status == SvcStatus.STARTING
     val context = LocalContext.current
 
     // Tunnel status is a snapshot from the last API call. Keep it fresh while this screen
@@ -115,64 +130,37 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
         )
 
         Panel {
-            Text(stringResource(R.string.ui_connector_token), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.ui_connector),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                )
+                Spacer(Modifier.width(8.dp))
+                StatusPill(service?.status ?: SvcStatus.STOPPED)
+            }
             Spacer(Modifier.height(6.dp))
             Text(
-                stringResource(R.string.ui_cloudflare_zero_trust_networks_tunnels),
+                when {
+                    !state.tokenSet -> stringResource(R.string.ui_no_connector_token_saved)
+                    service == null -> stringResource(R.string.ui_not_started)
+                    else -> service.message ?: statusLabel(service.status)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
             )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = token,
-                onValueChange = { token = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = { Text("eyJhIjoi…", color = TextSecondary) },
-                visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                shape = RoundedCornerShape(12.dp),
-                colors = fieldColors(),
-            )
-            Spacer(Modifier.height(8.dp))
-            ActionRow {
-                TextButton(onClick = { reveal = !reveal }) {
-                    Text(if (reveal) stringResource(R.string.ui_hide) else stringResource(R.string.ui_show), color = TextSecondary)
-                }
-                Button(
-                    onClick = { controller.setToken(token) },
-                    enabled = token.trim() != controller.token(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
-                ) {
-                    Text(stringResource(R.string.ui_save_token))
-                }
-            }
-        }
-
-        Panel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusDot(service?.status ?: SvcStatus.STOPPED, 10.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.ui_connector), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Text(
-                        when {
-                            !state.tokenSet -> stringResource(R.string.ui_no_connector_token_saved)
-                            service == null -> stringResource(R.string.ui_not_started)
-                            else -> service.message ?: statusLabel(service.status)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                    )
-                }
-                StatusPill(service?.status ?: SvcStatus.STOPPED)
-            }
             if (state.tokenSet) {
                 Spacer(Modifier.height(12.dp))
-                Button(
+                PrimaryButton(
+                    text = stringResource(if (connectorActive) R.string.ui_stop_tunnel else R.string.ui_start_tunnel),
+                    icon = if (connectorActive) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
                     onClick = {
-                        if (service?.status == SvcStatus.RUNNING || service?.status == SvcStatus.STARTING) {
+                        if (connectorActive) {
                             controller.stopService("tunnel")
                         } else if (state.running) {
                             controller.startService("tunnel")
@@ -180,16 +168,63 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                             controller.startAll()
                         }
                     },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
-                ) {
-                    Text(
-                        if (service?.status == SvcStatus.RUNNING || service?.status == SvcStatus.STARTING) {
-                            stringResource(R.string.ui_stop_tunnel)
-                        } else {
-                            stringResource(R.string.ui_start_tunnel)
-                        }
-                    )
+                )
+                if (!editConnector) {
+                    ActionButton(stringResource(R.string.tunnel_manage_connector_token), Icons.Outlined.Edit) {
+                        token = controller.token()
+                        reveal = false
+                        editConnector = true
+                    }
+                }
+            }
+        }
+
+        if (!state.tokenSet || editConnector) {
+            Panel {
+                Text(stringResource(R.string.ui_connector_token), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.ui_cloudflare_zero_trust_networks_tunnels),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = token,
+                    onValueChange = { token = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.ui_connector_token)) },
+                    placeholder = { Text("eyJhIjoi…", color = TextSecondary) },
+                    visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors(),
+                )
+                Spacer(Modifier.height(8.dp))
+                ActionRow {
+                    TextButton(onClick = { reveal = !reveal }) {
+                        Text(if (reveal) stringResource(R.string.ui_hide) else stringResource(R.string.ui_show), color = TextSecondary)
+                    }
+                    Button(
+                        onClick = {
+                            controller.setToken(token)
+                            reveal = false
+                            editConnector = false
+                        },
+                        enabled = token.trim() != controller.token(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
+                    ) {
+                        Text(stringResource(R.string.ui_save_token))
+                    }
+                }
+                if (state.tokenSet) {
+                    TextButton(onClick = {
+                        token = controller.token()
+                        reveal = false
+                        editConnector = false
+                    }) { Text(stringResource(R.string.ui_cancel)) }
                 }
             }
         }
@@ -206,60 +241,68 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     color = TextSecondary,
                 )
 
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    stringResource(R.string.ui_dashboard_my_profile_api_tokens),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
+                Spacer(Modifier.height(8.dp))
+                ActionButton(
+                    stringResource(if (showPermissions) R.string.tunnel_hide_permissions else R.string.tunnel_show_permissions),
+                    if (showPermissions) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    onClick = { showPermissions = !showPermissions },
                 )
-                Spacer(Modifier.height(10.dp))
+                if (showPermissions) {
+                    Text(
+                        stringResource(R.string.ui_dashboard_my_profile_api_tokens),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                    Spacer(Modifier.height(10.dp))
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Accent.copy(alpha = 0.06f))
-                        .border(1.dp, Accent.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Accent.copy(alpha = 0.06f))
+                            .border(1.dp, Accent.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.ui_create_two_policies),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                        )
+                        Text(
+                            stringResource(R.string.ui_in_the_policies_section_choose),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                        Text(stringResource(R.string.ui_account_policy), style = MaterialTheme.typography.labelMedium, color = Accent)
+                        PermissionRow("Cloudflare One / Zero Trust", stringResource(R.string.ui_cloudflare_tunnel), stringResource(R.string.ui_edit))
+                        PermissionRow("Account & Billing", "Account Settings", "Read")
+                        Spacer(Modifier.height(2.dp))
+                        Text(stringResource(R.string.ui_zone_policy), style = MaterialTheme.typography.labelMedium, color = Accent)
+                        PermissionRow("DNS & Zones", "DNS", stringResource(R.string.ui_edit))
+                        PermissionRow("DNS & Zones", "Zone", "Read")
+                        Text(
+                            stringResource(R.string.ui_if_you_only_see_dns),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        stringResource(R.string.ui_create_two_policies),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
-                    )
-                    Text(
-                        stringResource(R.string.ui_in_the_policies_section_choose),
+                        stringResource(R.string.ui_set_the_account_policy_to),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
-                    Text(stringResource(R.string.ui_account_policy), style = MaterialTheme.typography.labelMedium, color = Accent)
-                    PermissionRow("Cloudflare One / Zero Trust", stringResource(R.string.ui_cloudflare_tunnel), stringResource(R.string.ui_edit))
-                    PermissionRow("Account & Billing", "Account Settings", "Read")
-                    Spacer(Modifier.height(2.dp))
-                    Text(stringResource(R.string.ui_zone_policy), style = MaterialTheme.typography.labelMedium, color = Accent)
-                    PermissionRow("DNS & Zones", "DNS", stringResource(R.string.ui_edit))
-                    PermissionRow("DNS & Zones", "Zone", "Read")
-                    Text(
-                        stringResource(R.string.ui_if_you_only_see_dns),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                    )
+                    Spacer(Modifier.height(10.dp))
                 }
-
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    stringResource(R.string.ui_set_the_account_policy_to),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
-                )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = apiToken,
                     onValueChange = { apiToken = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text(stringResource(R.string.ui_cloudflare_api_token), color = TextSecondary) },
+                    label = { Text(stringResource(R.string.ui_cloudflare_api_token)) },
                     visualTransformation = if (revealApi) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     shape = RoundedCornerShape(12.dp),
@@ -277,6 +320,8 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                         onClick = {
                             controller.tunnels.saveApiToken(apiToken)
                             apiToken = ""
+                            revealApi = false
+                            showPermissions = false
                             editingApi = false
                         },
                         enabled = apiToken.trim().isNotEmpty(),
@@ -287,7 +332,12 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     }
                 }
                 if (editingApi) {
-                    TextButton(onClick = { editingApi = false }) {
+                    TextButton(onClick = {
+                        apiToken = ""
+                        revealApi = false
+                        showPermissions = false
+                        editingApi = false
+                    }) {
                         Text(stringResource(R.string.ui_cancel), color = TextSecondary)
                     }
                 }
@@ -317,7 +367,6 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                             color = if (tunnel.loaded) TextSecondary else Danger,
                         )
                     }
-                    TextButton(onClick = { editingApi = true }) { Text(stringResource(R.string.ui_replace), color = TextSecondary) }
                 }
                 if (tunnel.busy != null) {
                     Spacer(Modifier.height(10.dp))
@@ -335,6 +384,9 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                 }
                 Spacer(Modifier.height(8.dp))
                 ActionRow {
+                    ActionButton(stringResource(R.string.ui_replace), Icons.Outlined.Edit, enabled = tunnel.busy == null) {
+                        editingApi = true
+                    }
                     ActionButton(stringResource(R.string.ui_refresh), Icons.Outlined.Refresh, enabled = tunnel.busy == null) {
                         controller.tunnels.refresh()
                     }
@@ -390,22 +442,16 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
 
             if (tunnel.tunnelId != null) {
                 Panel {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                tunnel.tunnelName.ifBlank { tunnel.tunnelId.orEmpty() },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary,
-                            )
-                            Text(
-                                stringResource(R.string.ui_tunnel_1_s_cloudflare_pushes, (tunnel.tunnelId.orEmpty().take(8)).toString()),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary,
-                            )
-                        }
-                        ActionButton(stringResource(R.string.ui_add), Icons.Outlined.Add, enabled = tunnel.busy == null) { showAddRoute = true }
-                    }
-
+                    Text(
+                        tunnel.tunnelName.ifBlank { tunnel.tunnelId.orEmpty() },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                    )
+                    Text(
+                        stringResource(R.string.ui_tunnel_1_s_cloudflare_pushes, tunnel.tunnelId.orEmpty().take(8)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                    )
                     TextButton(
                         onClick = { controller.tunnels.useForConnector() },
                         enabled = tunnel.busy == null,
@@ -418,6 +464,16 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                         color = TextSecondary,
                     )
 
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = { showAddRoute = true },
+                        enabled = tunnel.busy == null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.ui_add_public_route))
+                    }
                     if (tunnel.routes.isEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         Text(
@@ -432,6 +488,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                                 route = route,
                                 project = projects.firstOrNull { it.port == route.port },
                                 test = tunnel.tests[route.hostname],
+                                enabled = tunnel.busy == null,
                                 onTest = { controller.tunnels.test(route) },
                                 onRemove = { controller.tunnels.removeRoute(route.hostname) },
                             )
@@ -439,15 +496,12 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     }
 
                     Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = { controller.tunnels.applyRoutes() },
+                    PrimaryButton(
+                        text = stringResource(R.string.ui_apply_routes),
+                        icon = Icons.Outlined.Check,
                         enabled = tunnel.busy == null && tunnel.routes.isNotEmpty(),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
-                    ) {
-                        Text(stringResource(R.string.ui_apply_routes))
-                    }
+                        onClick = { controller.tunnels.applyRoutes() },
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         stringResource(R.string.ui_apply_rewrites_tunnel_ingress_and),
@@ -471,7 +525,12 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
         if (tunnel.log.isNotEmpty()) {
             SectionHeader(stringResource(R.string.ui_route_log))
             Panel {
-                LogText(tunnel.log, maxLines = 20)
+                ActionButton(
+                    stringResource(if (showRouteLog) R.string.ui_hide_logs else R.string.ui_logs),
+                    if (showRouteLog) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    onClick = { showRouteLog = !showRouteLog },
+                )
+                if (showRouteLog) LogText(tunnel.log, maxLines = 20)
             }
         }
     }
@@ -479,7 +538,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
     if (showAddRoute) {
         AddRouteDialog(
             controller = controller,
-            defaultPort = controller.projects.state.value.firstOrNull { it.enabled && it.urlPort != null }?.port
+            defaultPort = projects.firstOrNull { it.enabled && it.urlPort != null }?.port
                 ?: state.webPort,
             onDismiss = { showAddRoute = false },
         )
@@ -516,6 +575,7 @@ private fun RouteRow(
     route: TunnelRoute,
     project: Project?,
     test: String?,
+    enabled: Boolean,
     onTest: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -527,8 +587,8 @@ private fun RouteRow(
             color = TextSecondary,
         )
         ActionRow {
-            ActionButton(stringResource(R.string.ui_test), color = TextSecondary, onClick = onTest)
-            ActionButton(stringResource(R.string.ui_remove), color = Danger, onClick = onRemove)
+            ActionButton(stringResource(R.string.ui_test), enabled = enabled, color = TextSecondary, onClick = onTest)
+            ActionButton(stringResource(R.string.ui_remove), enabled = enabled, color = Danger, onClick = onRemove)
         }
         test?.let {
             Text(

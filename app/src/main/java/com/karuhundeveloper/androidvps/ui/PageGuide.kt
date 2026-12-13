@@ -74,6 +74,15 @@ private fun pageGuide(page: AppPage): Guide = when (page) {
         ),
         tip = stringResource(R.string.guide_line_34),
     )
+    AppPage.FILES -> Guide(
+        intro = stringResource(R.string.files_read_only),
+        steps = listOf(
+            stringResource(R.string.files_guide_1),
+            stringResource(R.string.files_guide_2),
+            stringResource(R.string.files_guide_3),
+        ),
+        tip = stringResource(R.string.files_mount_limit),
+    )
     AppPage.SETTINGS -> Guide(
         intro = stringResource(R.string.guide_line_35),
         steps = listOf(
