@@ -45,10 +45,12 @@ public final class DebianFiles {
         public final String name;
         public final Kind kind;
         public final long size;
-        Entry(String name, Kind kind, long size) {
+        public final long modifiedMillis;
+        Entry(String name, Kind kind, long size, long modifiedMillis) {
             this.name = name;
             this.kind = kind;
             this.size = size;
+            this.modifiedMillis = modifiedMillis;
         }
     }
 
@@ -127,7 +129,7 @@ public final class DebianFiles {
                 }
                 Kind kind = attr.isSymbolicLink() ? Kind.LINK : attr.isDirectory() ? Kind.DIRECTORY
                     : attr.isRegularFile() ? Kind.FILE : Kind.OTHER;
-                entries.add(new Entry(name.toString(), kind, attr.size()));
+                entries.add(new Entry(name.toString(), kind, attr.size(), attr.lastModifiedTime().toMillis()));
             }
             entries.sort(Comparator.<Entry>comparingInt(e -> e.kind == Kind.DIRECTORY ? 0 : 1)
                 .thenComparing(e -> e.name, String.CASE_INSENSITIVE_ORDER)

@@ -24,6 +24,7 @@ class DebianFilesProbe {
         Files.writeString(exterior.resolve("secret"), "must not be read");
         Files.writeString(docs.resolve("café.txt"), "print UTF-8: café\n");
         Files.writeString(root.resolve(".hidden"), "kept");
+        Files.setLastModifiedTime(root.resolve(".hidden"), java.nio.file.attribute.FileTime.fromMillis(1767225600000L));
         Files.write(root.resolve("binary"), new byte[] {0, 4, 65});
         Files.write(root.resolve("invalid-utf8"), new byte[] {(byte) 0xc3, 0x28});
         Files.write(root.resolve("huge"), new byte[65537]);
@@ -32,7 +33,8 @@ class DebianFilesProbe {
         DebianFiles fs = new DebianFiles(root);
         var result = fs.list(List.of());
         if (!result.entries.get(0).name.equals("root")) throw new AssertionError("folders first");
-        if (result.entries.stream().noneMatch(x -> x.name.equals(".hidden"))) throw new AssertionError("hidden file");
+        var hidden = result.entries.stream().filter(x -> x.name.equals(".hidden")).findFirst().orElseThrow();
+        if (hidden.modifiedMillis != 1767225600000L || hidden.size != 4L) throw new AssertionError("file sort metadata");
         if (result.entries.stream().filter(x -> x.kind == DebianFiles.Kind.LINK).count() != 2)
             throw new AssertionError("links must be marked");
         if (!fs.readText(List.of("root"), "café.txt").equals("print UTF-8: café\n"))

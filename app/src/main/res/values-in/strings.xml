@@ -572,4 +572,16 @@
     <string name="tunnel_manage_connector_token">"Kelola token konektor"</string>
     <string name="tunnel_show_permissions">"Lihat izin yang diperlukan"</string>
     <string name="tunnel_hide_permissions">"Sembunyikan izin yang diperlukan"</string>
+    <string name="files_root">"Root Debian"</string>
+    <string name="files_read_only_label">"Hanya-baca"</string>
+    <string name="files_view_grid">"Tampilan kisi"</string>
+    <string name="files_view_list">"Tampilan daftar"</string>
+    <string name="files_options">"Opsi folder"</string>
+    <string name="files_sort_name">"Urutkan nama (A–Z)"</string>
+    <string name="files_sort_recent">"Urutkan perubahan terbaru"</string>
+    <string name="files_sort_size">"Urutkan file terbesar"</string>
+    <string name="files_back_to_folder">"Kembali ke folder"</string>
+    <plurals name="files_entry_count">
+        <item quantity="other">%d item</item>
+    </plurals>
 </resources>

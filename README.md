@@ -121,8 +121,9 @@ small screens instead of hiding buttons horizontally. See the
 
 ## Debian File Manager
 
-Open **Menu → File Manager** after setting up Debian. Browse its private folders, filter
-by name, copy Debian paths, and preview small UTF-8 text files. File Manager is read-only;
+Open **Menu → File Manager** after setting up Debian. Browse its private folders, navigate with breadcrumbs,
+filter and sort, switch between compact list and adaptive grid, copy Debian paths,
+and open a full-page preview of small UTF-8 files. File Manager is read-only;
 for editing or runtime mounts such as `/mnt/projects`, use Terminal. See the
 [Indonesian File Manager guide](docs/pages/files.md).
 

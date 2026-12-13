@@ -573,4 +573,17 @@
     <string name="tunnel_manage_connector_token">"Manage connector token"</string>
     <string name="tunnel_show_permissions">"Show required permissions"</string>
     <string name="tunnel_hide_permissions">"Hide required permissions"</string>
+    <string name="files_root">"Debian root"</string>
+    <string name="files_read_only_label">"Read-only"</string>
+    <string name="files_view_grid">"Grid view"</string>
+    <string name="files_view_list">"List view"</string>
+    <string name="files_options">"Folder options"</string>
+    <string name="files_sort_name">"Sort by name (A–Z)"</string>
+    <string name="files_sort_recent">"Sort by newest modification"</string>
+    <string name="files_sort_size">"Sort by largest file first"</string>
+    <string name="files_back_to_folder">"Back to folder"</string>
+    <plurals name="files_entry_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
 </resources>

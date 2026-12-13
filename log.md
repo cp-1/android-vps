@@ -1,5 +1,11 @@
 # AndroidVPS fork change log
 
+## File Manager mobile redesign (2026-12-13 UTC)
+
+- Add tappable path breadcrumbs, a compact list and adaptive grid, on-demand search, and sorting by name, modification time, or size.
+- Open text previews on a dedicated page and preserve folder scroll on return. Use a concise toolbar with TalkBack labels and at least 48 dp button targets.
+- Keep the Debian root and preview read-only, with the previous link and size limits. No APK build or signing change.
+
 ## AndroidVPS 0.8.2 update build (2026-12-13 UTC)
 
 - Set versionCode 13 for upgrades from the signed 0.8.1 artifact (code 12). Keep the ordinary app ID and existing signing configuration.
