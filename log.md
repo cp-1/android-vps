@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## AndroidVPS 0.8.5 update build (2026-12-13 UTC)
+
+- Set versionCode 16 for in-place updates from the permanently signed 0.8.4 APK, keeping the application ID and signing configuration unchanged.
+- Include compact project and folder navigation, responsive Services/MariaDB screens, transient database notices, and clearer modal controls. Signed GitHub Actions artifact only; no public release.
+
 ## Compact layouts and visible modal actions (2026-12-13 UTC)
 
 - Separate project status, files, and management controls; give scoped folders one breadcrumb path and a consistent Back action. Keep the shared 24 dp top inset and project-specific read-only file access.
