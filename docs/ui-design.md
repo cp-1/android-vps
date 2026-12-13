@@ -24,6 +24,7 @@ AndroidVPS is a native Android control panel for a Debian environment, not a mar
 | Tunnel | Put connector status and start/stop in the prominent panel. Confirm API permissions and route details can still be expanded without changing configuration. |
 | Files | Maintain list/grid styling, use a labeled filter, and restore a scrolled folder only once its entries are loaded. Test preview→Back and child folder→Back independently. |
 | Settings | Keep grouped pages, with two columns when content width permits; confirm both Back controls preserve the original scroll. |
+| MariaDB | Use the native database list → database details → table sample hierarchy. Create and Recovery are full-page destinations; delete and restore still require confirmation. |
 | Dialogs | Keep raised theme surfaces, accessible actions and enough width for an actual field label. |
 
 Device acceptance: Follow system, Light, Dark and AMOLED (switch in-app, rotate and reopen to verify persistence), English and Bahasa Indonesia, 320/360 dp phones, landscape/tablet, 1.0× and 1.5× font, keyboard visible, and TalkBack. Use disposable projects and avoid real changes during the visual smoke test. Source and contrast tests do not replace these checks.

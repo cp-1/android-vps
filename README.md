@@ -159,8 +159,8 @@ MariaDB and PostgreSQL remain local-only. See [service ports and troubleshooting
 
 ## MariaDB and PHP
 
-**Services → Databases → Manage databases** has a read-only table browser and local
-recovery points. Dropping a database requires a saved point first; restoring a point
+**Services → Databases → database → table** opens a read-only sample on a dedicated page.
+Use **Create database** to add a database or **Recovery** to view saved local recovery points. Dropping a database requires a saved point first; restoring a point
 does not overwrite an existing database. [MariaDB recovery guide](docs/mariadb-recovery.md).
 
 **Services → Runtimes → PHP → PHP Extensions** shows CLI and FPM separately for each

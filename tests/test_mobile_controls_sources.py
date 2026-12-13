@@ -43,10 +43,10 @@ class MobileControlSources(unittest.TestCase):
 
     def test_database_actions_wrap_without_removing_scroll_from_data(self):
         source = read("screens/DatabasesSection.kt")
-        actions = source.split("private fun DatabaseRow", 1)[1].split("private fun DbField", 1)[0]
+        actions = source.split('item(key = "actions")', 1)[1].split("if (ready) {", 1)[0]
         self.assertIn("ActionRow {", actions)
         self.assertNotIn("horizontalScroll", actions)
-        self.assertIn("Column(Modifier.horizontalScroll(rememberScrollState()))", source)
+        self.assertIn("Modifier.horizontalScroll(rememberScrollState())", source)
 
     def test_service_cards_have_one_port_mapping_and_one_log_action(self):
         service = read("screens/ServicesScreen.kt").split("private fun ServicesList", 1)[1]

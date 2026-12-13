@@ -81,6 +81,7 @@ fun statusColor(status: SvcStatus): Color = when (status) {
 fun Panel(
     modifier: Modifier = Modifier,
     featured: Boolean = false,
+    verticalSpace: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
@@ -91,6 +92,7 @@ fun Panel(
             .background(if (featured) MaterialTheme.colorScheme.primaryContainer else Surface)
             .border(1.dp, if (featured) Line else Line.copy(alpha = 0.50f), shape)
             .padding(PageSpacing.Card),
+        verticalArrangement = Arrangement.spacedBy(verticalSpace),
         content = content,
     )
 }

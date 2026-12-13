@@ -99,6 +99,8 @@ internal fun ServicesScreen(
     state: ServerState,
     controller: ServerController,
     page: ServicesPage?,
+    databaseRoute: DatabaseRoute,
+    onDatabaseRoute: (DatabaseRoute) -> Unit,
     onOpen: (ServicesPage) -> Unit,
 ) {
     val servicePageState = rememberSaveableStateHolder()
@@ -107,7 +109,9 @@ internal fun ServicesScreen(
             null -> ServicesIndex(onOpen)
             ServicesPage.PROCESSES -> ServicesList(state, controller)
             ServicesPage.RUNTIMES -> RuntimesList(controller) { onOpen(ServicesPage.PHP_EXTENSIONS) }
-            ServicesPage.DATABASES -> DatabasesList(state, controller)
+            ServicesPage.DATABASES -> servicePageState.SaveableStateProvider(databaseRoute.key) {
+                DatabasesSection(state, controller, databaseRoute, onDatabaseRoute)
+            }
             ServicesPage.SCHEDULES -> SchedulesSection(state, controller)
             ServicesPage.PORTS -> ServicePortsScreen(state, controller)
             ServicesPage.PHP_EXTENSIONS -> PhpExtensionsScreen(controller)
@@ -424,21 +428,6 @@ private fun RuntimeCard(
                 color = Accent,
                 trackColor = TextSecondary.copy(alpha = 0.15f),
             )
-        }
-    }
-}
-
-@Composable
-private fun DatabasesList(state: ServerState, controller: ServerController) {
-    LazyColumn(
-        contentPadding = PageSpacing.Content,
-        verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
-    ) {
-        item {
-            ServicePageHeading(ServicesPage.DATABASES)
-        }
-        item {
-            DatabasesSection(state, controller)
         }
     }
 }

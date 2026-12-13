@@ -596,4 +596,7 @@
     <string name="theme_dark_description">Dark navy surfaces with blue accents.</string>
     <string name="theme_amoled">AMOLED</string>
     <string name="theme_amoled_description">Pure black background with mint accents.</string>
+    <string name="db_table_page_description">Read-only sample from %1$s.</string>
+    <string name="db_open_table_sample">Open read-only sample</string>
+    <string name="db_back_to_list">Back to databases</string>
 </resources>

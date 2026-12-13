@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## MariaDB list and table navigation (2026-12-13 UTC)
+
+- Replace the database management and table-browser popups with full-screen database, table, create, and recovery pages using the shared spacing. Preserve list scroll and provide a toolbar back path.
+- Render samples in a horizontally scrollable table with aligned columns. Keep existing read-only limits, credentials handling, loopback settings, and drop/restore confirmations. No APK build.
+
 ## Consistent layout and saved appearance (2026-12-13 UTC)
 
 - Align all six Services detail pages and the seven main destinations with shared gutters, titles, panels and spacing. Preserve scrolling for detail pages, the file browser and the terminal viewport.

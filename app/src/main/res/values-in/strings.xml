@@ -594,4 +594,7 @@
     <string name="theme_dark_description">Permukaan biru tua dengan aksen biru muda.</string>
     <string name="theme_amoled">AMOLED</string>
     <string name="theme_amoled_description">Latar hitam pekat dengan aksen hijau mint.</string>
+    <string name="db_table_page_description">Sampel baca saja dari %1$s.</string>
+    <string name="db_open_table_sample">Buka sampel baca saja</string>
+    <string name="db_back_to_list">Kembali ke daftar database</string>
 </resources>

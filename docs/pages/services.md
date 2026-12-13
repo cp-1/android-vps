@@ -8,7 +8,7 @@ Layanan membuka daftar subhalaman, bukan tab. Pilih **Proses**, **Runtime**, **D
 | --- | --- | --- |
 | Layanan | Pilih proses yang diperlukan dan jalankan, hentikan, atau restart. | Lihat status dan log saat proses keluar. |
 | **Runtimes** | Pasang versi yang dibutuhkan proyek. Gunakan **Set default** jika perlu. | Buka proyek dan pastikan versi runtime yang dipilih sesuai. |
-| **Databases** | Jalankan MariaDB, lalu buka **Manage databases**. | Buat database, lihat tabel baca-saja, dan simpan atau pulihkan titik pemulihan. Lihat [cara pemulihan MariaDB](../mariadb-recovery.md). |
+| **Databases** | Jalankan MariaDB, lalu ketuk nama database → nama tabel. Panah Kembali mengembalikan posisi daftar. | Sampel tabel bersifat baca-saja; geser tabel ke samping untuk kolom lain. **Buat database** dan **Pemulihan** punya halaman sendiri. Lihat [cara pemulihan MariaDB](../mariadb-recovery.md). |
 | **Schedules** | Buat jadwal, lalu tes sekali sebelum membiarkannya aktif. | Baca waktu eksekusi dan log pekerjaan. |
 
 Ubah listener dari **Layanan → Kelola port**, atau lewat **Edit port** di kartu.

@@ -1,6 +1,6 @@
 # MariaDB: lihat tabel dan pulihkan database
 
-Buka **Services → Databases → Manage databases** saat MariaDB berjalan. Jika belum
+Buka **Services → Databases** saat MariaDB berjalan. Jika belum
 terpasang, pasang dari **Runtimes**, lalu jalankan di **Processes**. Jangan membuka port
 MariaDB ke internet; panel menggunakan koneksi lokal.
 

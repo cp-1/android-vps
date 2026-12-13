@@ -29,6 +29,20 @@ class MariaDbRecoverySources(unittest.TestCase):
         self.assertNotIn("CREATE DATABASE IF NOT EXISTS", restore)
         self.assertIn("recovery point was kept", restore.lower())
 
+    def test_database_navigation_uses_pages_not_browsing_popups(self):
+        app = (PACKAGE / "ui/AppRoot.kt").read_text()
+        services = (PACKAGE / "ui/screens/ServicesScreen.kt").read_text()
+        self.assertNotIn("DatabaseDialog(", self.screen)
+        self.assertNotIn("DatabaseBrowser(", self.screen)
+        self.assertNotIn("FilterChip(", self.screen)
+        self.assertIn("DatabaseRoute(DatabasePage.TABLE, database, tableName)", self.screen)
+        self.assertIn("DatabasePage.TABLE -> DatabaseRoute(DatabasePage.DETAIL, database)", self.screen)
+        self.assertIn("databaseRoute = databaseParent", app)
+        self.assertIn("SaveableStateProvider(databaseRoute.key)", services)
+        self.assertEqual(2, self.screen.count("AppDialog("))
+        self.assertIn("controller.databases.preview(database, table)", self.screen)
+        self.assertIn("horizontalScroll(rememberScrollState())", self.screen)
+
     def test_preview_is_capped_and_confirmation_required_for_drop(self):
         preview = self.recovery.split("fun preview(", 1)[1].split("private fun requireDatabase", 1)[0]
         for item in ("BASE TABLE", "LIMIT 12", "LIMIT 25", "max_statement_time = 5"):

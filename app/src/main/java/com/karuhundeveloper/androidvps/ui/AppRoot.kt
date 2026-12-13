@@ -78,6 +78,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.ServerController
+import com.karuhundeveloper.androidvps.ui.screens.DatabasePage
+import com.karuhundeveloper.androidvps.ui.screens.DatabaseRoute
 import com.karuhundeveloper.androidvps.ui.screens.FilesScreen
 import com.karuhundeveloper.androidvps.ui.screens.HomeScreen
 import com.karuhundeveloper.androidvps.ui.screens.ProjectsScreen
@@ -134,17 +136,30 @@ internal fun AppRoot(
     val servicesPage = if (page == AppPage.SERVICES) {
         ServicesPage.entries.firstOrNull { it.name == servicesKey }
     } else null
+    var databaseRoute by rememberSaveable(stateSaver = DatabaseRoute.Saver) { mutableStateOf(DatabaseRoute()) }
+    val databaseParent = if (servicesPage == ServicesPage.DATABASES) databaseRoute.parent else null
     val goUp: (() -> Unit)? = when {
+        databaseParent != null -> { { databaseRoute = databaseParent; guideVisible = false } }
         settingsPage != null -> { { settingsKey = null; guideVisible = false } }
         servicesPage != null -> { { servicesKey = servicesPage.parent?.name; guideVisible = false } }
         else -> null
     }
-    val backLabel = when (servicesPage) {
-        ServicesPage.PHP_EXTENSIONS -> R.string.ui_back_to_runtimes
-        null -> R.string.settings_back
+    val backLabel = when {
+        databaseParent != null && databaseRoute.page == DatabasePage.TABLE -> R.string.ui_back_to_tables
+        databaseParent != null -> R.string.db_back_to_list
+        servicesPage == ServicesPage.PHP_EXTENSIONS -> R.string.ui_back_to_runtimes
+        servicesPage == null -> R.string.settings_back
         else -> R.string.services_back
     }
-    val toolbarTitle = stringResource(settingsPage?.title ?: servicesPage?.title ?: page.label)
+    val toolbarTitle = if (servicesPage == ServicesPage.DATABASES) {
+        when (databaseRoute.page) {
+            DatabasePage.LIST -> stringResource(ServicesPage.DATABASES.title)
+            DatabasePage.DETAIL -> databaseRoute.database
+            DatabasePage.TABLE -> databaseRoute.table
+            DatabasePage.CREATE -> stringResource(R.string.ui_create_database)
+            DatabasePage.RECOVERY -> stringResource(R.string.ui_recovery)
+        }
+    } else stringResource(settingsPage?.title ?: servicesPage?.title ?: page.label)
     val pageState = rememberSaveableStateHolder()
     val drawer = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -163,7 +178,10 @@ internal fun AppRoot(
 
     val choosePage: (AppPage) -> Unit = { next ->
         if (next == AppPage.SETTINGS) settingsKey = null
-        if (next == AppPage.SERVICES) servicesKey = null
+        if (next == AppPage.SERVICES) {
+            servicesKey = null
+            databaseRoute = DatabaseRoute()
+        }
         pageKey = next.name
         guideVisible = false
         if (drawer.isOpen) scope.launch { drawer.close() }
@@ -178,7 +196,11 @@ internal fun AppRoot(
                     onFiles = { choosePage(AppPage.FILES) },
                     onTunnel = { choosePage(AppPage.TUNNEL) },
                 )
-                AppPage.SERVICES -> ServicesScreen(state, controller, servicesPage) {
+                AppPage.SERVICES -> ServicesScreen(
+                    state, controller, servicesPage, databaseRoute,
+                    onDatabaseRoute = { databaseRoute = it; guideVisible = false },
+                ) {
+                    databaseRoute = DatabaseRoute()
                     servicesKey = it.name
                     guideVisible = false
                 }

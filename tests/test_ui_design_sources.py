@@ -37,7 +37,7 @@ class UiDesignSources(unittest.TestCase):
         self.assertIn("page == AppPage.TERMINAL) Modifier else Modifier.widthIn(max = 1080.dp)", shell)
 
     def test_services_detail_pages_share_heading_and_spacing(self):
-        files = ("ServicesScreen.kt", "SchedulesSection.kt", "ServicePortsDialog.kt", "PhpExtensionsScreen.kt")
+        files = ("ServicesScreen.kt", "SchedulesSection.kt", "ServicePortsDialog.kt", "PhpExtensionsScreen.kt", "DatabasesSection.kt")
         sources = [(UI / "screens" / file).read_text() for file in files]
         for source in sources:
             self.assertIn("contentPadding = PageSpacing.Content", source)
