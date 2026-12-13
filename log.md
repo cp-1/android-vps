@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## AndroidVPS 0.8.4 update build (2026-12-13 UTC)
+
+- Set versionCode 15 for in-place upgrades from the permanently signed 0.8.3 build (code 14); package ID and signing configuration stay unchanged.
+- Include consistent page spacing, appearance themes, full-page MariaDB navigation, and project details with ZIP and public GitHub imports. Signed Actions artifact only, no public release.
+
 ## Project detail pages and safe source imports (2026-12-13 UTC)
 
 - Add a compact projects list and dedicated project detail pages with local HTTP links, logs, and read-only folder shortcuts with a project-specific root.
