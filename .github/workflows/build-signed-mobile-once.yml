@@ -1,0 +1,136 @@
+name: APK AndroidVPS (tanpa rilis)
+
+on:
+  push:
+    branches: ['build/signed-mobile-20261213-0821']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: androidvps-signed-mobile-20261213-0821
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and verify AndroidVPS APK
+    if: "github.repository == 'cp-1/android-vps' && github.event.head_commit.message == 'Verify AndroidVPS mobile controls and assemble signed artifact'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check permanent signing prerequisites
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.ANDROIDVPS_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          for field in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD EXPECTED_SIGNER; do
+            if [ -z "${!field}" ]; then
+              echo "::warning::Permanent signing setup incomplete ($field). Compile only; no APK artifact will be delivered."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          pin="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':' | tr 'A-F' 'a-f')"
+          [[ "$pin" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Invalid signing certificate fingerprint."; exit 1; }
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/androidvps-release.p12"
+          test -s "$RUNNER_TEMP/androidvps-release.p12"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android SDK
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+      - name: Run non-APK tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Build signed APK
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          ANDROIDVPS_KEYSTORE: ${{ runner.temp }}/androidvps-release.p12
+          ANDROIDVPS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ANDROIDVPS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ANDROIDVPS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Compile unsigned APK for diagnostics only
+        if: steps.signing.outputs.ready == 'false'
+        run: bash ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Lint Android UI
+        run: |
+          if ! bash ./gradlew lintDebug --no-daemon; then
+            find app/build -name lint-results-debug.txt -exec cat {} \;
+            exit 1
+          fi
+
+      - name: Verify package, certificate, and release continuity
+        if: steps.signing.outputs.ready == 'true'
+        id: apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SIGNER: ${{ vars.ANDROIDVPS_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$BT/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
+          "$BT/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/certs.txt"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            | jq 'add // []' > "$RUNNER_TEMP/releases.json"
+          python3 scripts/verify-fork-release.py "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/certs.txt" \
+            "$RUNNER_TEMP/releases.json" > "$RUNNER_TEMP/verified.txt"
+          signer="$(sed -n 's/^signer=//p' "$RUNNER_TEMP/verified.txt")"
+          previous="$(sed -n 's/^prior_tag=//p' "$RUNNER_TEMP/verified.txt")"
+          code="$(sed -n 's/^code=//p' "$RUNNER_TEMP/verified.txt")"
+          if [ -n "$previous" ]; then
+            gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern androidvps-signer.sha256 \
+              --output "$RUNNER_TEMP/prior-signer.txt"
+            test "$(cat "$RUNNER_TEMP/prior-signer.txt")" = "$signer" \
+              || { echo "::error::The previous fork release used a different signing key."; exit 1; }
+          fi
+          mkdir -p dist
+          unzip -Z1 "$APK" > "$RUNNER_TEMP/apk-contents.txt"
+          grep -Fx "lib/arm64-v8a/libtermux.so" "$RUNNER_TEMP/apk-contents.txt"
+          cp "$APK" "dist/AndroidVPS-$code.apk"
+          printf 'source=%s\nbuild=%s\n' "62a57dc15f94dce6a306e7eb64ba861d1d5a4335" "$GITHUB_SHA" > dist/BUILD.txt
+          cat "$RUNNER_TEMP/verified.txt" >> dist/BUILD.txt
+          cat dist/BUILD.txt
+          printf '%s\n' "$signer" > dist/androidvps-signer.sha256
+          (cd dist && sha256sum -- *.apk > SHA256SUMS.txt)
+          cat "$RUNNER_TEMP/verified.txt" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact without publishing a release
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AndroidVPS-signed-mobile
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Report signing blocker
+        if: steps.signing.outputs.ready == 'false'
+        run: |
+          echo "::error::Android compilation passed, but no APK can be delivered until permanent signing is configured."
+          exit 1
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/androidvps-release.p12"
