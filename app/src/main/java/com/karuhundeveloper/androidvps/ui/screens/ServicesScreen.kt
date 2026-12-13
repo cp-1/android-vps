@@ -32,13 +32,10 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SettingsEthernet
 import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,7 +79,6 @@ import com.karuhundeveloper.androidvps.ui.theme.AccentInk
 import com.karuhundeveloper.androidvps.ui.theme.Danger
 import com.karuhundeveloper.androidvps.ui.theme.Line
 import com.karuhundeveloper.androidvps.ui.theme.Surface
-import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
@@ -232,59 +228,6 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                             else projectId = service.id.removePrefix("project:")
                         }
                     }
-                }
-                if (expanded == service.id) stringResource(R.string.ui_hide_logs) else stringResource(R.string.ui_logs),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = TextSecondary,
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    if (service.status == SvcStatus.RUNNING || service.status == SvcStatus.STARTING) {
-                        FilledIconButton(
-                            onClick = { controller.stopService(service.id) },
-                            modifier = Modifier.size(48.dp),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = SurfaceRaised,
-                                contentColor = Danger,
-                            ),
-                        ) {
-                            Icon(
-                                Icons.Outlined.Stop,
-                                contentDescription = stringResource(R.string.ui_stop_1_s, (service.label).toString()),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    } else {
-                        FilledIconButton(
-                            onClick = { controller.startService(service.id) },
-                            modifier = Modifier.size(48.dp),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = Accent,
-                                contentColor = AccentInk,
-                            ),
-                        ) {
-                            Icon(
-                                Icons.Outlined.PlayArrow,
-                                contentDescription = stringResource(R.string.ui_start_1_s, (service.label).toString()),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-
-                val managedPort = when (service.id) {
-                    "nginx", "caddy" -> ServicePort.WEB
-                    "node" -> ServicePort.NODE
-                    "mariadb" -> ServicePort.MARIADB
-                    "postgres" -> ServicePort.POSTGRES
-                    "ssh" -> ServicePort.SSH
-                    else -> null
-                }
-                if (managedPort != null || (service.port != null && service.id.startsWith("project:"))) {
-                    TextButton(onClick = {
-                        if (managedPort != null) editPort = managedPort
-                        else projectId = service.id.removePrefix("project:")
-                    }) { Text(stringResource(R.string.ui_edit_port)) }
                 }
                 if (expanded == service.id) {
                     Spacer(Modifier.height(8.dp))

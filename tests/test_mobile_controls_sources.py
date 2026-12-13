@@ -48,6 +48,12 @@ class MobileControlSources(unittest.TestCase):
         self.assertNotIn("horizontalScroll", actions)
         self.assertIn("Column(Modifier.horizontalScroll(rememberScrollState()))", source)
 
+    def test_service_cards_have_one_port_mapping_and_one_log_action(self):
+        service = read("screens/ServicesScreen.kt").split("private fun ServicesList", 1)[1]
+        self.assertEqual(1, service.count("val managedPort = when (service.id)"))
+        self.assertEqual(1, service.count("R.string.ui_hide_logs"))
+        self.assertNotIn("FilledIconButton(", service)
+
     def test_services_tabs_use_width_and_font_scale(self):
         services = read("screens/ServicesScreen.kt")
         tabs = services.split("private fun SegmentedRow", 1)[1].split("private fun ServicesList", 1)[0]

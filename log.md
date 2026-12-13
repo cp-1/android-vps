@@ -1,5 +1,9 @@
 # AndroidVPS fork change log
 
+## Mobile controls build fix (2026-12-13 UTC)
+
+- Remove obsolete overlapping service-card actions so the current wrapped actions compile.
+
 ## Mobile controls and Settings scroll (2026-12-12 UTC)
 
 - Restore the Settings list position after toolbar or Android Back; preserve separate detail scroll positions.
