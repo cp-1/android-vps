@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -155,7 +156,11 @@ internal fun AppRoot(
     val goUp: (() -> Unit)? = when {
         projectImport != null -> { { projectImportKey = null; guideVisible = false } }
         page == AppPage.PROJECTS && projectFiles -> {
-            { guideVisible = false; projectFolderBack?.invoke() ?: run { projectFiles = false } }
+            {
+                guideVisible = false
+                val nestedBack = projectFolderBack
+                if (nestedBack != null) nestedBack() else projectFiles = false
+            }
         }
         page == AppPage.PROJECTS && projectId != null -> { { projectId = null; guideVisible = false } }
         databaseParent != null -> { { databaseRoute = databaseParent; guideVisible = false } }

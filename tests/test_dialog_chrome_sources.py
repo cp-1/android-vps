@@ -25,7 +25,7 @@ class DialogChromeSources(unittest.TestCase):
 
     def test_folder_back_and_short_screen_navigation_use_shared_toolbar(self):
         app = (UI / "AppRoot.kt").read_text()
-        self.assertIn("projectFolderBack?.invoke()", app)
+        self.assertIn("if (nestedBack != null) nestedBack() else projectFiles = false", app)
         self.assertIn("onNavigateUpChanged = setProjectFolderBack", app)
         self.assertIn("showBottomNav = !imeVisible && maxHeight >= 420.dp", app)
         self.assertIn("R.string.project_files_title", app)
