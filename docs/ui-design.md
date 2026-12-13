@@ -4,7 +4,7 @@ AndroidVPS is a native Android control panel for a Debian environment, not a mar
 
 ## Layout contract
 
-- Content starts 16 dp below the toolbar, with 20 dp side gutters and 24 dp bottom room on scrollable pages. Primary sections use a 12 dp gap; shared panels use 16 dp padding. The terminal aligns its toolbar but keeps its text viewport and key strip compact.
+- Content starts 24 dp below the toolbar, with 20 dp side gutters and 24 dp bottom room on scrollable pages. Primary sections use a 12 dp gap; shared panels use 16 dp padding. The terminal aligns its toolbar but keeps its text viewport and key strip compact.
 - Processes, Runtimes, Databases, Schedules, Manage ports and PHP Extensions use the same heading component and page insets, including when no services/packages are installed. The toolbar still provides a back button and help. Settings uses the same margins for the index and every subpage.
 - Main cards use the shared Panel frame. Confirmation dialogs, form dialogs, page help and log dialogs use the same Material frame with a scrollable body and separate action area. File list entries, breadcrumb chips, and terminal key caps intentionally stay compact.
 
@@ -12,6 +12,7 @@ AndroidVPS is a native Android control panel for a Debian environment, not a mar
 
 - Use a slate/blue utility palette with separate light, dark and AMOLED tokens, selected in Settings or controlled by the system. Main text, secondary text, primary action and status text are tested against all base surfaces. Status always includes a word, not only a color. The terminal retains its separate system/light/dark preference and ANSI palette.
 - Give one action prominence per task. Use native outlined icons with labels or localized accessibility descriptions. Keep action groups wrapping and use a minimum 48 dp target for compact controls.
+- Breadcrumbs are for the deep File Manager folder path only. Top-level pages and flat detail pages use their normal headings; nested Settings, Services and MariaDB pages use the shared toolbar back action. Table samples show the parent database name under the title.
 - Keep four bottom destinations on phones and the sidebar for all seven pages. Preserve existing Settings and Services subpage back behavior. Wide content is bounded to 1080 dp, except Terminal. Do not require a horizontal gesture to find ordinary actions.
 - Keep sensitive operations, port validation, token handling, data deletion confirmations, and the read-only File Manager boundary unchanged.
 
