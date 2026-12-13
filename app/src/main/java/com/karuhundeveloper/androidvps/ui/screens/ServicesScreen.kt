@@ -1,11 +1,8 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -17,21 +14,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SettingsEthernet
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,21 +37,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,86 +64,88 @@ import com.karuhundeveloper.androidvps.ui.Divider
 import com.karuhundeveloper.androidvps.ui.EmptyHint
 import com.karuhundeveloper.androidvps.ui.LogText
 import com.karuhundeveloper.androidvps.ui.Panel
+import com.karuhundeveloper.androidvps.ui.PrimaryButton
 import com.karuhundeveloper.androidvps.ui.ScreenTitle
 import com.karuhundeveloper.androidvps.ui.StatusDot
 import com.karuhundeveloper.androidvps.ui.StatusPill
 import com.karuhundeveloper.androidvps.ui.statusColor
 import com.karuhundeveloper.androidvps.ui.theme.Accent
-import com.karuhundeveloper.androidvps.ui.theme.AccentInk
 import com.karuhundeveloper.androidvps.ui.theme.Danger
-import com.karuhundeveloper.androidvps.ui.theme.Line
-import com.karuhundeveloper.androidvps.ui.theme.Surface
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 import com.karuhundeveloper.androidvps.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
 
+internal enum class ServicesPage(
+    val title: Int,
+    val description: Int,
+    val icon: ImageVector,
+) {
+    PROCESSES(R.string.ui_processes, R.string.services_processes_description, Icons.Outlined.PlayArrow),
+    RUNTIMES(R.string.ui_runtimes, R.string.services_runtimes_description, Icons.Outlined.Build),
+    DATABASES(R.string.ui_databases, R.string.services_databases_description, Icons.Outlined.Storage),
+    SCHEDULES(R.string.ui_schedules, R.string.services_schedules_description, Icons.Outlined.Schedule),
+    PORTS(R.string.ui_service_ports, R.string.ui_change_local_listeners_without_reinstalling, Icons.Outlined.SettingsEthernet),
+    PHP_EXTENSIONS(R.string.ui_php_extensions, R.string.ui_check_and_configure_modules_for, Icons.Outlined.SettingsEthernet);
+
+    val parent: ServicesPage? get() = if (this == PHP_EXTENSIONS) RUNTIMES else null
+}
+
 @Composable
-fun ServicesScreen(state: ServerState, controller: ServerController, allowBack: Boolean = true) {
-    var mode by rememberSaveable { mutableIntStateOf(0) }
-    var phpExtensionsOpen by rememberSaveable { mutableStateOf(false) }
-
-    BackHandler(enabled = allowBack && phpExtensionsOpen) { phpExtensionsOpen = false }
-    if (phpExtensionsOpen) {
-        PhpExtensionsScreen(controller, onBack = { phpExtensionsOpen = false })
-        return
-    }
-
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-            ScreenTitle(stringResource(R.string.ui_services), stringResource(R.string.ui_supervised_processes_runtimes_databases_and))
-            Spacer(Modifier.height(14.dp))
-            SegmentedRow(listOf(stringResource(R.string.ui_processes), stringResource(R.string.ui_runtimes), stringResource(R.string.ui_databases), stringResource(R.string.ui_schedules)), mode) { mode = it }
-        }
-        val tabState = rememberSaveableStateHolder()
-        tabState.SaveableStateProvider(mode) {
-            when (mode) {
-                0 -> ServicesList(state, controller)
-                1 -> RuntimesList(controller, onPhpExtensions = { phpExtensionsOpen = true })
-                2 -> DatabasesList(state, controller)
-                else -> SchedulesSection(state, controller)
-            }
+internal fun ServicesScreen(
+    state: ServerState,
+    controller: ServerController,
+    page: ServicesPage?,
+    onOpen: (ServicesPage) -> Unit,
+) {
+    val servicePageState = rememberSaveableStateHolder()
+    servicePageState.SaveableStateProvider(page?.name ?: "index") {
+        when (page) {
+            null -> ServicesIndex(onOpen)
+            ServicesPage.PROCESSES -> ServicesList(state, controller)
+            ServicesPage.RUNTIMES -> RuntimesList(controller) { onOpen(ServicesPage.PHP_EXTENSIONS) }
+            ServicesPage.DATABASES -> DatabasesList(state, controller)
+            ServicesPage.SCHEDULES -> SchedulesSection(state, controller)
+            ServicesPage.PORTS -> ServicePortsScreen(state, controller)
+            ServicesPage.PHP_EXTENSIONS -> PhpExtensionsScreen(controller)
         }
     }
 }
 
 @Composable
-private fun SegmentedRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    BoxWithConstraints(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Surface)
-            .border(1.dp, Line, RoundedCornerShape(10.dp))
-            .padding(4.dp)
-            .selectableGroup(),
+private fun ServicesIndex(onOpen: (ServicesPage) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val scaledWidth = maxWidth / LocalDensity.current.fontScale
-        val columns = when {
-            scaledWidth >= 480.dp -> 4
-            scaledWidth >= 200.dp -> 2
-            else -> 1
+        item {
+            ScreenTitle(stringResource(R.string.ui_services), stringResource(R.string.ui_supervised_processes_runtimes_databases_and))
         }
-        Column {
-            labels.indices.chunked(columns).forEach { items ->
-                Row(Modifier.fillMaxWidth()) {
-                    items.forEach { index ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (index == selected) Accent else Color.Transparent)
-                                .selectable(selected = index == selected, role = Role.Tab) { onSelect(index) }
-                                .heightIn(min = 48.dp)
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                labels[index],
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (index == selected) AccentInk else TextSecondary,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
+        item {
+            Panel {
+                Text(stringResource(R.string.ui_change_local_listeners_without_reinstalling), color = TextSecondary)
+                Spacer(Modifier.height(8.dp))
+                PrimaryButton(stringResource(R.string.ui_manage_ports), Icons.Outlined.SettingsEthernet) {
+                    onOpen(ServicesPage.PORTS)
+                }
+            }
+        }
+        items(
+            listOf(ServicesPage.PROCESSES, ServicesPage.RUNTIMES, ServicesPage.DATABASES, ServicesPage.SCHEDULES),
+            key = { it.name },
+        ) { detail ->
+            Panel(Modifier.clickable(role = Role.Button) { onOpen(detail) }) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(detail.icon, contentDescription = null, tint = Accent)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(detail.title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(detail.description), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     }
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = TextSecondary)
                 }
             }
         }
@@ -159,7 +155,6 @@ private fun SegmentedRow(labels: List<String>, selected: Int, onSelect: (Int) ->
 @Composable
 private fun ServicesList(state: ServerState, controller: ServerController) {
     var expanded by remember { mutableStateOf<String?>(null) }
-    var showPorts by remember { mutableStateOf(false) }
     var editPort by remember { mutableStateOf<ServicePort?>(null) }
     var projectId by remember { mutableStateOf<String?>(null) }
 
@@ -167,13 +162,6 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Panel {
-                Text(stringResource(R.string.ui_service_ports), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                Text(stringResource(R.string.ui_change_local_listeners_without_reinstalling), color = TextSecondary)
-                ActionButton(stringResource(R.string.ui_manage_ports), Icons.Outlined.SettingsEthernet) { showPorts = true }
-            }
-        }
         if (state.services.isEmpty()) {
             item { Panel { EmptyHint(stringResource(R.string.ui_no_services_installed_install_the)) } }
         }
@@ -223,7 +211,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                         color = TextSecondary,
                     ) { expanded = if (expanded == service.id) null else service.id }
                     if (managedPort != null || (service.port != null && service.id.startsWith("project:"))) {
-                        ActionButton(stringResource(R.string.ui_edit_port), Icons.Outlined.Edit) {
+                        PortEditButton {
                             if (managedPort != null) editPort = managedPort
                             else projectId = service.id.removePrefix("project:")
                         }
@@ -246,22 +234,11 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
             }
         }
     }
-    if (showPorts) {
-        ServicePortsDialog(state, onDismiss = { showPorts = false }, onEdit = {
-            showPorts = false
-            editPort = it
-        })
-    }
     editPort?.let { port ->
         EditListenerDialog(
             title = port.title,
             current = state.ports.getValue(port),
-            note = when (port) {
-                ServicePort.MCP -> stringResource(R.string.ui_disable_mcp_in_settings_first)
-                ServicePort.MARIADB, ServicePort.POSTGRES ->
-                    stringResource(R.string.ui_finish_active_work_stop_the)
-                else -> stringResource(R.string.ui_stop_the_affected_service_save)
-            },
+            note = servicePortEditHint(port),
             onDismiss = { editPort = null },
             onSave = { controller.changePort(port, it) },
         )

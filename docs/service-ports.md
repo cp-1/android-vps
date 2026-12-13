@@ -1,6 +1,6 @@
 # Mengubah port layanan
 
-Buka **Services → Processes → Manage ports**, atau **Edit port** di kartu proses.
+Buka **Services → Manage ports**, atau **Edit port** di kartu proses.
 MariaDB juga punya **Edit MariaDB port** di **Services → Databases**.
 
 | Layanan | Port awal | Setelah menyimpan |

@@ -76,6 +76,7 @@ import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.ui.screens.HomeScreen
 import com.karuhundeveloper.androidvps.ui.screens.ProjectsScreen
+import com.karuhundeveloper.androidvps.ui.screens.ServicesPage
 import com.karuhundeveloper.androidvps.ui.screens.ServicesScreen
 import com.karuhundeveloper.androidvps.ui.screens.SettingsPage
 import com.karuhundeveloper.androidvps.ui.screens.SettingsScreen
@@ -116,10 +117,21 @@ fun AppRoot(controller: ServerController, language: AppLanguage, onLanguageChang
     val settingsPage = if (page == AppPage.SETTINGS) {
         SettingsPage.entries.firstOrNull { it.name == settingsKey }
     } else null
-    val goUp: (() -> Unit)? = if (settingsPage != null) {
-        { settingsKey = null; guideVisible = false }
+    var servicesKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val servicesPage = if (page == AppPage.SERVICES) {
+        ServicesPage.entries.firstOrNull { it.name == servicesKey }
     } else null
-    val toolbarTitle = stringResource(settingsPage?.title ?: page.label)
+    val goUp: (() -> Unit)? = when {
+        settingsPage != null -> { { settingsKey = null; guideVisible = false } }
+        servicesPage != null -> { { servicesKey = servicesPage.parent?.name; guideVisible = false } }
+        else -> null
+    }
+    val backLabel = when (servicesPage) {
+        ServicesPage.PHP_EXTENSIONS -> R.string.ui_back_to_runtimes
+        null -> R.string.settings_back
+        else -> R.string.services_back
+    }
+    val toolbarTitle = stringResource(settingsPage?.title ?: servicesPage?.title ?: page.label)
     val pageState = rememberSaveableStateHolder()
     val drawer = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -138,6 +150,7 @@ fun AppRoot(controller: ServerController, language: AppLanguage, onLanguageChang
 
     val choosePage: (AppPage) -> Unit = { next ->
         if (next == AppPage.SETTINGS) settingsKey = null
+        if (next == AppPage.SERVICES) servicesKey = null
         pageKey = next.name
         guideVisible = false
         if (drawer.isOpen) scope.launch { drawer.close() }
@@ -151,7 +164,10 @@ fun AppRoot(controller: ServerController, language: AppLanguage, onLanguageChang
                     onServices = { choosePage(AppPage.SERVICES) },
                     onTunnel = { choosePage(AppPage.TUNNEL) },
                 )
-                AppPage.SERVICES -> ServicesScreen(state, controller, allowBack = !drawer.isOpen)
+                AppPage.SERVICES -> ServicesScreen(state, controller, servicesPage) {
+                    servicesKey = it.name
+                    guideVisible = false
+                }
                 AppPage.PROJECTS -> ProjectsScreen(state, controller)
                 AppPage.TERMINAL -> TerminalScreen(controller)
                 AppPage.TUNNEL -> TunnelScreen(state, controller)
@@ -182,6 +198,7 @@ fun AppRoot(controller: ServerController, language: AppLanguage, onLanguageChang
                     page = page,
                     title = toolbarTitle,
                     onBack = goUp,
+                    backLabel = backLabel,
                     onMenu = null,
                     onGuide = { guideVisible = true },
                     content = renderPage,
@@ -210,6 +227,7 @@ fun AppRoot(controller: ServerController, language: AppLanguage, onLanguageChang
                     page = page,
                     title = toolbarTitle,
                     onBack = goUp,
+                    backLabel = backLabel,
                     onMenu = { scope.launch { drawer.open() } },
                     showBottomNav = !imeVisible,
                     onSelectPage = choosePage,
@@ -264,6 +282,7 @@ private fun PageScaffold(
     page: AppPage,
     title: String,
     onBack: (() -> Unit)?,
+    backLabel: Int,
     onMenu: (() -> Unit)?,
     onGuide: () -> Unit,
     showBottomNav: Boolean = false,
@@ -284,7 +303,7 @@ private fun PageScaffold(
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = stringResource(R.string.settings_back), tint = TextPrimary)
+                                contentDescription = stringResource(backLabel), tint = TextPrimary)
                         }
                     } else if (onMenu != null) {
                         IconButton(onClick = onMenu) {

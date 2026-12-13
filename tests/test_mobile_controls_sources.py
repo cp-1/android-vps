@@ -54,9 +54,27 @@ class MobileControlSources(unittest.TestCase):
         self.assertEqual(1, service.count("R.string.ui_hide_logs"))
         self.assertNotIn("FilledIconButton(", service)
 
-    def test_services_tabs_use_width_and_font_scale(self):
-        services = read("screens/ServicesScreen.kt")
-        tabs = services.split("private fun SegmentedRow", 1)[1].split("private fun ServicesList", 1)[0]
-        self.assertIn("maxWidth / LocalDensity.current.fontScale", tabs)
-        self.assertIn("labels.indices.chunked(columns)", tabs)
-        self.assertNotIn("maxLines = 1", tabs)
+    def test_services_uses_subpages_and_shared_back(self):
+        screen = read("screens/ServicesScreen.kt")
+        for key in ("PROCESSES", "RUNTIMES", "DATABASES", "SCHEDULES", "PORTS", "PHP_EXTENSIONS"):
+            self.assertIn(f"ServicesPage.{key} ->", screen)
+        self.assertNotIn("SegmentedRow", screen)
+        self.assertNotIn("Role.Tab", screen)
+        self.assertIn('servicePageState.SaveableStateProvider(page?.name ?: "index")', screen)
+        self.assertIn("if (this == PHP_EXTENSIONS) RUNTIMES else null", screen)
+        app = read("AppRoot.kt")
+        self.assertIn("servicesKey = servicesPage.parent?.name", app)
+        self.assertIn("settingsPage?.title ?: servicesPage?.title ?: page.label", app)
+        self.assertEqual(2, app.count("backLabel = backLabel"))
+
+    def test_manage_ports_has_visible_and_wired_button_actions(self):
+        screen = read("screens/ServicesScreen.kt")
+        self.assertIn("PrimaryButton(stringResource(R.string.ui_manage_ports)", screen)
+        self.assertIn("onOpen(ServicesPage.PORTS)", screen)
+        ports = read("screens/ServicePortsDialog.kt")
+        self.assertIn("PortEditButton(", ports)
+        self.assertIn("onClick = { editingKey = service.name }", ports)
+        self.assertIn("OutlinedButton(", ports)
+        self.assertIn("modifier.heightIn(min = 48.dp)", ports)
+        self.assertIn("onSave = { controller.changePort(editing, it) }", ports)
+        self.assertIn("candidate in 1024..65535", ports)

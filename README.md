@@ -110,7 +110,7 @@ Debian installation, project files, and databases.
 On phones, the bottom navigation opens Home, Services, Projects, and Terminal; the menu button opens all six pages. The bottom bar hides with the keyboard. Wide screens use a permanent sidebar instead. Each page has a
 **Cara pakai** help button with instructions and cautions for that screen. The
 [Indonesian page guides](docs/pages/README.md) cover Home, Services, Projects, Terminal,
-Tunnel, and Settings separately.
+Tunnel, and Settings separately. In Services, open Processes, Runtimes, Databases, or Schedules as separate pages. **Manage ports** opens a dedicated list with an outlined **Edit port** button for each listener.
 
 Settings opens a short menu. Choose **Backups & projects** for archives or the project manifest,
 **SSH** or **MCP** for remote access, and **Debian storage** for removal. The app keeps updates,
@@ -135,7 +135,7 @@ users can opt into **Keep shell in background**. [How it works and its limits](d
 
 ## Configurable service ports
 
-Open **Services → Processes → Manage ports** for the default nginx/Caddy endpoint,
+Open **Services → Manage ports** for the default nginx/Caddy endpoint,
 Node.js demo, MariaDB, PostgreSQL, SSH and MCP. Changing a port does not reinstall Debian.
 MariaDB and PostgreSQL remain local-only. See [service ports and troubleshooting](docs/service-ports.md).
 

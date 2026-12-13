@@ -1,5 +1,7 @@
 # Services
 
+Layanan membuka daftar subhalaman, bukan tab. Pilih **Proses**, **Runtime**, **Database**, atau **Jadwal**. Tombol **Kelola port** yang berwarna membuka daftar port. Setiap kartu port mempunyai tombol **Ubah port**. Panah navbar atau tombol Kembali Android kembali ke daftar sebelumnya tanpa mengulang scroll.
+
 **Fungsi:** mengelola proses yang diawasi aplikasi, runtime, database, dan jadwal.
 
 | Bagian | Cara pakai | Cara cek |
@@ -9,7 +11,7 @@
 | **Databases** | Jalankan MariaDB, lalu buka **Manage databases**. | Buat database, lihat tabel baca-saja, dan simpan atau pulihkan titik pemulihan. Lihat [cara pemulihan MariaDB](../mariadb-recovery.md). |
 | **Schedules** | Buat jadwal, lalu tes sekali sebelum membiarkannya aktif. | Baca waktu eksekusi dan log pekerjaan. |
 
-Ubah listener dari **Processes → Manage ports**, atau lewat **Edit port** di kartu.
+Ubah listener dari **Layanan → Kelola port**, atau lewat **Edit port** di kartu.
 Stop layanan dulu, pilih port yang kosong, lalu start kembali. Baca [panduan port](../service-ports.md)
 untuk MariaDB, PostgreSQL, nginx/Caddy, Node.js, SSH dan MCP.
 

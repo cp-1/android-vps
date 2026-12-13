@@ -9,7 +9,7 @@
     <string name="guide_line_06">"If services stop when the screen turns off, check battery options in Settings. Android can still stop background processes."</string>
     <string name="guide_line_07">"Manage server processes, runtimes, databases, and scheduled jobs."</string>
     <string name="guide_line_08">"Open a service to see its status and logs. Start, stop, or restart it as needed."</string>
-    <string name="guide_line_09">"In Processes → Manage ports, stop a service, save the port, and start it again."</string>
+    <string name="guide_line_09">"In Services → Manage ports, stop a service, save the port, and start it again."</string>
     <string name="guide_line_10">"In Runtimes, install what your project needs. Use Set default to change the default version."</string>
     <string name="guide_line_11">"Go to Runtimes → PHP → PHP Extensions and select a version to check the CLI and FPM modules. Restart PHP-FPM from Processes after modifying FPM modules."</string>
     <string name="guide_line_12">"In Databases → Manage databases, view read-only tables. Use Save recovery point before making changes."</string>
@@ -543,4 +543,9 @@
     <string name="terminal_theme_dark">"Theme: Dark"</string>
     <string name="terminal_theme_light">"Theme: Light"</string>
     <string name="terminal_license">"The terminal engine is from Termux (GPL-3.0-only, including Apache-2.0 components)."</string>
+    <string name="services_back">"Back to Services"</string>
+    <string name="services_processes_description">"Start or stop processes, read logs, and edit an individual port."</string>
+    <string name="services_runtimes_description">"Install runtime versions and manage PHP extensions."</string>
+    <string name="services_databases_description">"Manage MariaDB, browse tables, and save recovery points."</string>
+    <string name="services_schedules_description">"Set up scheduled jobs, run them manually, and view logs."</string>
 </resources>

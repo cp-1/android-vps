@@ -1,5 +1,11 @@
 # AndroidVPS fork change log
 
+## Services subpages and visible port actions (2026-12-13 UTC)
+
+- Replace the Services tabs with separate screens. The toolbar and system Back return to the parent and preserve list scroll, including PHP Extensions → Runtimes.
+- Put a filled Manage ports action on the Services index. Show each listener on a dedicated page with an outlined Edit port button and a filled Save port action; keep existing validations.
+- Update English and Indonesian navigation text, docs, and source regression checks. No APK build or signing changes.
+
 ## Mobile controls build fix (2026-12-13 UTC)
 
 - Remove obsolete overlapping service-card actions so the current wrapped actions compile.

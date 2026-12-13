@@ -8,7 +8,7 @@
     <string name="guide_line_06">"Jika layanan berhenti saat layar mati, periksa pengaturan baterai. Android tetap bisa menghentikan proses di latar belakang."</string>
     <string name="guide_line_07">"Kelola proses server, versi runtime, database, dan pekerjaan terjadwal."</string>
     <string name="guide_line_08">"Buka layanan untuk melihat status dan log, lalu pilih Mulai, Hentikan, atau Mulai ulang."</string>
-    <string name="guide_line_09">"Di Proses → Kelola port, hentikan layanan, simpan port baru, lalu jalankan kembali."</string>
+    <string name="guide_line_09">"Di Layanan → Kelola port, hentikan layanan, simpan port baru, lalu jalankan kembali."</string>
     <string name="guide_line_10">"Di Runtime, pasang runtime yang dibutuhkan proyek. Pilih Jadikan bawaan untuk mengubah versi bawaan."</string>
     <string name="guide_line_11">"Di Runtime → PHP → Ekstensi PHP, pilih versi untuk melihat modul CLI dan FPM. Setelah mengubah modul FPM, mulai ulang PHP-FPM dari Proses."</string>
     <string name="guide_line_12">"Di Database → Kelola database, lihat tabel dalam mode hanya baca. Gunakan Simpan titik pemulihan sebelum membuat perubahan."</string>
@@ -542,4 +542,9 @@
     <string name="terminal_theme_dark">"Tema: Gelap"</string>
     <string name="terminal_theme_light">"Tema: Terang"</string>
     <string name="terminal_license">"Mesin terminal berasal dari Termux (GPL-3.0-only, termasuk komponen Apache-2.0)."</string>
+    <string name="services_back">"Kembali ke Layanan"</string>
+    <string name="services_processes_description">"Jalankan atau hentikan proses, baca log, dan ubah port per proses."</string>
+    <string name="services_runtimes_description">"Instal versi runtime dan kelola ekstensi PHP."</string>
+    <string name="services_databases_description">"Kelola MariaDB, lihat tabel, dan simpan titik pemulihan."</string>
+    <string name="services_schedules_description">"Atur tugas terjadwal, jalankan manual, dan lihat log."</string>
 </resources>
