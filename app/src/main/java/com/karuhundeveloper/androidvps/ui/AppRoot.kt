@@ -1,5 +1,10 @@
 package com.karuhundeveloper.androidvps.ui
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextAlign
 import android.Manifest
 import android.content.pm.PackageManager
@@ -274,8 +279,9 @@ internal fun AppRoot(
     }
 
     BackHandler(enabled = goUp != null && !drawer.isOpen) { goUp?.invoke() }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 760.dp
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val wide = maxWidth >= 760.dp * fontScale.coerceAtMost(1.6f)
         LaunchedEffect(wide) {
             if (wide && drawer.isOpen) drawer.close()
         }
@@ -353,7 +359,8 @@ private fun PageSidebar(active: AppPage, onSelect: (AppPage) -> Unit) {
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (selected) Accent.copy(alpha = 0.18f) else SurfaceRaised)
+                    .background(if (selected) Accent.copy(alpha = 0.16f) else SurfaceRaised)
+                    .border(1.dp, if (selected) Accent else Line, RoundedCornerShape(14.dp))
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(page) })
                     .heightIn(min = 56.dp)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -432,6 +439,7 @@ private fun PageBottomNav(active: AppPage, onSelect: (AppPage) -> Unit) {
     Column {
         HorizontalDivider(color = Line)
         NavigationBar(
+            modifier = Modifier.heightIn(min = 80.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)),
             containerColor = SurfaceRaised,
             tonalElevation = 0.dp,
             // PageScaffold already applies the Android navigation-bar insets.

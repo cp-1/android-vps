@@ -3,16 +3,13 @@ package com.karuhundeveloper.androidvps.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -30,49 +27,35 @@ import java.util.Locale
 
 @Composable
 fun MetricsPanel(metrics: Metrics) {
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Panel(verticalSpace = 12.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.ui_system), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Spacer(Modifier.weight(1f))
             Text(
-                stringResource(R.string.ui_1_s_cores_2_s, (metrics.cores).toString(), (metrics.processCount).toString(), (uptime(metrics.uptimeSeconds)).toString()),
-                style = MaterialTheme.typography.labelSmall,
+                stringResource(R.string.ui_1_s_cores_2_s, metrics.cores.toString(), metrics.processCount.toString(), uptime(metrics.uptimeSeconds)),
+                style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
             )
         }
-        Spacer(Modifier.height(14.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            MetricCell("CPU", "${metrics.cpuPercent.toInt()}%", Modifier.weight(1f))
-            MetricCell(
-                "RAM",
-                "${bytes(metrics.memUsed)} / ${bytes(metrics.memTotal)}",
-                Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            MetricCell(
-                stringResource(R.string.ui_storage),
-                "${bytes(metrics.diskUsed)} / ${bytes(metrics.diskTotal)}",
-                Modifier.weight(1f),
-            )
-            MetricCell(
-                stringResource(R.string.ui_network),
-                "↓ ${rate(metrics.rxRate)}  ↑ ${rate(metrics.txRate)}",
-                Modifier.weight(1f),
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Sparkline(metrics.cpuHistory, Modifier.fillMaxWidth().height(44.dp))
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.ui_cpu_last_60s), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-            Spacer(Modifier.weight(1f))
+        AdaptivePair(
+            inlineAt = 230.dp, balanced = true,
+            primary = { MetricCell("CPU", "${metrics.cpuPercent.toInt()}%") },
+            secondary = { MetricCell("RAM", "${bytes(metrics.memUsed)} / ${bytes(metrics.memTotal)}") },
+        )
+        AdaptivePair(
+            inlineAt = 250.dp, balanced = true,
+            primary = {
+                MetricCell(stringResource(R.string.ui_storage), "${bytes(metrics.diskUsed)} / ${bytes(metrics.diskTotal)}")
+            },
+            secondary = {
+                MetricCell(stringResource(R.string.ui_network), "↓ ${rate(metrics.rxRate)} · ↑ ${rate(metrics.txRate)}")
+            },
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.ui_cpu_last_60s), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Sparkline(metrics.cpuHistory, Modifier.fillMaxWidth().height(44.dp))
             Text(
-                "↓ ${bytes(metrics.rxTotal)}  ↑ ${bytes(metrics.txTotal)}",
-                style = MaterialTheme.typography.labelSmall,
+                "↓ ${bytes(metrics.rxTotal)} · ↑ ${bytes(metrics.txTotal)}",
+                style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
             )
         }

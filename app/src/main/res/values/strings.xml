@@ -227,7 +227,7 @@
     <string name="ui_full_backup">"Full backup"</string>
     <string name="ui_full_backup_includes_projects_and">"Full backup includes projects and configured MariaDB/PostgreSQL databases. Projects-only backup works with database services stopped."</string>
     <string name="ui_git_url_optional">"Git URL (optional)"</string>
-    <string name="ui_healthy_http_1_s_2">"Healthy · HTTP %1$s · %2$s ms"</string>
+    <string name="project_local_http_response">"Local check · HTTP %1$s · %2$s ms"</string>
     <string name="ui_hide">"Hide"</string>
     <string name="ui_hide_keyboard">"Hide keyboard"</string>
     <string name="ui_hide_loaded_modules">"Hide loaded modules"</string>

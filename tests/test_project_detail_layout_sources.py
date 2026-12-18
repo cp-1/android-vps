@@ -47,7 +47,7 @@ class ProjectDetailLayoutSources(unittest.TestCase):
         self.assertIn("browser.list(scopeParts + parts)", source)
         self.assertIn("FilePreview(browser, scopeParts + parts", source)
         self.assertIn("rememberSaveable(path, installed)", source)
-        self.assertIn("SelectionContainer { Text(content", source)
+        self.assertRegex(source, r"SelectionContainer\s*\{\s*Text\(content")
         self.assertIn("if (listing != null) folders.SaveableStateProvider(path)", source)
 
 

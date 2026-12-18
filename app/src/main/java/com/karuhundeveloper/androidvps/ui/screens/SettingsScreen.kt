@@ -1,5 +1,8 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.imePadding
+import com.karuhundeveloper.androidvps.ui.AdaptivePair
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.Save
@@ -385,7 +388,7 @@ internal fun SettingsScreen(
 
     // Separate scroll state for the index and each detail page; shared operation state stays above.
     val settingsScroll = rememberSaveableStateHolder()
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         settingsScroll.SaveableStateProvider(page?.name ?: "index") {
             Column(
                 modifier = Modifier
@@ -400,8 +403,6 @@ internal fun SettingsScreen(
                     SettingsIndex(onSelectPage)
                 } else {
                     ScreenTitle(stringResource(page.title), stringResource(page.description))
-                    if (page == SettingsPage.SSH) sshPortError?.let { Text(it, color = Danger) }
-                    if (page == SettingsPage.MCP) mcpPortError?.let { Text(it, color = Danger) }
                 }
                 when (page) {
                     null -> Unit
@@ -598,6 +599,8 @@ internal fun SettingsScreen(
                                     onValueChange = { raw -> portText = raw.filter { it.isDigit() }.take(5) },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
+                                    isError = sshPortError != null,
+                                    supportingText = if (sshPortError != null) { { Text(sshPortError.orEmpty()) } } else null,
                                     label = { Text(stringResource(R.string.ui_port), color = TextSecondary) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     shape = MaterialTheme.shapes.medium,
@@ -638,30 +641,33 @@ internal fun SettingsScreen(
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        stringResource(R.string.ui_allowed_range_1024_65535_put),
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TextSecondary,
-                                    )
-                                    BorderedButton(
-                                        icon = Icons.Outlined.Save,
-                                        onClick = {
-                                            portText.toIntOrNull()?.let { port ->
-                                                savingPort = true
-                                                scope.launch {
-                                                    try { sshPortError = controller.changePort(ServicePort.SSH, port) }
-                                                    finally { savingPort = false }
+                                AdaptivePair(
+                                    primary = {
+                                        Text(
+                                            stringResource(R.string.ui_allowed_range_1024_65535_put),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary,
+                                        )
+                                    },
+                                    secondary = {
+                                        BorderedButton(
+                                            icon = Icons.Outlined.Save,
+                                            onClick = {
+                                                portText.toIntOrNull()?.let { port ->
+                                                    savingPort = true
+                                                    scope.launch {
+                                                        try { sshPortError = controller.changePort(ServicePort.SSH, port) }
+                                                        finally { savingPort = false }
+                                                    }
                                                 }
-                                            }
-                                        },
-                                        enabled = !savingPort && (portText.toIntOrNull() ?: 0) in 1024..65535 &&
-                                            portText.toIntOrNull() != state.sshPort,
-                                    ) {
-                                        Text(stringResource(R.string.ui_apply), color = Accent)
-                                    }
-                                }
+                                            },
+                                            enabled = !savingPort && (portText.toIntOrNull() ?: 0) in 1024..65535 &&
+                                                portText.toIntOrNull() != state.sshPort,
+                                        ) {
+                                            Text(stringResource(R.string.ui_apply), color = Accent)
+                                        }
+                                    },
+                                )
                             }
                         }
                     }
@@ -697,17 +703,16 @@ internal fun SettingsScreen(
                             if (state.mcpEnabled) {
                                 state.mcpEndpoint?.let { endpoint ->
                                     Spacer(Modifier.height(12.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            endpoint,
-                                            modifier = Modifier.weight(1f),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                            color = Accent,
-                                        )
-                                        BorderedButton(icon = Icons.Outlined.ContentCopy, onClick = { copy(context, endpoint, context.getString(R.string.ui_mcp_endpoint)) }) {
-                                            Text(stringResource(R.string.ui_copy), color = TextSecondary)
-                                        }
-                                    }
+                                    AdaptivePair(
+                                        primary = {
+                                            Text(endpoint, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = Accent)
+                                        },
+                                        secondary = {
+                                            BorderedButton(icon = Icons.Outlined.ContentCopy, onClick = {
+                                                copy(context, endpoint, context.getString(R.string.ui_mcp_endpoint))
+                                            }) { Text(stringResource(R.string.ui_copy)) }
+                                        },
+                                    )
                                     Text(
                                         stringResource(R.string.ui_mcp_client_url_add_the),
                                         style = MaterialTheme.typography.labelSmall,
@@ -724,6 +729,8 @@ internal fun SettingsScreen(
                                     onValueChange = { raw -> mcpPortText = raw.filter { it.isDigit() }.take(5) },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
+                                    isError = mcpPortError != null,
+                                    supportingText = if (mcpPortError != null) { { Text(mcpPortError.orEmpty()) } } else null,
                                     label = { Text(stringResource(R.string.ui_port), color = TextSecondary) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     shape = MaterialTheme.shapes.medium,
@@ -736,30 +743,33 @@ internal fun SettingsScreen(
                                     ),
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        stringResource(R.string.ui_allowed_range_1024_65535_outbound),
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TextSecondary,
-                                    )
-                                    BorderedButton(
-                                        icon = Icons.Outlined.Save,
-                                        onClick = {
-                                            mcpPortText.toIntOrNull()?.let { port ->
-                                                savingPort = true
-                                                scope.launch {
-                                                    try { mcpPortError = controller.changePort(ServicePort.MCP, port) }
-                                                    finally { savingPort = false }
+                                AdaptivePair(
+                                    primary = {
+                                        Text(
+                                            stringResource(R.string.ui_allowed_range_1024_65535_outbound),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary,
+                                        )
+                                    },
+                                    secondary = {
+                                        BorderedButton(
+                                            icon = Icons.Outlined.Save,
+                                            onClick = {
+                                                mcpPortText.toIntOrNull()?.let { port ->
+                                                    savingPort = true
+                                                    scope.launch {
+                                                        try { mcpPortError = controller.changePort(ServicePort.MCP, port) }
+                                                        finally { savingPort = false }
+                                                    }
                                                 }
-                                            }
-                                        },
-                                        enabled = !savingPort && (mcpPortText.toIntOrNull() ?: 0) in 1024..65535 &&
-                                            mcpPortText.toIntOrNull() != state.mcpPort,
-                                    ) {
-                                        Text(stringResource(R.string.ui_apply), color = Accent)
-                                    }
-                                }
+                                            },
+                                            enabled = !savingPort && (mcpPortText.toIntOrNull() ?: 0) in 1024..65535 &&
+                                                mcpPortText.toIntOrNull() != state.mcpPort,
+                                        ) {
+                                            Text(stringResource(R.string.ui_apply), color = Accent)
+                                        }
+                                    },
+                                )
                                 Spacer(Modifier.height(10.dp))
                                 ToggleRow(
                                     title = stringResource(R.string.ui_allow_lan_access),
@@ -1115,9 +1125,12 @@ internal fun SettingsScreen(
 @Composable
 private fun SettingsIndex(onSelect: (SettingsPage) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val groupWidth = if (maxWidth >= 680.dp) (maxWidth - 12.dp) / 2 else maxWidth
-        val width = Modifier.width(groupWidth)
+        val density = LocalDensity.current
+        val columns = if (maxWidth >= 680.dp * density.fontScale.coerceAtLeast(1f)) 2 else 1
+        val gapPx = with(density) { 12.dp.roundToPx() }
+        val width = Modifier.width(with(density) { ((constraints.maxWidth - gapPx * (columns - 1)) / columns).toDp() })
         FlowRow(
+            maxItemsInEachRow = columns,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
