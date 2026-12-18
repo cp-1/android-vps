@@ -1,5 +1,14 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.NetworkCheck
+import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Visibility
+import com.karuhundeveloper.androidvps.ui.BorderedButton
 import com.karuhundeveloper.androidvps.ui.DialogButton
 import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
@@ -35,18 +44,15 @@ import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -206,10 +212,11 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                 )
                 Spacer(Modifier.height(8.dp))
                 ActionRow {
-                    TextButton(onClick = { reveal = !reveal }) {
+                    BorderedButton(icon = if (reveal) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, onClick = { reveal = !reveal }) {
                         Text(if (reveal) stringResource(R.string.ui_hide) else stringResource(R.string.ui_show), color = TextSecondary)
                     }
-                    Button(
+                    BorderedButton(
+                        icon = Icons.Outlined.Save,
                         onClick = {
                             controller.setToken(token)
                             reveal = false
@@ -223,7 +230,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     }
                 }
                 if (state.tokenSet) {
-                    TextButton(onClick = {
+                    BorderedButton(icon = Icons.Outlined.Close, onClick = {
                         token = controller.token()
                         reveal = false
                         editConnector = false
@@ -313,13 +320,14 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                 )
                 Spacer(Modifier.height(8.dp))
                 ActionRow {
-                    TextButton(onClick = { revealApi = !revealApi }) {
+                    BorderedButton(icon = if (revealApi) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, onClick = { revealApi = !revealApi }) {
                         Text(if (revealApi) stringResource(R.string.ui_hide) else stringResource(R.string.ui_show), color = TextSecondary)
                     }
                     ActionButton(stringResource(R.string.ui_open_api_tokens), Icons.Outlined.OpenInNew, color = TextSecondary) {
                         openUrl(context, "https://dash.cloudflare.com/profile/api-tokens")
                     }
-                    Button(
+                    BorderedButton(
+                        icon = Icons.Outlined.Save,
                         onClick = {
                             controller.tunnels.saveApiToken(apiToken)
                             apiToken = ""
@@ -335,7 +343,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     }
                 }
                 if (editingApi) {
-                    TextButton(onClick = {
+                    BorderedButton(icon = Icons.Outlined.Close, onClick = {
                         apiToken = ""
                         revealApi = false
                         showPermissions = false
@@ -393,7 +401,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     ActionButton(stringResource(R.string.ui_refresh), Icons.Outlined.Refresh, enabled = tunnel.busy == null) {
                         controller.tunnels.refresh()
                     }
-                    ActionButton(stringResource(R.string.ui_disconnect), enabled = tunnel.busy == null, color = TextSecondary) {
+                    ActionButton(stringResource(R.string.ui_disconnect), Icons.Outlined.LinkOff, enabled = tunnel.busy == null, color = TextSecondary) {
                         confirmDisconnect = true
                     }
                 }
@@ -455,8 +463,9 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )
-                    TextButton(
+                    BorderedButton(
                         onClick = { controller.tunnels.useForConnector() },
+                        icon = Icons.Outlined.Link,
                         enabled = tunnel.busy == null,
                     ) {
                         Text(stringResource(R.string.ui_use_this_tunnel_for_the), color = Accent)
@@ -468,7 +477,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     )
 
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(
+                    BorderedButton(
                         onClick = { showAddRoute = true },
                         enabled = tunnel.busy == null,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -526,14 +535,16 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
         }
 
         if (tunnel.log.isNotEmpty()) {
-            SectionHeader(stringResource(R.string.ui_route_log))
             Panel {
-                ActionButton(
-                    stringResource(if (showRouteLog) R.string.ui_hide_logs else R.string.ui_logs),
-                    if (showRouteLog) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    onClick = { showRouteLog = !showRouteLog },
+                LogCardHeader(
+                    title = stringResource(R.string.ui_route_log),
+                    lines = tunnel.log,
+                    toggleLabel = stringResource(if (showRouteLog) R.string.ui_hide_logs else R.string.ui_show_logs),
+                    expanded = showRouteLog,
+                    showCopy = showRouteLog,
+                    onToggle = { showRouteLog = !showRouteLog },
                 )
-                if (showRouteLog) LogText(tunnel.log, maxLines = 20)
+                if (showRouteLog) LogText(tunnel.log, maxLines = 20, showCopy = false)
             }
         }
     }
@@ -590,8 +601,8 @@ private fun RouteRow(
             color = TextSecondary,
         )
         ActionRow {
-            ActionButton(stringResource(R.string.ui_test), enabled = enabled, color = TextSecondary, onClick = onTest)
-            ActionButton(stringResource(R.string.ui_remove), enabled = enabled, color = Danger, onClick = onRemove)
+            ActionButton(stringResource(R.string.ui_test), Icons.Outlined.NetworkCheck, enabled = enabled, color = TextSecondary, onClick = onTest)
+            ActionButton(stringResource(R.string.ui_remove), Icons.Outlined.DeleteOutline, enabled = enabled, color = Danger, onClick = onRemove)
         }
         test?.let {
             Text(

@@ -1,5 +1,9 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Download
+import com.karuhundeveloper.androidvps.ui.ActionRow
+import com.karuhundeveloper.androidvps.ui.BorderedButton
 import com.karuhundeveloper.androidvps.ui.PageHeading
 import com.karuhundeveloper.androidvps.ui.PageSpacing
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -28,7 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SettingsEthernet
@@ -37,7 +40,6 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -163,15 +165,8 @@ private fun ServicesIndex(onOpen: (ServicesPage) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ServiceActionRow(content: @Composable () -> Unit) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) { content() }
-}
+internal fun ServiceActionRow(content: @Composable () -> Unit) = ActionRow(content)
 
 @Composable
 private fun ServicesList(state: ServerState, controller: ServerController) {
@@ -224,11 +219,6 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                     ) {
                         if (running) controller.stopService(service.id) else controller.startService(service.id)
                     }
-                    ActionButton(
-                        stringResource(if (expanded == service.id) R.string.ui_hide_logs else R.string.ui_logs),
-                        Icons.Outlined.Description,
-                        color = TextSecondary,
-                    ) { expanded = if (expanded == service.id) null else service.id }
                     if (managedPort != null || (service.port != null && service.id.startsWith("project:"))) {
                         PortEditButton {
                             if (managedPort != null) editPort = managedPort
@@ -236,6 +226,15 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                         }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                LogCardHeader(
+                    title = stringResource(R.string.ui_logs),
+                    lines = service.logs,
+                    toggleLabel = stringResource(if (expanded == service.id) R.string.ui_hide_logs else R.string.ui_show_logs),
+                    expanded = expanded == service.id,
+                    showCopy = expanded == service.id,
+                    onToggle = { expanded = if (expanded == service.id) null else service.id },
+                )
                 if (expanded == service.id) {
                     Spacer(Modifier.height(8.dp))
                     Divider()
@@ -248,7 +247,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                     if (service.status == SvcStatus.ERROR && problem != null) {
                         Text(problem, style = MaterialTheme.typography.bodySmall, color = Danger)
                     }
-                    LogText(service.logs, maxLines = 16)
+                    LogText(service.logs, maxLines = 16, showCopy = false)
                 }
             }
         }
@@ -315,10 +314,9 @@ private fun RuntimesList(controller: ServerController, onPhpExtensions: () -> Un
         if (log.isNotEmpty()) {
             item {
                 Panel {
-                    Text(
+                    LogCardHeader(
                         if (busy != null) stringResource(R.string.ui_working) else stringResource(R.string.ui_last_operation),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
+                        log,
                     )
                     if (busy != null) {
                         Spacer(Modifier.height(10.dp))
@@ -329,7 +327,7 @@ private fun RuntimesList(controller: ServerController, onPhpExtensions: () -> Un
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    LogText(log, maxLines = 14)
+                    LogText(log, maxLines = 14, showCopy = false)
                 }
             }
         }
@@ -392,7 +390,7 @@ private fun RuntimeCard(
                             controller.runtimes.setDefault(kind, entry.version)
                         }
                     }
-                    ActionButton(stringResource(R.string.ui_remove), enabled = !busy, color = Danger) {
+                    ActionButton(stringResource(R.string.ui_remove), Icons.Outlined.DeleteOutline, enabled = !busy, color = Danger) {
                         controller.runtimes.uninstall(kind, entry.version)
                     }
                 }
@@ -409,9 +407,10 @@ private fun RuntimeCard(
                 available.forEach { version ->
                     val id = "${kind.key}:$version"
                     val installing = busyId == id
-                    OutlinedButton(
+                    BorderedButton(
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                         onClick = { controller.runtimes.install(kind, version) },
+                        icon = Icons.Outlined.Download,
                         enabled = !busy,
                         shape = MaterialTheme.shapes.medium,
                     ) {

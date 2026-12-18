@@ -625,4 +625,7 @@
     <string name="db_filter_no_matches">Tidak ada nama yang cocok dengan filter ini.</string>
     <string name="db_show_password">Tampilkan kata sandi</string>
     <string name="db_hide_password">Sembunyikan kata sandi</string>
+    <string name="terminal_toolbar_keyboard">Papan ketik</string>
+    <string name="terminal_toolbar_options">Opsi</string>
+    <string name="ui_show_logs">Tampilkan log</string>
 </resources>

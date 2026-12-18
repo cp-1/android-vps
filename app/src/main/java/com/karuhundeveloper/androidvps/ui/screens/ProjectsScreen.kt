@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.material.icons.outlined.DeleteOutline
 import com.karuhundeveloper.androidvps.ui.DialogButton
 import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
@@ -40,7 +41,6 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.UploadFile
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -232,7 +232,7 @@ internal fun ProjectsScreen(
                     }
                 }
                 item(key = "remove") {
-                    ActionButton(stringResource(R.string.ui_remove), color = Danger) { removeTarget = project }
+                    ActionButton(stringResource(R.string.ui_remove), Icons.Outlined.DeleteOutline, color = Danger) { removeTarget = project }
                 }
             } else {
                 item { Panel { EmptyHint(stringResource(R.string.project_not_found)) } }
@@ -241,10 +241,9 @@ internal fun ProjectsScreen(
             if (operationLog.isNotEmpty()) {
                 item {
                     Panel {
-                        Text(
+                        LogCardHeader(
                             if (busy != null) stringResource(R.string.ui_working) else stringResource(R.string.ui_last_project_operation),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary,
+                            operationLog,
                         )
                         if (busy != null) {
                             Spacer(Modifier.height(10.dp))
@@ -255,7 +254,7 @@ internal fun ProjectsScreen(
                             )
                         }
                         Spacer(Modifier.height(10.dp))
-                        LogText(operationLog, maxLines = 14)
+                        LogText(operationLog, maxLines = 14, showCopy = false)
                     }
                 }
             }
@@ -470,14 +469,17 @@ private fun ProjectControls(
 @Composable
 private fun ProjectLogsCard(project: Project, expanded: Boolean, logs: List<String>, onToggle: () -> Unit) {
     Panel(verticalSpace = 8.dp) {
-        ActionButton(
-            stringResource(if (expanded) R.string.ui_hide_logs else R.string.ui_logs),
-            Icons.Outlined.Description,
-            onClick = onToggle,
+        LogCardHeader(
+            title = stringResource(R.string.ui_logs),
+            lines = logs,
+            toggleLabel = stringResource(if (expanded) R.string.ui_hide_logs else R.string.ui_show_logs),
+            expanded = expanded,
+            showCopy = expanded,
+            onToggle = onToggle,
         )
         if (expanded) {
             Divider()
-            LogText(logs, maxLines = 60)
+            LogText(logs, maxLines = 60, showCopy = false)
             if (project.isWorker) {
                 Text(
                     stringResource(R.string.ui_worker_output_root_avps_logs, project.slug),
@@ -638,7 +640,7 @@ private fun ProjectDialog(
                             style = MaterialTheme.typography.labelSmall,
                         )
                         if (controller.projects.sharedStorageSupported()) {
-                            DialogButton(tone = DialogTone.SECONDARY, onClick = { openAllFilesAccess(context) }) {
+                            DialogButton(tone = DialogTone.SECONDARY, icon = Icons.Outlined.FolderOpen, onClick = { openAllFilesAccess(context) }) {
                                 Text(stringResource(R.string.ui_allow_all_files_access))
                             }
                         }

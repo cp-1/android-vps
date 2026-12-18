@@ -627,4 +627,7 @@
     <string name="db_filter_no_matches">No names match this filter.</string>
     <string name="db_show_password">Show password</string>
     <string name="db_hide_password">Hide password</string>
+    <string name="terminal_toolbar_keyboard">Keyboard</string>
+    <string name="terminal_toolbar_options">Options</string>
+    <string name="ui_show_logs">Show logs</string>
 </resources>

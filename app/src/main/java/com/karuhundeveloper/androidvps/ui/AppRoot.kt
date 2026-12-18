@@ -43,7 +43,6 @@ import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -396,12 +395,12 @@ private fun PageScaffold(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) {
+                        BorderedIconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = stringResource(backLabel), tint = TextPrimary)
                         }
                     } else if (onMenu != null) {
-                        IconButton(onClick = onMenu) {
+                        BorderedIconButton(onClick = onMenu) {
                             Icon(Icons.Outlined.Menu, contentDescription = stringResource(R.string.ui_open_sidebar), tint = TextPrimary)
                         }
                     }
@@ -413,7 +412,7 @@ private fun PageScaffold(
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                     )
-                    IconButton(onClick = onGuide) {
+                    BorderedIconButton(onClick = onGuide) {
                         Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.page_guide_title, stringResource(page.label)), tint = Accent)
                     }
                 }

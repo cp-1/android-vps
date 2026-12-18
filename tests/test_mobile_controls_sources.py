@@ -74,7 +74,7 @@ class MobileControlSources(unittest.TestCase):
         ports = read("screens/ServicePortsDialog.kt")
         self.assertIn("PortEditButton(", ports)
         self.assertIn("onClick = { editingKey = service.name }", ports)
-        self.assertIn("OutlinedButton(", ports)
+        self.assertIn("BorderedButton(", ports)
         self.assertIn("modifier.heightIn(min = 48.dp)", ports)
         self.assertIn("onSave = { controller.changePort(editing, it) }", ports)
         self.assertIn("candidate in 1024..65535", ports)

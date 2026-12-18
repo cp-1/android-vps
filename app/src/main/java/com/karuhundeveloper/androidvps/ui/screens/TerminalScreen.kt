@@ -1,15 +1,13 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
-import com.karuhundeveloper.androidvps.ui.DialogButton
-import com.karuhundeveloper.androidvps.ui.DialogTone
-import com.karuhundeveloper.androidvps.ui.PageSpacing
-import com.karuhundeveloper.androidvps.ui.AppDialog
 import android.content.ClipboardManager
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -17,26 +15,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -51,9 +51,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -61,6 +63,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -68,6 +72,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.Rootfs
 import com.karuhundeveloper.androidvps.core.ServerController
+import com.karuhundeveloper.androidvps.ui.AppDialog
+import com.karuhundeveloper.androidvps.ui.DialogButton
+import com.karuhundeveloper.androidvps.ui.DialogTone
+import com.karuhundeveloper.androidvps.ui.PageSpacing
 import com.karuhundeveloper.androidvps.ui.copyLogToClipboard
 import com.termux.terminal.KeyHandler
 import com.termux.terminal.TerminalColors
@@ -159,46 +167,78 @@ fun TerminalScreen(controller: ServerController) {
     }
 
     MaterialTheme(colorScheme = terminalColors) {
+        val shellShape = MaterialTheme.shapes.large
         Column(
-            Modifier.fillMaxSize().imePadding().background(palette.background)
-                .padding(horizontal = 6.dp),
+            Modifier.fillMaxSize().imePadding().padding(start = 6.dp, top = PageSpacing.Top, end = 6.dp)
+                .clip(shellShape)
+                .background(palette.background)
+                .border(BorderStroke(1.dp, palette.line), shellShape),
         ) {
+            val status = when {
+                !ready -> stringResource(R.string.ui_install_debian_from_home)
+                failed -> stringResource(R.string.terminal_start_failed)
+                running -> {
+                    val size = dimensions
+                    if (size == null) stringResource(R.string.ui_running)
+                    else stringResource(R.string.terminal_dimensions, size.first, size.second)
+                }
+                starting || session == null -> stringResource(R.string.ui_starting)
+                else -> stringResource(R.string.ui_stopped)
+            }
             Row(
-                Modifier.fillMaxWidth()
-                    .padding(start = PageSpacing.Gutter - 6.dp, end = PageSpacing.Gutter - 6.dp, top = PageSpacing.Top)
-                    .heightIn(min = PageSpacing.ToolbarHeight)
-                    .clip(MaterialTheme.shapes.large).background(palette.line.copy(alpha = 0.28f)),
+                modifier = Modifier.fillMaxWidth().background(palette.chrome)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f).padding(start = 6.dp)) {
-                    Text(stringResource(R.string.ui_debian_shell), color = palette.foreground,
-                        style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                    val status = when {
-                        !ready -> stringResource(R.string.ui_install_debian_from_home)
-                        failed -> stringResource(R.string.terminal_start_failed)
-                        running -> {
-                            val size = dimensions
-                            if (size == null) stringResource(R.string.ui_running)
-                            else stringResource(R.string.terminal_dimensions, size.first, size.second)
-                        }
-                        starting || session == null -> stringResource(R.string.ui_starting)
-                        else -> stringResource(R.string.ui_stopped)
-                    }
-                    Text(status, color = palette.muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                Text(
+                    stringResource(R.string.ui_debian_shell),
+                    modifier = Modifier.weight(1f),
+                    color = palette.foreground,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    status,
+                    modifier = Modifier.weight(1f),
+                    color = palette.muted,
+                    textAlign = TextAlign.End,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().background(palette.chrome)
+                    .padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val showStart = ready && !running && !starting && (failed || session != null)
+                if (showStart) {
+                    TerminalToolbarButton(
+                        label = stringResource(R.string.ui_start),
+                        icon = Icons.Outlined.PlayArrow,
+                        palette = palette,
+                        modifier = Modifier.weight(1f),
+                        onClick = ::restart,
+                    )
+                } else {
+                    TerminalToolbarButton(
+                        label = stringResource(R.string.terminal_toolbar_keyboard),
+                        icon = Icons.Outlined.Keyboard,
+                        palette = palette,
+                        modifier = Modifier.weight(1f),
+                        enabled = running,
+                        onClick = ::openKeyboard,
+                    )
                 }
-                if (ready && !running && !starting && (failed || session != null)) {
-                    IconButton(onClick = ::restart) {
-                        Icon(Icons.Outlined.PlayArrow, stringResource(R.string.ui_start), tint = palette.foreground)
-                    }
-                }
-                IconButton(onClick = ::openKeyboard, enabled = running) {
-                    Icon(Icons.Outlined.Keyboard, stringResource(R.string.terminal_show_keyboard),
-                        tint = if (running) palette.foreground else palette.muted)
-                }
-                Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Outlined.MoreVert, stringResource(R.string.ui_terminal_options), tint = palette.foreground)
-                    }
+                Box(Modifier.weight(1f)) {
+                    TerminalToolbarButton(
+                        label = stringResource(R.string.terminal_toolbar_options),
+                        icon = Icons.Outlined.MoreVert,
+                        palette = palette,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         TerminalTheme.entries.forEach { choice ->
                             DropdownMenuItem(
@@ -315,7 +355,7 @@ fun TerminalScreen(controller: ServerController) {
                     style = MaterialTheme.typography.labelSmall)
             }
             HorizontalDivider(color = palette.line)
-            Row(Modifier.fillMaxWidth().background(palette.line.copy(alpha = 0.22f)), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(palette.chrome), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                     TerminalKey("ESC", R.string.terminal_key_escape, palette, running) {
                         sendKey(KeyEvent.KEYCODE_ESCAPE)
@@ -369,15 +409,54 @@ fun TerminalScreen(controller: ServerController) {
     }
 }
 
+private val TerminalPalette.chrome: Color
+    get() = line.copy(alpha = 0.22f)
+
+@Composable
+private fun TerminalToolbarButton(
+    label: String,
+    icon: ImageVector,
+    palette: TerminalPalette,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 48.dp).onFocusChanged { focused = it.isFocused },
+        border = BorderStroke(
+            if (focused) 2.dp else 1.dp,
+            when {
+                focused -> palette.foreground
+                enabled -> palette.muted
+                else -> palette.muted.copy(alpha = 0.45f)
+            },
+        ),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = palette.foreground,
+            disabledContentColor = palette.muted,
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
 @Composable
 private fun TerminalKey(
     label: String, description: Int, palette: TerminalPalette, enabled: Boolean,
     selected: Boolean = false, onClick: () -> Unit,
 ) {
     val a11y = stringResource(description)
-    TextButton(
+    OutlinedButton(
         onClick = onClick, enabled = enabled,
         contentPadding = PaddingValues(horizontal = 2.dp),
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, if (enabled) palette.muted else palette.muted.copy(alpha = 0.45f)),
         modifier = Modifier.width(48.dp).heightIn(min = 48.dp)
             .semantics { contentDescription = a11y },
         colors = if (selected) androidx.compose.material3.ButtonDefaults.textButtonColors(

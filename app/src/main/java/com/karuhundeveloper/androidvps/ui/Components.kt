@@ -6,15 +6,19 @@ import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,28 +27,42 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -130,11 +148,14 @@ fun PrimaryButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Button(
+    BorderedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         shape = RoundedCornerShape(12.dp),
+        icon = icon ?: Icons.AutoMirrored.Outlined.ArrowForward,
+        useGrid = false,
+        autoStack = true,
         colors = ButtonDefaults.buttonColors(
             containerColor = Accent,
             contentColor = AccentInk,
@@ -142,11 +163,7 @@ fun PrimaryButton(
             disabledContentColor = TextSecondary,
         ),
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, textAlign = TextAlign.Center)
     }
 }
 
@@ -167,22 +184,151 @@ fun SectionHeader(
             color = TextPrimary,
         )
         if (action != null && onAction != null) {
-            TextButton(onClick = onAction) {
-                Text(action, style = MaterialTheme.typography.labelLarge, color = Accent)
+            ActionButton(action, onClick = onAction)
+        }
+    }
+}
+
+private val LocalActionCell = staticCompositionLocalOf<Dp?> { null }
+private val ActionGap = 8.dp
+private val MinimumCellWidth = 88.dp
+
+/** Three equal columns when possible, with deliberate two/one-column fallbacks. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ActionRow(content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (!constraints.hasBoundedWidth) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(ActionGap),
+                verticalArrangement = Arrangement.spacedBy(ActionGap)) { content() }
+        } else {
+            val minWidth = MinimumCellWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            // Choose in pixels so rounding cannot accidentally wrap the third button.
+            val density = LocalDensity.current
+            val gapPx = with(density) { ActionGap.roundToPx() }
+            val minPx = with(density) { minWidth.roundToPx() }
+            val columns = when {
+                constraints.maxWidth >= minPx * 3 + gapPx * 2 -> 3
+                constraints.maxWidth >= minPx * 2 + gapPx -> 2
+                else -> 1
+            }
+            val cell = with(density) {
+                ((constraints.maxWidth - gapPx * (columns - 1)) / columns).toDp()
+            }
+            CompositionLocalProvider(LocalActionCell provides cell) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    maxItemsInEachRow = columns,
+                    horizontalArrangement = Arrangement.spacedBy(ActionGap),
+                    verticalArrangement = Arrangement.spacedBy(ActionGap),
+                ) { content() }
             }
         }
     }
 }
 
-/** Keep actions visible on small screens and at large system font sizes. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ActionRow(content: @Composable () -> Unit) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) { content() }
+private fun actionBorder(enabled: Boolean, color: Color, focused: Boolean): BorderStroke =
+    BorderStroke(
+        if (focused) 2.dp else 1.dp,
+        when {
+            !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f)
+            focused -> MaterialTheme.colorScheme.onSurface
+            else -> color
+        },
+    )
+
+/** Keep the actual target full-size even when the artwork is compact. */
+@Composable
+internal fun BorderedIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    OutlinedIconButton(
+        onClick = onClick,
+        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        border = actionBorder(enabled, MaterialTheme.colorScheme.onSurfaceVariant, focused),
+        interactionSource = interactions,
+        content = content,
+    )
+}
+
+@Composable
+internal fun BorderedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = MaterialTheme.shapes.medium,
+    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+    icon: ImageVector? = null,
+    useGrid: Boolean = true,
+    autoStack: Boolean = false,
+    edge: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val cell = if (useGrid) LocalActionCell.current else null
+    // Shorter cells place the icon on top so a long translation gets the full width.
+    val stacked = icon != null && (cell != null || autoStack && LocalDensity.current.fontScale >= 1.5f)
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.then(if (cell != null) Modifier.width(cell) else Modifier)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        enabled = enabled,
+        shape = shape,
+        border = actionBorder(enabled, edge, focused),
+        interactionSource = interactions,
+        colors = colors,
+        contentPadding = PaddingValues(horizontal = if (cell != null) 6.dp else 10.dp, vertical = 6.dp),
+    ) {
+        val scope = this
+        ProvideTextStyle(MaterialTheme.typography.labelMedium.copy(textAlign = TextAlign.Center)) {
+            if (stacked && icon != null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                    scope.content()
+                }
+            } else {
+                if (icon != null) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                scope.content()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BorderedChoiceChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val cell = LocalActionCell.current
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        modifier = modifier.then(if (cell != null) Modifier.width(cell) else Modifier)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        enabled = enabled,
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = enabled, selected = selected,
+            borderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedBorderColor = Accent, selectedBorderWidth = 1.dp,
+        ),
+    )
 }
 
 @Composable
@@ -193,24 +339,15 @@ internal fun ActionButton(
     color: Color = Accent,
     onClick: () -> Unit,
 ) {
-    val label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(text)
-    }
+    val actionIcon = icon ?: if (color == Danger) Icons.Outlined.DeleteOutline
+        else Icons.AutoMirrored.Outlined.ArrowForward
     if (LocalDialogChrome.current) {
-        DialogButton(onClick = onClick, enabled = enabled,
-            tone = if (color == Danger) DialogTone.DESTRUCTIVE else DialogTone.SECONDARY, content = label)
+        DialogButton(onClick = onClick, enabled = enabled, icon = actionIcon,
+            tone = if (color == Danger) DialogTone.DESTRUCTIVE else DialogTone.SECONDARY) { Text(text) }
     } else {
-        TextButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-            colors = ButtonDefaults.textButtonColors(contentColor = color),
-            content = label,
-        )
+        BorderedButton(onClick = onClick, enabled = enabled, icon = actionIcon, autoStack = true,
+            edge = if (color == Danger) Danger else MaterialTheme.colorScheme.onSurfaceVariant,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = color)) { Text(text) }
     }
 }
 
@@ -222,20 +359,21 @@ private const val MAX_COPY_LOG_CHARS = 200_000
 fun CopyLogsButton(
     hasContent: Boolean,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     content: () -> String,
 ) {
     val context = LocalContext.current
     val onCopy = { copyLogToClipboard(context, content()) }
-    val label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(R.string.logs_copy), style = MaterialTheme.typography.labelMedium)
-    }
-    if (LocalDialogChrome.current) {
-        DialogButton(onClick = onCopy, modifier = modifier, enabled = hasContent,
-            tone = DialogTone.SECONDARY, content = label)
+    if (compact) {
+        BorderedIconButton(onClick = onCopy, modifier = modifier, enabled = hasContent) {
+            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.logs_copy),
+                modifier = Modifier.size(16.dp))
+        }
     } else {
-        TextButton(onClick = onCopy, modifier = modifier, enabled = hasContent, content = label)
+        BorderedButton(onClick = onCopy, modifier = modifier, enabled = hasContent,
+            icon = Icons.Outlined.ContentCopy, useGrid = false) {
+            Text(stringResource(R.string.logs_copy), style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 
@@ -265,12 +403,14 @@ fun LogText(
     lines: List<String>,
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
+    showCopy: Boolean = true,
 ) {
     val shown = if (lines.size > maxLines) lines.takeLast(maxLines) else lines
     Column(modifier.fillMaxWidth()) {
-        CopyLogsButton(
+        if (showCopy) CopyLogsButton(
             hasContent = lines.any { it.isNotBlank() },
             modifier = Modifier.align(Alignment.End),
+            compact = true,
         ) { lines.joinToString("\n") }
         Text(
             text = if (shown.isEmpty()) stringResource(R.string.ui_no_output_yet) else shown.joinToString("\n"),
@@ -287,12 +427,7 @@ fun LogText(
 
 @Composable
 fun KeyCap(text: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .border(1.dp, Line, RoundedCornerShape(8.dp)),
-    ) {
+    BorderedButton(onClick = onClick, useGrid = false, shape = RoundedCornerShape(8.dp)) {
         Text(text, style = MaterialTheme.typography.labelSmall, color = TextPrimary)
     }
 }

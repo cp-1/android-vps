@@ -1,5 +1,10 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Restore
+import com.karuhundeveloper.androidvps.ui.BorderedButton
+import com.karuhundeveloper.androidvps.ui.BorderedIconButton
 import com.karuhundeveloper.androidvps.ui.DialogButton
 import com.karuhundeveloper.androidvps.ui.DialogTone
 import android.content.ClipData
@@ -44,10 +49,8 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -225,7 +228,7 @@ internal fun DatabasesSection(
                     Panel(verticalSpace = PageSpacing.Gap) {
                         Text(event.text, color = if (event.isError) Danger else Success)
                         if (event.isError) {
-                            ActionButton(stringResource(R.string.ui_close)) {
+                            ActionButton(stringResource(R.string.ui_close), Icons.Outlined.Close) {
                                 controller.databases.dismissNotice(event.id)
                             }
                         }
@@ -340,8 +343,9 @@ internal fun DatabasesSection(
                                 Text(bytes(point.bytes), color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
                             }
                             if (exists) Text(stringResource(R.string.ui_database_already_exists), color = TextSecondary)
-                            OutlinedButton(
+                            BorderedButton(
                                 onClick = { restoreTarget = point },
+                                icon = Icons.Outlined.Restore,
                                 enabled = ready && !databases.busy && !exists,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             ) { Text(stringResource(R.string.ui_restore)) }
@@ -368,7 +372,7 @@ internal fun DatabasesSection(
                                     ActionButton(stringResource(R.string.ui_refresh), Icons.Outlined.Refresh, enabled = !loading) { refresh++ }
                                 }
                                 HorizontalDivider(color = Line)
-                                ActionButton(stringResource(R.string.ui_drop), enabled = exists && !databases.busy, color = Danger) {
+                                ActionButton(stringResource(R.string.ui_drop), Icons.Outlined.DeleteOutline, enabled = exists && !databases.busy, color = Danger) {
                                     dropTarget = database
                                 }
                             }
@@ -669,7 +673,7 @@ private fun DbField(
             visualTransformation = if (isPassword && !visible) PasswordVisualTransformation() else VisualTransformation.None,
             trailingIcon = if (isPassword) {
                 {
-                    IconButton(onClick = { visible = !visible }) {
+                    BorderedIconButton(onClick = { visible = !visible }) {
                         Icon(
                             if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                             contentDescription = stringResource(if (visible) R.string.db_hide_password else R.string.db_show_password),

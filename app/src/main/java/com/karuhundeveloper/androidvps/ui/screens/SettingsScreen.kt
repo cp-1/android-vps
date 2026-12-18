@@ -1,5 +1,11 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.BatterySaver
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.DeleteOutline
+import com.karuhundeveloper.androidvps.ui.BorderedButton
 import com.karuhundeveloper.androidvps.ui.DialogButton
 import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
@@ -38,6 +44,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatteryChargingFull
@@ -56,7 +63,6 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.VpnKey
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -69,7 +75,6 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -414,7 +419,8 @@ internal fun SettingsScreen(
                                 color = TextSecondary,
                             )
                             Spacer(Modifier.height(12.dp))
-                            Button(
+                            BorderedButton(
+                                icon = Icons.Outlined.BatterySaver,
                                 onClick = {
                                     runCatching {
                                         context.startActivity(
@@ -457,7 +463,7 @@ internal fun SettingsScreen(
                                     color = TextPrimary,
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                TextButton(onClick = { copy(context, PHANTOM_COMMAND) }) {
+                                BorderedButton(icon = Icons.Outlined.ContentCopy, onClick = { copy(context, PHANTOM_COMMAND) }) {
                                     Text(stringResource(R.string.ui_copy), color = Accent)
                                 }
                             }
@@ -476,8 +482,8 @@ internal fun SettingsScreen(
                                 }
                             }
                             Spacer(Modifier.height(14.dp))
-                            TextButton(
-                                onClick = {
+                            LogCardActions(modifier = Modifier.fillMaxWidth()) {
+                                LogOutlineAction(stringResource(R.string.ui_export_logs), Icons.Outlined.Share) {
                                     val intent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
                                         putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.ui_androidvps_diagnostics))
@@ -486,11 +492,9 @@ internal fun SettingsScreen(
                                     runCatching {
                                         context.startActivity(Intent.createChooser(intent, context.getString(R.string.ui_export_logs)))
                                     }
-                                },
-                            ) {
-                                Text(stringResource(R.string.ui_export_logs), color = Accent)
+                                }
+                                CopyLogsButton(hasContent = true) { controller.exportLogs() }
                             }
-                            CopyLogsButton(hasContent = true) { controller.exportLogs() }
                         }
                     }
                     SettingsPage.BACKUPS -> {
@@ -510,7 +514,7 @@ internal fun SettingsScreen(
                                 ActionButton(stringResource(R.string.ui_restore), Icons.Outlined.Restore, enabled = !backupBusy) {
                                     pickRestore.launch(arrayOf("application/gzip", "application/x-gzip", "*/*"))
                                 }
-                                ActionButton(stringResource(R.string.ui_back_up_projects_only), enabled = !backupBusy) {
+                                ActionButton(stringResource(R.string.ui_back_up_projects_only), Icons.Outlined.FolderOpen, enabled = !backupBusy) {
                                     createBackup(includeDatabases = false)
                                 }
                             }
@@ -641,7 +645,8 @@ internal fun SettingsScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
                                     )
-                                    TextButton(
+                                    BorderedButton(
+                                        icon = Icons.Outlined.Save,
                                         onClick = {
                                             portText.toIntOrNull()?.let { port ->
                                                 savingPort = true
@@ -699,7 +704,7 @@ internal fun SettingsScreen(
                                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                             color = Accent,
                                         )
-                                        TextButton(onClick = { copy(context, endpoint, context.getString(R.string.ui_mcp_endpoint)) }) {
+                                        BorderedButton(icon = Icons.Outlined.ContentCopy, onClick = { copy(context, endpoint, context.getString(R.string.ui_mcp_endpoint)) }) {
                                             Text(stringResource(R.string.ui_copy), color = TextSecondary)
                                         }
                                     }
@@ -738,7 +743,8 @@ internal fun SettingsScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
                                     )
-                                    TextButton(
+                                    BorderedButton(
+                                        icon = Icons.Outlined.Save,
                                         onClick = {
                                             mcpPortText.toIntOrNull()?.let { port ->
                                                 savingPort = true
@@ -790,7 +796,8 @@ internal fun SettingsScreen(
                                     ActionButton(stringResource(R.string.ui_copy_token), Icons.Outlined.ContentCopy) {
                                         copy(context, controller.mcpToken(), context.getString(R.string.ui_mcp_token))
                                     }
-                                    TextButton(
+                                    BorderedButton(
+                                        icon = Icons.Outlined.VpnKey,
                                         onClick = {
                                             val token = controller.regenerateMcpToken()
                                             copy(context, token, context.getString(R.string.ui_mcp_token))
@@ -961,8 +968,9 @@ internal fun SettingsScreen(
                                 )
                             }
                             Spacer(Modifier.height(12.dp))
-                            Button(
+                            BorderedButton(
                                 onClick = { checkForUpdates() },
+                                icon = Icons.Outlined.Refresh,
                                 enabled = updater.updatesEnabled && !checking && !downloading,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = MaterialTheme.shapes.medium,
@@ -972,8 +980,9 @@ internal fun SettingsScreen(
                             }
                             if (hasUpdate && latest != null) {
                                 Spacer(Modifier.height(8.dp))
-                                Button(
+                                BorderedButton(
                                     onClick = { downloadAndInstall(latest) },
+                                    icon = Icons.Outlined.Download,
                                     enabled = updater.updatesEnabled && !checking && !downloading &&
                                         !backupBusy && !databaseState.busy && !state.installing,
                                     modifier = Modifier.fillMaxWidth(),
@@ -1024,8 +1033,9 @@ internal fun SettingsScreen(
                                 color = TextSecondary,
                             )
                             Spacer(Modifier.height(12.dp))
-                            Button(
+                            BorderedButton(
                                 onClick = { confirmReset = true },
+                                icon = Icons.Outlined.DeleteOutline,
                                 enabled = state.phase is Rootfs.Phase.Ready && !state.installing && !backupBusy && projectImportBusy == null,
                                 shape = MaterialTheme.shapes.medium,
                                 colors = ButtonDefaults.buttonColors(
