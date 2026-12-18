@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.BorderedButton
 import com.karuhundeveloper.androidvps.ui.DialogButton
 import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
@@ -25,7 +26,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -105,7 +105,7 @@ internal fun servicePortEditHint(port: ServicePort): String = when (port) {
 
 @Composable
 internal fun PortEditButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    OutlinedButton(
+    BorderedButton(
         modifier = modifier.heightIn(min = 48.dp).widthIn(min = 48.dp),
         onClick = onClick,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),

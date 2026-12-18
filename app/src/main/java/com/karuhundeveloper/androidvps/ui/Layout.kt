@@ -1,5 +1,14 @@
 package com.karuhundeveloper.androidvps.ui
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -54,6 +63,11 @@ internal fun DialogButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tone: DialogTone = DialogTone.PRIMARY,
+    icon: ImageVector = when (tone) {
+        DialogTone.PRIMARY -> Icons.Outlined.Check
+        DialogTone.SECONDARY -> Icons.Outlined.Close
+        DialogTone.DESTRUCTIVE -> Icons.Outlined.DeleteOutline
+    },
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -86,6 +100,8 @@ internal fun DialogButton(
         ),
     ) {
         ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(textAlign = TextAlign.Center)) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
             content()
         }
     }

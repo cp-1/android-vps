@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.BorderedButton
+import com.karuhundeveloper.androidvps.ui.BorderedIconButton
 import com.karuhundeveloper.androidvps.ui.PageHeading
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.ScreenTitle
@@ -53,12 +55,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -327,7 +327,7 @@ private fun FolderToolbar(
                 if (parts.isEmpty()) {
                     BreadcrumbLabel(rootName, isRoot = true)
                 } else {
-                    TextButton(
+                    BorderedButton(
                         onClick = { onNavigate("/") },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) { BreadcrumbLabel(rootName, isRoot = true, active = false) }
@@ -338,7 +338,7 @@ private fun FolderToolbar(
                 if (i == parts.lastIndex) {
                     BreadcrumbLabel(part.visibleName())
                 } else {
-                    TextButton(
+                    BorderedButton(
                         onClick = { onNavigate(parts.take(i + 1).debianPath()) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) { BreadcrumbLabel(part.visibleName(), active = false) }
@@ -413,7 +413,7 @@ private fun BreadcrumbLabel(label: String, isRoot: Boolean = false, active: Bool
 
 @Composable
 private fun ToolIcon(icon: ImageVector, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
+    BorderedIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(icon, stringResource(label), tint = if (enabled) Accent else TextSecondary)
     }
 }

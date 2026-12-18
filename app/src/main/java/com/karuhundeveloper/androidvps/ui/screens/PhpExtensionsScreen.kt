@@ -1,5 +1,9 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.List
+import com.karuhundeveloper.androidvps.ui.BorderedChoiceChip
 import com.karuhundeveloper.androidvps.ui.DialogButton
 import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
@@ -15,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -88,7 +91,7 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
                         Text(stringResource(R.string.ui_php_version), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                         ServiceActionRow {
                             versions.forEach { value ->
-                                FilterChip(
+                                BorderedChoiceChip(
                                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                                     selected = value == version,
                                     onClick = { selection = value },
@@ -119,6 +122,7 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
                         Panel {
                             ActionButton(
                                 stringResource(if (showModules) R.string.ui_hide_loaded_modules else R.string.ui_show_all_loaded_modules),
+                                Icons.Outlined.List,
                             ) { showModules = !showModules }
                             if (showModules) {
                                 Text("CLI: ${current.cli.sorted().joinToString()}", style = MaterialTheme.typography.bodySmall)
@@ -134,10 +138,15 @@ internal fun PhpExtensionsScreen(controller: ServerController) {
                 if (log.isNotEmpty() && (activeTask?.startsWith("php-extensions:") == true || current != null)) {
                     item {
                         Panel {
-                            ActionButton(
-                                stringResource(if (showLog) R.string.ui_hide_runtime_log else R.string.ui_show_runtime_log),
-                            ) { showLog = !showLog }
-                            if (showLog) LogText(log, maxLines = 24)
+                            LogCardHeader(
+                                title = stringResource(R.string.ui_logs),
+                                lines = log,
+                                toggleLabel = stringResource(if (showLog) R.string.ui_hide_runtime_log else R.string.ui_show_runtime_log),
+                                expanded = showLog,
+                                showCopy = showLog,
+                                onToggle = { showLog = !showLog },
+                            )
+                            if (showLog) LogText(log, maxLines = 24, showCopy = false)
                         }
                     }
                 }
@@ -195,13 +204,13 @@ private fun PhpExtensionCard(
             ServiceActionRow {
                 for ((sapi, loaded) in configuredSapis) {
                     val action = if (loaded) PhpExtensionAction.DISABLE else PhpExtensionAction.ENABLE
-                    ActionButton("${action.localizedLabel()} ${sapi.label}", enabled = !busy) {
+                    ActionButton("${action.localizedLabel()} ${sapi.label}", Icons.Outlined.Settings, enabled = !busy) {
                         onChange(ExtensionChange(inventory.version, name, action, sapi))
                     }
                 }
             }
         } else if (configuredSapis.none { (_, loaded) -> loaded }) {
-            ActionButton(stringResource(R.string.ui_install_package), enabled = !busy) {
+            ActionButton(stringResource(R.string.ui_install_package), Icons.Outlined.Download, enabled = !busy) {
                 onChange(ExtensionChange(inventory.version, name, PhpExtensionAction.INSTALL))
             }
         } else {

@@ -4,14 +4,14 @@ AndroidVPS is a native Android control panel for a Debian environment, not a mar
 
 ## Layout contract
 
-- Content starts 24 dp below the toolbar, with 20 dp side gutters and 24 dp bottom room on scrollable pages. Primary sections use a 12 dp gap; shared panels use 16 dp padding. The terminal aligns its toolbar but keeps its text viewport and key strip compact.
+- Content starts 24 dp below the toolbar, with 20 dp side gutters and 24 dp bottom room on scrollable pages. Primary sections use a 12 dp gap; shared panels use 16 dp padding. The terminal is a single full-width shell surface with a compact two-row toolbar, weighted viewport, and its separate key strip.
 - Processes, Runtimes, Databases, Schedules, Manage ports and PHP Extensions use the same heading component and page insets, including when no services/packages are installed. The toolbar still provides a back button and help. Settings uses the same margins for the index and every subpage.
 - Main cards use the shared Panel frame. Confirmation dialogs, form dialogs, page help and log dialogs use the same Material frame with a scrollable body and separate action area, with high-contrast button borders, a visible keyboard focus edge and wrapping labels. File list entries, breadcrumb chips, and terminal key caps intentionally stay compact.
 
 ## Style and interaction
 
 - Use a slate/blue utility palette with separate light, dark and AMOLED tokens, selected in Settings or controlled by the system. Main text, secondary text, primary action and status text are tested against all base surfaces. Status always includes a word, not only a color. The terminal retains its separate system/light/dark preference and ANSI palette.
-- Give one action prominence per task. Use native outlined icons with labels or localized accessibility descriptions. Keep action groups wrapping and use a minimum 48 dp target for compact controls.
+- Give one action prominence per task. Use native outlined icons with labels or localized accessibility descriptions. Use visible borders for action buttons, including toolbar buttons and dialog actions. Related actions form an equal-width 3-column grid when there is room, and fall back to 2 or 1 column for narrow width or larger type. Cell labels wrap below their icons. Compact navigation and keyboard keys may use labeled icons or key text to keep their meaning clear. Log card actions are outlined and aligned to the upper end, moving below the title when needed. Keep at least a 48 dp tap target.
 - Breadcrumbs are for the deep File Manager folder path only. Top-level pages and flat detail pages use their normal headings; nested Settings, Services and MariaDB pages use the shared toolbar back action. Table samples show the parent database name under the title.
 - Keep four bottom destinations on phones and the sidebar for all seven pages. Preserve existing Settings and Services subpage back behavior. Wide content is bounded to 1080 dp, except Terminal. Do not require a horizontal gesture to find ordinary actions.
 - Keep sensitive operations, port validation, token handling, data deletion confirmations, and the read-only File Manager boundary unchanged.
@@ -21,7 +21,7 @@ AndroidVPS is a native Android control panel for a Debian environment, not a mar
 | Home | Show server status and start/stop together before system metrics. Test readiness and quick links to Services and Files. |
 | Services | Arrange the index in width-adaptive tiles, with a full-width Manage ports action. Open Processes, Runtimes/PHP, Databases, and Schedules. Open and cancel a port editor on a test instance. |
 | Projects | Present New as the single obvious creation action once Debian is ready. Separate project status, files and operations, and avoid repeating the same heading in the toolbar and cards. Confirm the form is available only when usable and a status or log view still works. |
-| Terminal | Quiet toolbar and distinct key strip, native viewport fills available space. Verify keyboard toggling, Nano, and preservation of terminal-specific theme choices. |
+| Terminal | Two toolbar rows inside the same shell surface as the native viewport and distinct key strip. Verify keyboard toggling, Nano, and preservation of terminal-specific theme choices. |
 | Tunnel | Put connector status and start/stop in the prominent panel. Confirm API permissions and route details can still be expanded without changing configuration. |
 | Files | Maintain list/grid styling, use a labeled filter, and restore a scrolled folder only once its entries are loaded. Project-scoped folders use the toolbar Back action for a nested folder or preview, and return to the project detail at the project root. Test preview→Back and child folder→Back independently. |
 | Settings | Keep grouped pages, with two columns when content width permits; confirm both Back controls preserve the original scroll. |

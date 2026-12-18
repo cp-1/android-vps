@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.material.icons.outlined.DeleteOutline
+import com.karuhundeveloper.androidvps.ui.BorderedChoiceChip
 import com.karuhundeveloper.androidvps.ui.DialogButton
 import com.karuhundeveloper.androidvps.ui.DialogTone
 import com.karuhundeveloper.androidvps.ui.PageSpacing
@@ -23,7 +25,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -153,7 +154,8 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
                     Spacer(Modifier.height(10.dp))
                     Divider()
                     Spacer(Modifier.height(10.dp))
-                    LogText(logLines, maxLines = 60)
+                    LogCardHeader(stringResource(R.string.ui_logs), logLines)
+                    LogText(logLines, maxLines = 60, showCopy = false)
                 }
             },
             confirmButton = {
@@ -231,7 +233,7 @@ private fun ScheduleJobCard(
                 onClick = onRun,
             )
             ActionButton(stringResource(R.string.ui_log), Icons.Outlined.Description, color = TextSecondary, onClick = onLog)
-            ActionButton(stringResource(R.string.ui_delete), enabled = busy == null, color = Danger, onClick = onDelete)
+            ActionButton(stringResource(R.string.ui_delete), Icons.Outlined.DeleteOutline, enabled = busy == null, color = Danger, onClick = onDelete)
         }
     }
 }
@@ -286,7 +288,7 @@ private fun JobDialog(controller: ServerController, onDismiss: () -> Unit) {
 
                 ServiceActionRow {
                     presets.forEach { (expression, label) ->
-                        FilterChip(
+                        BorderedChoiceChip(
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                             selected = schedule == expression,
                             onClick = { schedule = expression; error = null },

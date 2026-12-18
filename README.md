@@ -4,6 +4,10 @@ A Debian server that lives inside an Android app. No root, no Termux, no aaPanel
 
 [Quick start](#first-run) · [Panduan tiap halaman](docs/pages/README.md) · [Backups and restore](#backups-and-restore) · [Build and verify](#build-and-verify) · [Fork change log](log.md)
 
+## Mobile controls
+
+Common action buttons use visible borders and icon labels. Related actions use up to three equal-width columns, with fewer columns on narrow displays and at larger font sizes. Log cards put Copy and other log actions at the upper right. The Debian shell header, two-row toolbar, native terminal and shortcut strip are one continuous panel.
+
 ## Fork status
 
 This development branch of [`cp-1/android-vps`](https://github.com/cp-1/android-vps)

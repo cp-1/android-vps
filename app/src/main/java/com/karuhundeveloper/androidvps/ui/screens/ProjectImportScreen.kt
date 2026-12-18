@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.BorderedChoiceChip
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.UploadFile
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -147,7 +147,7 @@ internal fun ProjectImportScreen(
             Text(stringResource(R.string.ui_runtime), style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProjectRuntime.entries.forEach { option ->
-                    FilterChip(
+                    BorderedChoiceChip(
                         selected = runtime == option, onClick = { runtimeKey = option.name },
                         enabled = busy == null, label = { Text(option.localizedLabel()) },
                     )
@@ -157,7 +157,7 @@ internal fun ProjectImportScreen(
                 if (versions.isEmpty()) Text(stringResource(R.string.project_import_missing_runtime), color = Danger)
                 else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     versions.forEach { installed ->
-                        FilterChip(
+                        BorderedChoiceChip(
                             selected = version == installed, onClick = { versionChoice = installed },
                             enabled = busy == null, label = { Text(installed) },
                         )

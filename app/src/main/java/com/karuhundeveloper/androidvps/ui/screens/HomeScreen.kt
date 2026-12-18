@@ -143,9 +143,9 @@ fun HomeScreen(
 
         TunnelCard(state, onTunnel)
 
-        SectionHeader(stringResource(R.string.ui_activity))
         Panel {
-            LogText(state.activity, maxLines = 8)
+            LogCardHeader(stringResource(R.string.ui_activity), state.activity)
+            LogText(state.activity, maxLines = 8, showCopy = false)
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -286,7 +286,8 @@ private fun StackCard(state: ServerState, controller: ServerController) {
         }
         if (state.installLog.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
-            LogText(state.installLog, maxLines = 10)
+            LogCardHeader(stringResource(R.string.ui_logs), state.installLog)
+            LogText(state.installLog, maxLines = 10, showCopy = false)
         }
     }
 }

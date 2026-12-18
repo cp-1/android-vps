@@ -1,5 +1,12 @@
 # AndroidVPS fork change log
 
+## 2026-12-18 · Bordered controls, log cards and Terminal toolbar
+
+- Standardized labeled actions and visible button borders on the Dashboard, Services, Projects, Files, Tunnel, Database and Settings, including modal actions. Related actions use adaptive three-, two-, or one-column layout; the accessibility target remains at least 48 dp.
+- Moved compact log actions to the card header with localized labels and accessible names. Copy retains the existing buffered content.
+- Grouped Shell Debian, two toolbar rows, terminal viewport and key strip inside one surface. The native PTY, keyboard controls and separate terminal theme stay unchanged.
+- Source and compile checks only; no APK, package ID, signing, or device changes.
+
 ## AndroidVPS 0.8.5 update build (2026-12-13 UTC)
 
 - Set versionCode 16 for in-place updates from the permanently signed 0.8.4 APK, keeping the application ID and signing configuration unchanged.
