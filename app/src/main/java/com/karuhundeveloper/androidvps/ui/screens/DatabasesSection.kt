@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Restore
@@ -226,7 +228,8 @@ internal fun DatabasesSection(
             notice?.let { event ->
                 item(key = "operation-notice") {
                     Panel(verticalSpace = PageSpacing.Gap) {
-                        Text(event.text, color = if (event.isError) Danger else Success)
+                        Text(event.text, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.bodyMedium, color = if (event.isError) Danger else Success)
                         if (event.isError) {
                             ActionButton(stringResource(R.string.ui_close), Icons.Outlined.Close) {
                                 controller.databases.dismissNotice(event.id)
@@ -554,8 +557,9 @@ private fun DatabaseSampleCard(index: Int, headings: List<String>, row: List<Str
             Column(verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap)) {
                 headings.forEachIndexed { column, title ->
                     val value = row.getOrNull(column)
+                    if (column > 0) HorizontalDivider(color = Line.copy(alpha = 0.45f))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(title, style = MaterialTheme.typography.labelLarge, color = TextSecondary)
+                        Text(title, style = MaterialTheme.typography.labelLarge, color = TextPrimary)
                         Text(sampleCell(value), style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                             color = if (value == null) TextSecondary else TextPrimary)
                     }

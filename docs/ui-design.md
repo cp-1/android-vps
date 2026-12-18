@@ -8,6 +8,8 @@ AndroidVPS is a native Android control panel for a Debian environment, not a mar
 - Processes, Runtimes, Databases, Schedules, Manage ports and PHP Extensions use the same heading component and page insets, including when no services/packages are installed. The toolbar still provides a back button and help. Settings uses the same margins for the index and every subpage.
 - Main cards use the shared Panel frame. Confirmation dialogs, form dialogs, page help and log dialogs use the same Material frame with a scrollable body and separate action area, with high-contrast button borders, a visible keyboard focus edge and wrapping labels. File list entries, breadcrumb chips, and terminal key caps intentionally stay compact.
 
+Avoid sharing width between a long description and a button on compact panes. Use the shared text-first adaptive pair for those rows and split metric tiles based on the actual card width and system font size. Settings and Tunnel forms leave room for the keyboard; inline port validation stays with its field. File preview metadata and contents use one vertical scroll, not competing scroll panes.
+
 ## Style and interaction
 
 - Use a slate/blue utility palette with separate light, dark and AMOLED tokens, selected in Settings or controlled by the system. Main text, secondary text, primary action and status text are tested against all base surfaces. Status always includes a word, not only a color. The terminal retains its separate system/light/dark preference and ANSI palette.
@@ -28,4 +30,13 @@ AndroidVPS is a native Android control panel for a Debian environment, not a mar
 | MariaDB | Use the native database list → database details → table sample hierarchy. Prefer row cards at narrow widths or large font sizes, with a separate option to show the table grid. Create and Recovery are full-page destinations; delete and restore still require confirmation. |
 | Dialogs | Keep raised theme surfaces, accessible actions and enough width for an actual field label. |
 
-Device acceptance: Follow system, Light, Dark and AMOLED (switch in-app, rotate and reopen to verify persistence), English and Bahasa Indonesia, 320/360 dp phones, landscape/tablet, 1.0× and 1.5× font, keyboard visible, and TalkBack. Use disposable projects and avoid real changes during the visual smoke test. Source and contrast tests do not replace these checks.
+Device acceptance: Follow system, Light, Dark and AMOLED (switch in-app, rotate and reopen to verify persistence), English and Bahasa Indonesia, 320/360 dp phones, landscape/tablet, 1.0×, 1.5× and 2.0× font, keyboard visible, and TalkBack. Use disposable projects and avoid real changes during the visual smoke test. Source and contrast tests do not replace these checks.
+
+
+Audit scenarios by surface:
+- Dashboard: stop/start state, setup progress, long memory/storage figures and network totals.
+- Services and database: empty/loading/failed states, long job labels, port validation with keyboard, and selected record cards.
+- Projects and Tunnel: long names/paths, wrapping import choices, alternate HTTP codes, and narrow route/permission cards.
+- Files: long names, empty/loading/read-only preview, then Back to the same folder and scroll position.
+- Settings and dialogs: switch sections at enlarged type, edit and cancel port forms with the keyboard open, and keep both footer actions available.
+- Terminal: two toolbar rows, landscape and the keyboard, swipe across the separate shortcuts at enlarged type, and verify the native text area remains usable.

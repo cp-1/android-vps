@@ -82,6 +82,6 @@ class UiDesignSources(unittest.TestCase):
         services = (UI / "screens/ServicesScreen.kt").read_text()
         settings = (UI / "screens/SettingsScreen.kt").read_text()
         files = (UI / "screens/FilesScreen.kt").read_text()
-        self.assertIn("GridCells.Adaptive(280.dp)", services)
+        self.assertIn("GridCells.Adaptive(280.dp * LocalDensity.current.fontScale", services)
         self.assertIn("maxWidth >= 680.dp", settings)
         self.assertIn("if (listing != null) folders.SaveableStateProvider(path)", files)

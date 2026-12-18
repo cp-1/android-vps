@@ -189,6 +189,38 @@ fun SectionHeader(
     }
 }
 
+/**
+ * A text-first pair: on compact panes or with large type the second item gets
+ * its own line instead of squeezing a description or a control.
+ */
+@Composable
+internal fun AdaptivePair(
+    modifier: Modifier = Modifier,
+    inlineAt: Dp = 300.dp,
+    balanced: Boolean = false,
+    primary: @Composable () -> Unit,
+    secondary: @Composable () -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val scaledBreakpoint = inlineAt * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        if (maxWidth >= scaledBreakpoint) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = if (balanced) Alignment.Top else Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) { primary() }
+                if (balanced) Box(Modifier.weight(1f)) { secondary() } else secondary()
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.fillMaxWidth()) { primary() }
+                Box(Modifier.fillMaxWidth()) { secondary() }
+            }
+        }
+    }
+}
+
 private val LocalActionCell = staticCompositionLocalOf<Dp?> { null }
 private val ActionGap = 8.dp
 private val MinimumCellWidth = 88.dp

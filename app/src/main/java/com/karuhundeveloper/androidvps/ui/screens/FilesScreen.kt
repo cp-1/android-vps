@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.foundation.border
 import com.karuhundeveloper.androidvps.ui.BorderedButton
 import com.karuhundeveloper.androidvps.ui.BorderedIconButton
 import com.karuhundeveloper.androidvps.ui.PageHeading
@@ -229,8 +230,9 @@ internal fun FilesScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val grid = layout ?: (maxWidth >= 600.dp)
-        val minimumTile = 138.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)
+        val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
+        val minimumTile = 138.dp * fontScale
+        val grid = layout ?: (maxWidth >= 600.dp * fontScale)
         Column(
             Modifier.fillMaxSize().imePadding().padding(PageSpacing.Content),
             verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
@@ -316,7 +318,8 @@ private fun FolderToolbar(
     var menu by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     LaunchedEffect(parts) { list.scrollToItem(parts.size) }
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(SurfaceRaised)) {
+    val shape = MaterialTheme.shapes.large
+    Column(Modifier.fillMaxWidth().clip(shape).background(SurfaceRaised).border(1.dp, Line, shape)) {
         LazyRow(
             state = list,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -442,7 +445,7 @@ private fun FileEntryTile(entry: DebianFiles.Entry, grid: Boolean, onOpen: () ->
     val tint = if (entry.kind == DebianFiles.Kind.DIRECTORY) Accent else TextSecondary
     if (grid) {
         Column(
-            clickable.background(SurfaceRaised).heightIn(min = 98.dp).padding(12.dp),
+            clickable.background(SurfaceRaised).border(1.dp, Line, shape).heightIn(min = 98.dp).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(icon, null, Modifier.size(26.dp), tint = tint)
@@ -451,7 +454,8 @@ private fun FileEntryTile(entry: DebianFiles.Entry, grid: Boolean, onOpen: () ->
         }
     } else {
         Row(
-            clickable.background(Surface).heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            clickable.background(Surface).border(1.dp, Line.copy(alpha = 0.55f), shape)
+                .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -497,7 +501,7 @@ private fun FilePreview(
     var result by remember(name, parts) { mutableStateOf<FileResult<String>?>(null) }
     LaunchedEffect(name, parts) { result = fileResult { browser.readText(parts, name) } }
     Column(
-        Modifier.fillMaxSize().padding(PageSpacing.Content),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PageSpacing.Content),
         verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
         Panel(verticalSpace = 4.dp) {
@@ -515,9 +519,10 @@ private fun FilePreview(
             failure != null -> FileNotice(Icons.Outlined.Description, failure)
             content == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
             content.isEmpty() -> FileNotice(Icons.Outlined.Description, R.string.files_text_empty)
-            else -> Panel(Modifier.weight(1f)) {
-                Box(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                    SelectionContainer { Text(content, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) }
+            else -> Panel {
+                SelectionContainer {
+                    Text(content, Modifier.fillMaxWidth(), fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

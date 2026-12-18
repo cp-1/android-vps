@@ -145,7 +145,10 @@ internal fun ProjectImportScreen(
 
         Panel(verticalSpace = PageSpacing.Gap) {
             Text(stringResource(R.string.ui_runtime), style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 ProjectRuntime.entries.forEach { option ->
                     BorderedChoiceChip(
                         selected = runtime == option, onClick = { runtimeKey = option.name },
@@ -155,7 +158,10 @@ internal fun ProjectImportScreen(
             }
             if (needsVersion) {
                 if (versions.isEmpty()) Text(stringResource(R.string.project_import_missing_runtime), color = Danger)
-                else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                else FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     versions.forEach { installed ->
                         BorderedChoiceChip(
                             selected = version == installed, onClick = { versionChoice = installed },

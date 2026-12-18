@@ -1,5 +1,13 @@
 # AndroidVPS fork change log
 
+## 2026-12-18 · Full UI layout audit
+
+- Dashboard status and metrics give labels room to wrap. Service action cards, port editors, and job metadata have clearer grouping; database record labels are separated and operation notices use a polite accessibility announcement.
+- Navigation accounts for horizontal safe insets and large system type. Review Settings and Tunnel with the keyboard open; port errors appear next to their own input.
+- Project paths stay selectable, import selectors get consistent wrap spacing, and the local HTTP badge distinguishes web errors from successful responses. File Manager previews use one vertical scroll and folder controls and tiles have visible boundaries.
+- Retain 24 dp top spacing, responsive action grids, log copy placement and the two-row Terminal toolbar. Key labels retain room at enlarged font size. Reviewed dialog framing without changing actions or confirmations.
+- Host and compile-only verification; no APK or device validation.
+
 ## 2026-12-18 · Bordered controls, log cards and Terminal toolbar
 
 - Standardized labeled actions and visible button borders on the Dashboard, Services, Projects, Files, Tunnel, Database and Settings, including modal actions. Related actions use adaptive three-, two-, or one-column layout; the accessibility target remains at least 48 dp.
