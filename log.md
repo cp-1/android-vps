@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## AndroidVPS 0.8.6 signed build (2026-12-18 UTC)
+
+- Package the latest full layout audit and two-row terminal toolbar as versionCode 17. Keep the application ID and permanent certificate unchanged.
+- Verify the packaged APK bytes and test clean installation and in-place upgrade from the original 0.8.5 artifact in a disposable Android 16 emulator. No public release or phone data changes.
+
 ## 2026-12-18 · Full UI layout audit
 
 - Dashboard status and metrics give labels room to wrap. Service action cards, port editors, and job metadata have clearer grouping; database record labels are separated and operation notices use a polite accessibility announcement.
