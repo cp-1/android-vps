@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.outlined.DeleteOutline
 import com.karuhundeveloper.androidvps.ui.DialogButton
 import com.karuhundeveloper.androidvps.ui.DialogTone
@@ -370,13 +371,17 @@ private fun ProjectOverview(
             health?.let { probe ->
                 Text(
                     when (probe.up) {
-                        true -> stringResource(R.string.ui_healthy_http_1_s_2, probe.code.toString(), probe.latencyMs.toString())
+                        true -> stringResource(R.string.project_local_http_response, probe.code.toString(), probe.latencyMs.toString())
                         false -> stringResource(R.string.ui_no_response_on_port_1, project.port.toString())
                         null -> stringResource(R.string.ui_checking)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = when (probe.up) {
-                        true -> Success
+                        true -> when (probe.code ?: 0) {
+                            in 200..299 -> Success
+                            in 400..599 -> Danger
+                            else -> TextSecondary
+                        }
                         false -> Danger
                         null -> TextSecondary
                     },
@@ -390,13 +395,10 @@ private fun ProjectOverview(
 private fun ProjectDetailValue(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = TextPrimary)
-        Text(
-            value,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            color = TextSecondary,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
+        SelectionContainer {
+            Text(value, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                color = TextSecondary)
+        }
     }
 }
 
@@ -407,13 +409,11 @@ private fun ProjectFilesCard(project: Project, diskBytes: Long?, controller: Ser
         ProjectDetailValue(stringResource(R.string.files_path_label), project.path)
         Text(project.storage.localizedLabel(), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         if (project.storage == ProjectStorage.SHARED) {
-            Text(
-                controller.projects.hostPath(project),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                color = TextSecondary,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
+            SelectionContainer {
+                Text(controller.projects.hostPath(project),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    color = TextSecondary)
+            }
         }
         if (diskBytes != null) {
             Text(stringResource(R.string.ui_1_s_on_disk, bytes(diskBytes)),

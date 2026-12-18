@@ -442,7 +442,7 @@ private fun TerminalToolbarButton(
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
     }
 }
 
@@ -452,12 +452,13 @@ private fun TerminalKey(
     selected: Boolean = false, onClick: () -> Unit,
 ) {
     val a11y = stringResource(description)
+    val keyWidth = 48.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)
     OutlinedButton(
         onClick = onClick, enabled = enabled,
         contentPadding = PaddingValues(horizontal = 2.dp),
         shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, if (enabled) palette.muted else palette.muted.copy(alpha = 0.45f)),
-        modifier = Modifier.width(48.dp).heightIn(min = 48.dp)
+        modifier = Modifier.width(keyWidth).heightIn(min = 48.dp)
             .semantics { contentDescription = a11y },
         colors = if (selected) androidx.compose.material3.ButtonDefaults.textButtonColors(
             containerColor = palette.foreground, contentColor = palette.background,

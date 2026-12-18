@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import com.karuhundeveloper.androidvps.ui.ActionRow
@@ -123,7 +124,7 @@ internal fun ServicePageHeading(page: ServicesPage) = PageHeading(page.title, pa
 @Composable
 private fun ServicesIndex(onOpen: (ServicesPage) -> Unit) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(280.dp),
+        columns = GridCells.Adaptive(280.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PageSpacing.Content,
@@ -184,7 +185,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
             item { Panel { EmptyHint(stringResource(R.string.ui_no_services_installed_install_the)) } }
         }
         items(state.services, key = { it.id }) { service ->
-            Panel {
+            Panel(verticalSpace = 6.dp) {
                 // Give both the service details and status the full card width.
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(service.label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
@@ -201,7 +202,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                     )
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(4.dp))
                 val running = service.status == SvcStatus.RUNNING || service.status == SvcStatus.STARTING
                 val managedPort = when (service.id) {
                     "nginx", "caddy" -> ServicePort.WEB
@@ -226,7 +227,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Divider()
                 LogCardHeader(
                     title = stringResource(R.string.ui_logs),
                     lines = service.logs,

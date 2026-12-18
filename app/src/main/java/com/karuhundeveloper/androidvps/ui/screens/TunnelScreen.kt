@@ -1,5 +1,7 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import androidx.compose.foundation.layout.imePadding
+import com.karuhundeveloper.androidvps.ui.AdaptivePair
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.LinkOff
@@ -129,7 +131,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .imePadding().verticalScroll(rememberScrollState())
             .padding(PageSpacing.Content),
         verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
@@ -139,20 +141,12 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
         )
 
         Panel(featured = true) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.ui_connector),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
-                )
-                Spacer(Modifier.width(8.dp))
-                StatusPill(service?.status ?: SvcStatus.STOPPED)
-            }
+            AdaptivePair(
+                primary = {
+                    Text(stringResource(R.string.ui_connector), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                },
+                secondary = { StatusPill(service?.status ?: SvcStatus.STOPPED) },
+            )
             Spacer(Modifier.height(6.dp))
             Text(
                 when {
@@ -593,7 +587,7 @@ private fun RouteRow(
     onTest: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(route.hostname, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
         Text(
             "→ 127.0.0.1:${route.port}" + (project?.let { " · ${it.name}" } ?: ""),
@@ -611,8 +605,7 @@ private fun RouteRow(
                 color = if (it.contains("HTTP 2") || it.contains("HTTP 3")) TextSecondary else Danger,
             )
         }
-        Spacer(Modifier.height(6.dp))
-        androidx.compose.material3.HorizontalDivider(color = Line.copy(alpha = 0.6f))
+        androidx.compose.material3.HorizontalDivider(color = Line)
     }
 }
 
@@ -686,17 +679,17 @@ private fun AddRouteDialog(
 
 @Composable
 private fun PermissionRow(category: String, group: String, level: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 4.dp),
-        ) {
-            Text(group, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
-            Text(category, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-        }
-        Text(level, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-    }
+    AdaptivePair(
+        modifier = Modifier.padding(vertical = 3.dp),
+        inlineAt = 240.dp,
+        primary = {
+            Column {
+                Text(group, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                Text(category, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
+        },
+        secondary = { Text(level, style = MaterialTheme.typography.labelMedium, color = TextSecondary) },
+    )
 }
 
 @Composable

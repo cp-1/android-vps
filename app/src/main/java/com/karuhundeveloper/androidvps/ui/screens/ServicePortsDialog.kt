@@ -66,10 +66,9 @@ internal fun ServicePortsScreen(state: ServerState, controller: ServerController
             ServicePageHeading(ServicesPage.PORTS)
         }
         items(ServicePort.entries, key = { it.name }) { service ->
-            Panel {
+            Panel(verticalSpace = 6.dp) {
                 Text(service.title, style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.ui_port_1_s, state.ports.getValue(service).toString()), color = TextSecondary)
-                Spacer(Modifier.height(8.dp))
                 PortEditButton(
                     onClick = { editingKey = service.name },
                     modifier = Modifier.fillMaxWidth(),

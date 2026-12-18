@@ -93,7 +93,7 @@ fun HomeScreen(
         PageHeading(R.string.page_home, R.string.page_home_subtitle)
         Panel(featured = true) {
             Header(state)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(PageSpacing.Gap))
             PrimaryButton(
                 text = if (state.running) stringResource(R.string.ui_stop_server) else stringResource(R.string.ui_start_server),
                 icon = if (state.running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
@@ -104,6 +104,7 @@ fun HomeScreen(
                 val url = "http://${state.localIp}:${state.webPort}"
                 ActionButton(url, Icons.Outlined.OpenInNew) { openUrl(context, url) }
             }
+            Spacer(Modifier.height(8.dp))
             ActionRow {
                 ActionButton(stringResource(R.string.page_services), Icons.Outlined.Dns, onClick = onServices)
                 if (state.phase is Rootfs.Phase.Ready) {
@@ -153,26 +154,14 @@ fun HomeScreen(
 
 @Composable
 private fun Header(state: ServerState) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                if (state.running) stringResource(R.string.ui_server_running) else stringResource(R.string.ui_server_stopped),
-                style = MaterialTheme.typography.headlineSmall,
-                color = TextPrimary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (state.running) {
-                    stringResource(R.string.ui_debian_is_serving_on_this)
-                } else {
-                    stringResource(R.string.ui_a_debian_server_on_this)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         StatusPill(if (state.running) SvcStatus.RUNNING else SvcStatus.STOPPED)
+        Text(
+            if (state.running) stringResource(R.string.ui_debian_is_serving_on_this)
+            else stringResource(R.string.ui_a_debian_server_on_this),
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary,
+        )
     }
 }
 
@@ -303,12 +292,9 @@ private fun ServiceLine(service: ServiceUi) {
         Column(Modifier.weight(1f)) {
             Text(service.label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
             Text(service.detail, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            Spacer(Modifier.height(4.dp))
+            Text(statusLabel(service.status), style = MaterialTheme.typography.labelMedium, color = statusColor(service.status))
         }
-        Text(
-            statusLabel(service.status),
-            style = MaterialTheme.typography.labelSmall,
-            color = statusColor(service.status),
-        )
     }
 }
 

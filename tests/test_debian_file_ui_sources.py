@@ -8,7 +8,7 @@ SCREEN = ROOT / "app/src/main/java/com/karuhundeveloper/androidvps/ui/screens/Fi
 class DebianFileUiSources(unittest.TestCase):
     def test_adaptive_layout_and_scroll_restoration(self):
         source = SCREEN.read_text()
-        self.assertIn("layout ?: (maxWidth >= 600.dp)", source)
+        self.assertIn("layout ?: (maxWidth >= 600.dp * fontScale)", source)
         self.assertIn("GridCells.Adaptive(minimumTile)", source)
         self.assertIn("LocalDensity.current.fontScale", source)
         self.assertIn("folders.SaveableStateProvider(path)", source)

@@ -6,7 +6,7 @@ A Debian server that lives inside an Android app. No root, no Termux, no aaPanel
 
 ## Mobile controls
 
-Common action buttons use visible borders and icon labels. Related actions use up to three equal-width columns, with fewer columns on narrow displays and at larger font sizes. Log cards put Copy and other log actions at the upper right. The Debian shell header, two-row toolbar, native terminal and shortcut strip are one continuous panel.
+Common action buttons use visible borders and icon labels. Related actions use up to three equal-width columns, with fewer columns on narrow displays and at larger font sizes. Log cards put Copy and other log actions at the upper right. The Debian shell header, two-row toolbar, native terminal and shortcut strip are one continuous panel. Wide cards and compact settings fields reflow with text size; the folder preview scrolls as one page.
 
 ## Fork status
 

@@ -1,5 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
+import com.karuhundeveloper.androidvps.ui.AdaptivePair
 import androidx.compose.material.icons.outlined.DeleteOutline
 import com.karuhundeveloper.androidvps.ui.BorderedChoiceChip
 import com.karuhundeveloper.androidvps.ui.DialogButton
@@ -189,6 +190,7 @@ fun SchedulesSection(state: ServerState, controller: ServerController) {
 }
 
 @Composable
+
 private fun ScheduleJobCard(
     job: ScheduledJob,
     busy: String?,
@@ -199,9 +201,25 @@ private fun ScheduleJobCard(
 ) {
     Panel(verticalSpace = 8.dp) {
         Text(job.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-        JobValue(job.schedule)
-        JobValue(job.workdir)
-        JobValue(job.command, maxLines = 3)
+        AdaptivePair(
+            inlineAt = 280.dp, balanced = true,
+            primary = {
+                Column {
+                    JobLabel(stringResource(R.string.ui_schedule))
+                    JobValue(job.schedule)
+                }
+            },
+            secondary = {
+                Column {
+                    JobLabel(stringResource(R.string.ui_working_directory))
+                    JobValue(job.workdir)
+                }
+            },
+        )
+        Column {
+            JobLabel(stringResource(R.string.ui_command))
+            JobValue(job.command, maxLines = 3)
+        }
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .toggleable(value = job.enabled, role = Role.Switch, onValueChange = onToggle),
