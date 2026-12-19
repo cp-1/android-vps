@@ -10,12 +10,14 @@ class ButtonGridSources(unittest.TestCase):
     def test_grid_preserves_equal_cell_width_and_uses_font_scale(self):
         content = (UI / "Components.kt").read_text()
         grid = content.split("internal fun ActionRow", 1)[1].split("private fun actionBorder", 1)[0]
-        self.assertIn("LocalDensity.current.fontScale.coerceAtLeast(1f)", grid)
-        self.assertIn("constraints.maxWidth >= minPx * 3 + gapPx * 2 -> 3", grid)
-        self.assertIn("constraints.maxWidth >= minPx * 2 + gapPx -> 2", grid)
+        self.assertIn("density.fontScale.coerceAtLeast(1f)", grid)
+        self.assertIn("columns == 3 && constraints.maxWidth >= 3 * minTriplePx + 2 * gapPx -> 3", grid)
+        self.assertIn("constraints.maxWidth >= 2 * minPairPx + gapPx -> 2", grid)
         self.assertIn("else -> 1", grid)
-        self.assertIn("maxItemsInEachRow = columns", grid)
-        self.assertIn("Modifier.width(cell)", content)
+        self.assertIn("maxItemsInEachRow = if (actualColumns == 0) Int.MAX_VALUE else actualColumns", grid)
+        self.assertIn("Modifier.width(cell.width)", content)
+        self.assertIn("columns: Int = 0", grid)
+        self.assertIn("Modifier.fillMaxRowHeight()", grid)
         self.assertNotIn("horizontalScroll", grid)
 
     def test_app_buttons_share_borders_and_48dp_target(self):
@@ -34,3 +36,5 @@ class ButtonGridSources(unittest.TestCase):
         self.assertIn(".border(BorderStroke(1.dp, palette.line), shellShape)", source)
         self.assertIn("TerminalToolbarButton(", toolbar)
         self.assertIn("native.attachSession(session)", source)
+        self.assertIn("mainKeys.chunked(perPage) + otherKeys.chunked(perPage)", source)
+        self.assertIn("val scrollFallback = if (slots < 5)", source)

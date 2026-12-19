@@ -1,9 +1,15 @@
 # AndroidVPS fork change log
 
+## 2026-12-19 · Screenshot-driven UI audit
+
+- Keep the title in the navbar without repeating it verbatim in the page body. Make navbar and card borders quieter while preserving bordered buttons, accessible labels, and existing screen insets.
+- Use width-aware pairs in Home, Processes, Projects, Database, Updates and Tunnel, compact wrapping actions elsewhere, and a deliberate adaptive three-column backup group. Separate the main API form action from token utilities and remove the repeated manifest heading.
+- Keep log controls on the heading row, use a paged Terminal shortcut strip, and simplify File Manager folder chrome. Keep existing navigation, PTY, listeners, confirmation behavior, APK version, application ID and signer unchanged.
+
 ## AndroidVPS 0.8.6 signed build (2026-12-18 UTC)
 
 - Package the latest full layout audit and two-row terminal toolbar as versionCode 17. Keep the application ID and permanent certificate unchanged.
-- Verify the packaged APK bytes and test clean installation and in-place upgrade from the original 0.8.5 artifact in a disposable Android 16 emulator. No public release or phone data changes.
+- Verified the packaged APK bytes. Clean installation and in-place upgrade were not verified because emulator setup failed before either APK was installed. No public release or phone data changes.
 
 ## 2026-12-18 · Full UI layout audit
 

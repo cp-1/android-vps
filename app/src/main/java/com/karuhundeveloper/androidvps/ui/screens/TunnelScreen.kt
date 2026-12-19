@@ -205,7 +205,7 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     colors = fieldColors(),
                 )
                 Spacer(Modifier.height(8.dp))
-                ActionRow {
+                ActionRow(columns = 2) {
                     BorderedButton(icon = if (reveal) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, onClick = { reveal = !reveal }) {
                         Text(if (reveal) stringResource(R.string.ui_hide) else stringResource(R.string.ui_show), color = TextSecondary)
                     }
@@ -320,21 +320,23 @@ fun TunnelScreen(state: ServerState, controller: ServerController) {
                     ActionButton(stringResource(R.string.ui_open_api_tokens), Icons.Outlined.OpenInNew, color = TextSecondary) {
                         openUrl(context, "https://dash.cloudflare.com/profile/api-tokens")
                     }
-                    BorderedButton(
-                        icon = Icons.Outlined.Save,
-                        onClick = {
-                            controller.tunnels.saveApiToken(apiToken)
-                            apiToken = ""
-                            revealApi = false
-                            showPermissions = false
-                            editingApi = false
-                        },
-                        enabled = apiToken.trim().isNotEmpty(),
-                        shape = MaterialTheme.shapes.medium,
-                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
-                    ) {
-                        Text(stringResource(R.string.ui_save_connect))
-                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                BorderedButton(
+                    icon = Icons.Outlined.Save,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        controller.tunnels.saveApiToken(apiToken)
+                        apiToken = ""
+                        revealApi = false
+                        showPermissions = false
+                        editingApi = false
+                    },
+                    enabled = apiToken.trim().isNotEmpty(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AccentInk),
+                ) {
+                    Text(stringResource(R.string.ui_save_connect))
                 }
                 if (editingApi) {
                     BorderedButton(icon = Icons.Outlined.Close, onClick = {

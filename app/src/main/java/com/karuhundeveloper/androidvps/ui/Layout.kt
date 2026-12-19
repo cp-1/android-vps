@@ -73,7 +73,7 @@ internal fun DialogButton(
     val colors = MaterialTheme.colorScheme
     val normalEdge = when (tone) {
         DialogTone.PRIMARY -> colors.primary
-        DialogTone.SECONDARY -> colors.onSurfaceVariant
+        DialogTone.SECONDARY -> colors.outline
         DialogTone.DESTRUCTIVE -> colors.error
     }
     val interactions = remember { MutableInteractionSource() }
@@ -95,7 +95,7 @@ internal fun DialogButton(
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = if (tone == DialogTone.SECONDARY) Color.Transparent else normalEdge.copy(alpha = 0.07f),
             disabledContainerColor = Color.Transparent,
-            contentColor = normalEdge,
+            contentColor = if (tone == DialogTone.SECONDARY) colors.onSurface else normalEdge,
             disabledContentColor = colors.onSurface.copy(alpha = 0.55f),
         ),
     ) {

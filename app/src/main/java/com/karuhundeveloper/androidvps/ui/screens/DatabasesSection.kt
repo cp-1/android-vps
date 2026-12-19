@@ -88,6 +88,7 @@ import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.core.ServicePort
 import com.karuhundeveloper.androidvps.core.SvcStatus
 import com.karuhundeveloper.androidvps.ui.ActionButton
+import com.karuhundeveloper.androidvps.ui.AdaptivePair
 import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.AppDialog
 import com.karuhundeveloper.androidvps.ui.PageSpacing
@@ -250,7 +251,7 @@ internal fun DatabasesSection(
                                     enabled = !databases.busy,
                                 ) { onOpen(DatabaseRoute(DatabasePage.CREATE)) }
                             }
-                            ActionRow {
+                            ActionRow(columns = 2) {
                                 ActionButton(stringResource(R.string.ui_recovery), Icons.Outlined.Save) {
                                     onOpen(DatabaseRoute(DatabasePage.RECOVERY))
                                 }
@@ -261,7 +262,6 @@ internal fun DatabasesSection(
                         }
                     }
                     if (ready) {
-                        item(key = "database-list-heading") { SectionHeader(stringResource(R.string.ui_databases)) }
                         if (databases.databases.isEmpty()) {
                             item {
                                 Panel {
@@ -608,8 +608,11 @@ private fun DatabaseStatus(state: ServerState, controller: ServerController) {
     val tcpPort = state.ports.getValue(ServicePort.MARIADB)
 
     Panel(featured = true, verticalSpace = PageSpacing.Gap) {
-        SectionHeader("MariaDB")
-        StatusPill(mariadb?.status ?: SvcStatus.STOPPED)
+        AdaptivePair(
+            inlineAt = 238.dp,
+            primary = { SectionHeader("MariaDB") },
+            secondary = { StatusPill(mariadb?.status ?: SvcStatus.STOPPED) },
+        )
         Text(
             when {
                 !databases.installed -> stringResource(R.string.ui_install_mariadb_from_services_runtimes)

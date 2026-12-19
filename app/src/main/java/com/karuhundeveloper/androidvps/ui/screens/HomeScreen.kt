@@ -91,9 +91,8 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
     ) {
         PageHeading(R.string.page_home, R.string.page_home_subtitle)
-        Panel(featured = true) {
+        Panel(featured = true, verticalSpace = 10.dp) {
             Header(state)
-            Spacer(Modifier.height(PageSpacing.Gap))
             PrimaryButton(
                 text = if (state.running) stringResource(R.string.ui_stop_server) else stringResource(R.string.ui_start_server),
                 icon = if (state.running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
@@ -104,8 +103,7 @@ fun HomeScreen(
                 val url = "http://${state.localIp}:${state.webPort}"
                 ActionButton(url, Icons.Outlined.OpenInNew) { openUrl(context, url) }
             }
-            Spacer(Modifier.height(8.dp))
-            ActionRow {
+            ActionRow(columns = if (state.phase is Rootfs.Phase.Ready) 2 else 0) {
                 ActionButton(stringResource(R.string.page_services), Icons.Outlined.Dns, onClick = onServices)
                 if (state.phase is Rootfs.Phase.Ready) {
                     ActionButton(stringResource(R.string.page_files), Icons.Outlined.FolderOpen, onClick = onFiles)

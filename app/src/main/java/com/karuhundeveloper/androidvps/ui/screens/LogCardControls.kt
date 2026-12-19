@@ -1,8 +1,6 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,10 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.karuhundeveloper.androidvps.ui.BorderedIconButton
 import com.karuhundeveloper.androidvps.ui.CopyLogsButton
 import com.karuhundeveloper.androidvps.ui.theme.TextPrimary
 
@@ -64,29 +62,20 @@ internal fun LogCardHeader(
     showCopy: Boolean = true,
     onToggle: (() -> Unit)? = null,
 ) {
-    val titleContent: @Composable (Modifier) -> Unit = { modifier ->
-        Text(title, modifier = modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall,
-            color = TextPrimary)
-    }
-    val actions: @Composable () -> Unit = {
-        if (toggleLabel != null && onToggle != null) {
-            LogOutlineAction(toggleLabel, if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, onToggle)
-        }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(title, modifier = Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleSmall, color = TextPrimary)
         if (showCopy) {
-            CopyLogsButton(hasContent = lines.any { it.isNotBlank() }) { lines.joinToString("\n") }
+            CopyLogsButton(hasContent = lines.any { it.isNotBlank() }, compact = true) { lines.joinToString("\n") }
         }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        if (maxWidth >= (if (toggleLabel == null) 220.dp else 380.dp) * fontScale) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                titleContent(Modifier.weight(1f))
-                LogCardActions(content = actions)
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                titleContent(Modifier.fillMaxWidth())
-                LogCardActions(modifier = Modifier.fillMaxWidth(), content = actions)
+        if (toggleLabel != null && onToggle != null) {
+            BorderedIconButton(onClick = onToggle, quiet = true) {
+                Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = toggleLabel, modifier = Modifier.size(18.dp))
             }
         }
     }

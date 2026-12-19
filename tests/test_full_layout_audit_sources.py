@@ -30,7 +30,7 @@ class FullLayoutAuditSources(unittest.TestCase):
         settings = source("screens/SettingsScreen.kt")
         for variant in ("sshPortError", "mcpPortError"):
             self.assertIn(f"supportingText = if ({variant} != null)", settings)
-        self.assertIn("48.dp * LocalDensity.current.fontScale", source("screens/TerminalScreen.kt"))
+        self.assertIn("48.dp + 10.dp * (LocalDensity.current.fontScale", source("screens/TerminalScreen.kt"))
 
     def test_file_preview_has_one_scroll_area_and_keeps_selection(self):
         preview = source("screens/FilesScreen.kt").split("private fun FilePreview(", 1)[1].split("private fun copyFilePath", 1)[0]

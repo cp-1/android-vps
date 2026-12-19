@@ -108,7 +108,7 @@ fun Panel(
             .fillMaxWidth()
             .clip(shape)
             .background(if (featured) MaterialTheme.colorScheme.primaryContainer else Surface)
-            .border(1.dp, if (featured) Line else Line.copy(alpha = 0.50f), shape)
+            .border(1.dp, if (featured) Line else Line.copy(alpha = 0.45f), shape)
             .padding(PageSpacing.Card),
         verticalArrangement = Arrangement.spacedBy(verticalSpace),
         content = content,
@@ -221,43 +221,46 @@ internal fun AdaptivePair(
     }
 }
 
-private val LocalActionCell = staticCompositionLocalOf<Dp?> { null }
+private data class ActionCell(val width: Dp, val stacked: Boolean)
+private val LocalActionCell = staticCompositionLocalOf<ActionCell?> { null }
+internal val LocalToolbarTitle = staticCompositionLocalOf<String?> { null }
 private val ActionGap = 8.dp
-private val MinimumCellWidth = 88.dp
-
-/** Three equal columns when possible, with deliberate two/one-column fallbacks. */
+/** Intrinsic actions by default; explicit balanced pairs or 3 short, equivalent shortcuts only. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ActionRow(content: @Composable () -> Unit) {
+internal fun ActionRow(columns: Int = 0, content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (!constraints.hasBoundedWidth) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(ActionGap),
-                verticalArrangement = Arrangement.spacedBy(ActionGap)) { content() }
-        } else {
-            val minWidth = MinimumCellWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)
-            // Choose in pixels so rounding cannot accidentally wrap the third button.
-            val density = LocalDensity.current
-            val gapPx = with(density) { ActionGap.roundToPx() }
-            val minPx = with(density) { minWidth.roundToPx() }
-            val columns = when {
-                constraints.maxWidth >= minPx * 3 + gapPx * 2 -> 3
-                constraints.maxWidth >= minPx * 2 + gapPx -> 2
-                else -> 1
-            }
-            val cell = with(density) {
-                ((constraints.maxWidth - gapPx * (columns - 1)) / columns).toDp()
-            }
-            CompositionLocalProvider(LocalActionCell provides cell) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    maxItemsInEachRow = columns,
-                    horizontalArrangement = Arrangement.spacedBy(ActionGap),
-                    verticalArrangement = Arrangement.spacedBy(ActionGap),
-                ) { content() }
-            }
+        val density = LocalDensity.current
+        val gapPx = with(density) { ActionGap.roundToPx() }
+        val fontScale = density.fontScale.coerceAtLeast(1f)
+        val minPairPx = with(density) { (132.dp * fontScale).roundToPx() }
+        val minTriplePx = with(density) { (104.dp * fontScale).roundToPx() }
+        val actualColumns = when {
+            !constraints.hasBoundedWidth || columns == 0 -> 0
+            columns == 3 && constraints.maxWidth >= 3 * minTriplePx + 2 * gapPx -> 3
+            constraints.maxWidth >= 2 * minPairPx + gapPx -> 2
+            else -> 1
+        }
+        val cell = if (actualColumns == 0) null else ActionCell(
+            width = with(density) {
+                ((constraints.maxWidth - gapPx * (actualColumns - 1)) / actualColumns).toDp()
+            },
+            stacked = actualColumns == 3,
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            maxItemsInEachRow = if (actualColumns == 0) Int.MAX_VALUE else actualColumns,
+            horizontalArrangement = Arrangement.spacedBy(ActionGap),
+            verticalArrangement = Arrangement.spacedBy(ActionGap),
+        ) {
+            val row = this
+            val cellHeight = if (cell == null) Modifier else with(row) { Modifier.fillMaxRowHeight() }
+            CompositionLocalProvider(LocalActionCell provides cell, LocalActionHeight provides cellHeight) { content() }
         }
     }
 }
+
+private val LocalActionHeight = staticCompositionLocalOf<Modifier> { Modifier }
 
 @Composable
 private fun actionBorder(enabled: Boolean, color: Color, focused: Boolean): BorderStroke =
@@ -276,6 +279,7 @@ internal fun BorderedIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    quiet: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -284,8 +288,8 @@ internal fun BorderedIconButton(
         onClick = onClick,
         modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        border = actionBorder(enabled, MaterialTheme.colorScheme.onSurfaceVariant, focused),
+        shape = MaterialTheme.shapes.small,
+        border = actionBorder(enabled, if (quiet) Line.copy(alpha = 0.64f) else Line, focused),
         interactionSource = interactions,
         content = content,
     )
@@ -301,24 +305,24 @@ internal fun BorderedButton(
     icon: ImageVector? = null,
     useGrid: Boolean = true,
     autoStack: Boolean = false,
-    edge: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    edge: Color = Line,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     val cell = if (useGrid) LocalActionCell.current else null
     // Shorter cells place the icon on top so a long translation gets the full width.
-    val stacked = icon != null && (cell != null || autoStack && LocalDensity.current.fontScale >= 1.5f)
+    val stacked = icon != null && (cell?.stacked == true || autoStack && LocalDensity.current.fontScale >= 1.7f)
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.then(if (cell != null) Modifier.width(cell) else Modifier)
+        modifier = modifier.then(if (cell != null) Modifier.width(cell.width).then(LocalActionHeight.current) else Modifier)
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         enabled = enabled,
         shape = shape,
         border = actionBorder(enabled, edge, focused),
         interactionSource = interactions,
         colors = colors,
-        contentPadding = PaddingValues(horizontal = if (cell != null) 6.dp else 10.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(horizontal = if (cell?.stacked == true) 8.dp else 12.dp, vertical = 7.dp),
     ) {
         val scope = this
         ProvideTextStyle(MaterialTheme.typography.labelMedium.copy(textAlign = TextAlign.Center)) {
@@ -352,7 +356,7 @@ internal fun BorderedChoiceChip(
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = modifier.then(if (cell != null) Modifier.width(cell) else Modifier)
+        modifier = modifier.then(if (cell != null) Modifier.width(cell.width).then(LocalActionHeight.current) else Modifier)
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         enabled = enabled,
         border = FilterChipDefaults.filterChipBorder(
@@ -378,7 +382,7 @@ internal fun ActionButton(
             tone = if (color == Danger) DialogTone.DESTRUCTIVE else DialogTone.SECONDARY) { Text(text) }
     } else {
         BorderedButton(onClick = onClick, enabled = enabled, icon = actionIcon, autoStack = true,
-            edge = if (color == Danger) Danger else MaterialTheme.colorScheme.onSurfaceVariant,
+            edge = if (color == Danger) Danger else Line,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = color)) { Text(text) }
     }
 }
@@ -505,13 +509,17 @@ fun ScreenTitle(
     maxTitleLines: Int = Int.MAX_VALUE,
     maxSubtitleLines: Int = Int.MAX_VALUE,
 ) {
-    Column(modifier.fillMaxWidth()) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
-            maxLines = maxTitleLines, overflow = TextOverflow.Ellipsis)
-        if (subtitle != null) {
-            Spacer(Modifier.height(PageSpacing.HeaderGap))
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary,
-                maxLines = maxSubtitleLines, overflow = TextOverflow.Ellipsis)
+    val showTitle = LocalToolbarTitle.current != title
+    if (showTitle || subtitle != null) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PageSpacing.HeaderGap)) {
+            if (showTitle) {
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
+                    maxLines = maxTitleLines, overflow = TextOverflow.Ellipsis)
+            }
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary,
+                    maxLines = maxSubtitleLines, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

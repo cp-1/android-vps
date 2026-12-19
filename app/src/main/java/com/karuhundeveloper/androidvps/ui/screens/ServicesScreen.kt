@@ -3,6 +3,7 @@ package com.karuhundeveloper.androidvps.ui.screens
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
+import com.karuhundeveloper.androidvps.ui.AdaptivePair
 import com.karuhundeveloper.androidvps.ui.ActionRow
 import com.karuhundeveloper.androidvps.ui.BorderedButton
 import com.karuhundeveloper.androidvps.ui.PageHeading
@@ -167,7 +168,7 @@ private fun ServicesIndex(onOpen: (ServicesPage) -> Unit) {
 }
 
 @Composable
-internal fun ServiceActionRow(content: @Composable () -> Unit) = ActionRow(content)
+internal fun ServiceActionRow(content: @Composable () -> Unit) = ActionRow(content = content)
 
 @Composable
 private fun ServicesList(state: ServerState, controller: ServerController) {
@@ -186,12 +187,14 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
         }
         items(state.services, key = { it.id }) { service ->
             Panel(verticalSpace = 6.dp) {
-                // Give both the service details and status the full card width.
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(service.label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    StatusPill(service.status, label = statusText(service.status))
-                    Text(service.detail, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                }
+                AdaptivePair(
+                    inlineAt = 238.dp,
+                    primary = {
+                        Text(service.label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    },
+                    secondary = { StatusPill(service.status, label = statusText(service.status)) },
+                )
+                Text(service.detail, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
 
                 if (service.message != null) {
                     Spacer(Modifier.height(8.dp))
@@ -212,7 +215,8 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                     "ssh" -> ServicePort.SSH
                     else -> null
                 }
-                ServiceActionRow {
+                val canEditPort = managedPort != null || (service.port != null && service.id.startsWith("project:"))
+                ActionRow(columns = if (canEditPort) 2 else 0) {
                     ActionButton(
                         stringResource(if (running) R.string.ui_stop else R.string.ui_start),
                         if (running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
@@ -220,7 +224,7 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                     ) {
                         if (running) controller.stopService(service.id) else controller.startService(service.id)
                     }
-                    if (managedPort != null || (service.port != null && service.id.startsWith("project:"))) {
+                    if (canEditPort) {
                         PortEditButton {
                             if (managedPort != null) editPort = managedPort
                             else projectId = service.id.removePrefix("project:")
@@ -237,9 +241,6 @@ private fun ServicesList(state: ServerState, controller: ServerController) {
                     onToggle = { expanded = if (expanded == service.id) null else service.id },
                 )
                 if (expanded == service.id) {
-                    Spacer(Modifier.height(8.dp))
-                    Divider()
-                    Spacer(Modifier.height(8.dp))
                     val problem = service.logs.lastOrNull {
                         it.contains("[ERROR]", ignoreCase = true) ||
                             it.contains("address already in use", ignoreCase = true) ||

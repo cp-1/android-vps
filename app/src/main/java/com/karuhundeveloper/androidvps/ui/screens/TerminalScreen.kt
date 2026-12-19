@@ -12,6 +12,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -107,7 +108,7 @@ fun TerminalScreen(controller: ServerController) {
     val terminalColors = remember(terminalDark) { if (terminalDark) darkColorScheme() else lightColorScheme() }
     val currentPalette by rememberUpdatedState(palette)
     var menu by remember { mutableStateOf(false) }
-    var showExtra by rememberSaveable { mutableStateOf(false) }
+    var keyPage by rememberSaveable { mutableStateOf(0) }
     var confirmRestart by remember { mutableStateOf(false) }
     var pendingPaste by remember { mutableStateOf<String?>(null) }
     var ctrl by remember { mutableStateOf(false) }
@@ -304,7 +305,7 @@ fun TerminalScreen(controller: ServerController) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 if (ready) {
                     AndroidView(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
                         factory = { ctx ->
                             TerminalView(ctx, null).apply {
                                 isFocusable = true
@@ -355,8 +356,20 @@ fun TerminalScreen(controller: ServerController) {
                     style = MaterialTheme.typography.labelSmall)
             }
             HorizontalDivider(color = palette.line)
-            Row(Modifier.fillMaxWidth().background(palette.chrome), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+            BoxWithConstraints(Modifier.fillMaxWidth().background(palette.chrome).padding(horizontal = 4.dp)) {
+                val keyWidth = terminalKeyWidth()
+                val gap = 2.dp
+                // ESC, CTRL, ALT and the next-page control remain available on every page.
+                val slots = ((maxWidth.value + gap.value) / (keyWidth.value + gap.value)).toInt()
+                val perPage = (slots - 4).coerceAtLeast(1)
+                val pages = mainKeys.chunked(perPage) + otherKeys.chunked(perPage)
+                val page = keyPage.coerceIn(0, pages.lastIndex)
+                val scrollFallback = if (slots < 5) Modifier.horizontalScroll(rememberScrollState()) else Modifier
+                Row(
+                    modifier = scrollFallback.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     TerminalKey("ESC", R.string.terminal_key_escape, palette, running) {
                         sendKey(KeyEvent.KEYCODE_ESCAPE)
                         ctrl = false
@@ -364,8 +377,7 @@ fun TerminalScreen(controller: ServerController) {
                     }
                     TerminalKey("CTRL", R.string.terminal_key_ctrl, palette, running, ctrl) { ctrl = !ctrl; openKeyboard() }
                     TerminalKey("ALT", R.string.terminal_key_alt, palette, running, alt) { alt = !alt; openKeyboard() }
-                    val keySet = if (showExtra) otherKeys else mainKeys
-                    keySet.forEach { key ->
+                    pages[page].forEach { key ->
                         TerminalKey(key.label, key.description, palette, running) {
                             val mod = (if (ctrl) KeyHandler.KEYMOD_CTRL else 0) or (if (alt) KeyHandler.KEYMOD_ALT else 0)
                             sendKey(key.code, mod)
@@ -373,10 +385,10 @@ fun TerminalScreen(controller: ServerController) {
                             alt = false
                         }
                     }
+                    TerminalKey(if (page == pages.lastIndex) "«" else "»",
+                        if (page == pages.lastIndex) R.string.ui_show_common_keys else R.string.ui_show_extra_keys,
+                        palette, true) { keyPage = (page + 1) % pages.size }
                 }
-                TerminalKey(if (showExtra) "‹" else "›",
-                    if (showExtra) R.string.ui_show_common_keys else R.string.ui_show_extra_keys,
-                    palette, true, onClick = { showExtra = !showExtra })
             }
         }
 
@@ -426,6 +438,7 @@ private fun TerminalToolbarButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp).onFocusChanged { focused = it.isFocused },
+        shape = MaterialTheme.shapes.small,
         border = BorderStroke(
             if (focused) 2.dp else 1.dp,
             when {
@@ -447,17 +460,20 @@ private fun TerminalToolbarButton(
 }
 
 @Composable
+private fun terminalKeyWidth() = 48.dp + 10.dp * (LocalDensity.current.fontScale.coerceIn(1f, 2f) - 1f)
+
+@Composable
 private fun TerminalKey(
     label: String, description: Int, palette: TerminalPalette, enabled: Boolean,
     selected: Boolean = false, onClick: () -> Unit,
 ) {
     val a11y = stringResource(description)
-    val keyWidth = 48.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    val keyWidth = terminalKeyWidth()
     OutlinedButton(
         onClick = onClick, enabled = enabled,
         contentPadding = PaddingValues(horizontal = 2.dp),
         shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, if (enabled) palette.muted else palette.muted.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, palette.muted.copy(alpha = if (enabled) 0.74f else 0.42f)),
         modifier = Modifier.width(keyWidth).heightIn(min = 48.dp)
             .semantics { contentDescription = a11y },
         colors = if (selected) androidx.compose.material3.ButtonDefaults.textButtonColors(

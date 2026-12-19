@@ -276,7 +276,7 @@ internal fun FilesScreen(
                     columns = if (grid) GridCells.Adaptive(minimumTile) else GridCells.Fixed(1),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (grid) 8.dp else 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (grid) 8.dp else 2.dp),
                 ) {
                     if (listing.limited) item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.files_listing_limited), Modifier.padding(8.dp), color = TextSecondary)
@@ -319,7 +319,7 @@ private fun FolderToolbar(
     val list = rememberLazyListState()
     LaunchedEffect(parts) { list.scrollToItem(parts.size) }
     val shape = MaterialTheme.shapes.large
-    Column(Modifier.fillMaxWidth().clip(shape).background(SurfaceRaised).border(1.dp, Line, shape)) {
+    Column(Modifier.fillMaxWidth().clip(shape).background(Surface).border(1.dp, Line.copy(alpha = 0.57f), shape)) {
         LazyRow(
             state = list,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -348,7 +348,7 @@ private fun FolderToolbar(
                 }
             }
         }
-        HorizontalDivider(color = Line)
+        HorizontalDivider(color = Line.copy(alpha = 0.42f))
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -416,7 +416,7 @@ private fun BreadcrumbLabel(label: String, isRoot: Boolean = false, active: Bool
 
 @Composable
 private fun ToolIcon(icon: ImageVector, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
-    BorderedIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
+    BorderedIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp), quiet = true) {
         Icon(icon, stringResource(label), tint = if (enabled) Accent else TextSecondary)
     }
 }

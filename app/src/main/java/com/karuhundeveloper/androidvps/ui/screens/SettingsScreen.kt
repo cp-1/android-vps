@@ -508,7 +508,7 @@ internal fun SettingsScreen(
                                 color = TextSecondary,
                             )
                             Spacer(Modifier.height(6.dp))
-                            ActionRow {
+                            ActionRow(columns = 3) {
                                 ActionButton(stringResource(R.string.ui_full_backup), Icons.Outlined.Backup, enabled = !backupBusy) {
                                     createBackup(includeDatabases = true)
                                 }
@@ -538,7 +538,6 @@ internal fun SettingsScreen(
                                 color = TextSecondary,
                             )
                         }
-                        SectionHeader(stringResource(R.string.ui_project_manifest))
                         Panel {
                             Text(stringResource(R.string.ui_project_manifest), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Spacer(Modifier.height(4.dp))
@@ -548,7 +547,7 @@ internal fun SettingsScreen(
                                 color = TextSecondary,
                             )
                             Spacer(Modifier.height(6.dp))
-                            ActionRow {
+                            ActionRow(columns = 2) {
                                 ActionButton(stringResource(R.string.ui_export), Icons.Outlined.Upload) {
                                     exportManifest.launch("androidvps-projects.json")
                                 }
@@ -1002,7 +1001,8 @@ internal fun SettingsScreen(
                                     Text(if (downloading) stringResource(R.string.ui_downloading) else stringResource(R.string.ui_download_and_install))
                                 }
                             }
-                            ActionRow {
+                            Spacer(Modifier.height(8.dp))
+                            ActionRow(columns = 2) {
                                 ActionButton(stringResource(R.string.ui_changelog), Icons.Outlined.Article) { openChangelog() }
                                 ActionButton("GitHub", Icons.Outlined.OpenInNew, color = TextSecondary) {
                                     runCatching {

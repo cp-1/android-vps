@@ -59,6 +59,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,7 +98,6 @@ import com.karuhundeveloper.androidvps.ui.screens.SettingsScreen
 import com.karuhundeveloper.androidvps.ui.screens.TerminalScreen
 import com.karuhundeveloper.androidvps.ui.screens.TunnelScreen
 import com.karuhundeveloper.androidvps.ui.theme.Accent
-import com.karuhundeveloper.androidvps.ui.theme.AccentInk
 import com.karuhundeveloper.androidvps.ui.theme.AppTheme
 import com.karuhundeveloper.androidvps.ui.theme.Ink
 import com.karuhundeveloper.androidvps.ui.theme.Line
@@ -396,18 +396,18 @@ private fun PageScaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = { if (showBottomNav) PageBottomNav(page, onSelectPage) },
         topBar = {
-            Column(Modifier.fillMaxWidth().background(SurfaceRaised).statusBarsPadding()) {
+            Column(Modifier.fillMaxWidth().background(Ink).statusBarsPadding()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = PageSpacing.ToolbarHeight).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onBack != null) {
-                        BorderedIconButton(onClick = onBack) {
+                        BorderedIconButton(onClick = onBack, quiet = true) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = stringResource(backLabel), tint = TextPrimary)
                         }
                     } else if (onMenu != null) {
-                        BorderedIconButton(onClick = onMenu) {
+                        BorderedIconButton(onClick = onMenu, quiet = true) {
                             Icon(Icons.Outlined.Menu, contentDescription = stringResource(R.string.ui_open_sidebar), tint = TextPrimary)
                         }
                     }
@@ -419,17 +419,19 @@ private fun PageScaffold(
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                     )
-                    BorderedIconButton(onClick = onGuide) {
+                    BorderedIconButton(onClick = onGuide, quiet = true) {
                         Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.page_guide_title, stringResource(page.label)), tint = Accent)
                     }
                 }
-                HorizontalDivider(color = Line)
+                HorizontalDivider(color = Line.copy(alpha = 0.42f))
             }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             val contentWidth = if (page == AppPage.TERMINAL) Modifier else Modifier.widthIn(max = 1080.dp)
-            Box(contentWidth.fillMaxSize()) { content() }
+            Box(contentWidth.fillMaxSize()) {
+                CompositionLocalProvider(LocalToolbarTitle provides title) { content() }
+            }
         }
     }
 }
@@ -437,10 +439,10 @@ private fun PageScaffold(
 @Composable
 private fun PageBottomNav(active: AppPage, onSelect: (AppPage) -> Unit) {
     Column {
-        HorizontalDivider(color = Line)
+        HorizontalDivider(color = Line.copy(alpha = 0.42f))
         NavigationBar(
             modifier = Modifier.heightIn(min = 80.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)),
-            containerColor = SurfaceRaised,
+            containerColor = Ink,
             tonalElevation = 0.dp,
             // PageScaffold already applies the Android navigation-bar insets.
             windowInsets = WindowInsets(0, 0, 0, 0),
@@ -454,9 +456,9 @@ private fun PageBottomNav(active: AppPage, onSelect: (AppPage) -> Unit) {
                         Text(stringResource(page.label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = AccentInk,
+                        selectedIconColor = Accent,
                         selectedTextColor = Accent,
-                        indicatorColor = Accent,
+                        indicatorColor = Accent.copy(alpha = 0.12f),
                         unselectedIconColor = TextSecondary,
                         unselectedTextColor = TextSecondary,
                     ),

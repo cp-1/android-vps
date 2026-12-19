@@ -20,7 +20,11 @@ class LogCardControlsSources(unittest.TestCase):
         source = (SCREENS / "LogCardControls.kt").read_text()
         self.assertIn("FlowRow(", source)
         self.assertIn("Alignment.End", source)
-        self.assertIn("LocalDensity.current.fontScale", source)
+        head = source.split("internal fun LogCardHeader", 1)[1]
+        self.assertIn("Modifier.weight(1f)", head)
+        self.assertIn("compact = true", head)
+        self.assertIn("contentDescription = toggleLabel", head)
+        self.assertNotIn("BoxWithConstraints", head)
         self.assertIn("OutlinedButton(", source)
         self.assertIn("sizeIn(minWidth = 48.dp, minHeight = 48.dp)", source)
         self.assertIn("lines.joinToString", source)

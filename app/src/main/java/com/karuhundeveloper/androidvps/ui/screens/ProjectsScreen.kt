@@ -143,7 +143,7 @@ internal fun ProjectsScreen(
     ) {
         if (projectId == null) {
           item {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val totalDisk = projects.sumOf { diskUsage[it.slug] ?: 0L }
                 ScreenTitle(
                     stringResource(R.string.ui_projects),
@@ -151,9 +151,8 @@ internal fun ProjectsScreen(
                     else stringResource(R.string.ui_sites_apps_and_workers_with),
                 )
                 if (debianReady) {
-                    Spacer(Modifier.height(10.dp))
                     PrimaryButton(stringResource(R.string.ui_new), Icons.Outlined.Add, enabled = busy == null) { showCreate = true }
-                    ActionRow {
+                    ActionRow(columns = 2) {
                         ActionButton(stringResource(R.string.project_import_zip), Icons.Outlined.UploadFile, enabled = busy == null) {
                             onImport(ProjectImportSource.ZIP)
                         }

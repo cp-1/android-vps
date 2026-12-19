@@ -21,7 +21,7 @@ class MobileControlSources(unittest.TestCase):
         app = read("AppRoot.kt")
         self.assertIn("settingsKey = null; guideVisible = false", app)
         self.assertIn("goUp?.invoke()", app)
-        self.assertIn("IconButton(onClick = onBack)", app)
+        self.assertIn("BorderedIconButton(onClick = onBack", app)
 
     def test_button_targets_can_grow_and_actions_wrap(self):
         common = read("Components.kt")
@@ -29,7 +29,7 @@ class MobileControlSources(unittest.TestCase):
         self.assertIn("sizeIn(minWidth = 48.dp, minHeight = 48.dp)", common)
         self.assertIn("heightIn(min = 52.dp)", common)
         for name in ("DatabasesSection", "ProjectsScreen", "SchedulesSection", "ServicesScreen", "SettingsScreen", "TunnelScreen"):
-            self.assertIn("ActionRow {", read(f"screens/{name}.kt"), name)
+            self.assertRegex(read(f"screens/{name}.kt"), r"ActionRow(?:\([^\n]*\))? \{", name)
         self.assertIn("width(keyWidth).heightIn(min = 48.dp)", read("screens/TerminalScreen.kt"))
 
     def test_actions_without_prerequisites_do_not_look_tappable(self):
