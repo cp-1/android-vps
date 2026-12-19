@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## AndroidVPS 0.8.7 signed build (2026-12-19 UTC)
+
+- Package the nine-screenshot UI audit as versionCode 18. Keep the stable application ID and permanent signing certificate unchanged.
+- Produce a signed CI artifact only. Installation, update, and appearance on a phone are separate from build verification.
+
 ## 2026-12-19 · Screenshot-driven UI audit
 
 - Keep the title in the navbar without repeating it verbatim in the page body. Make navbar and card borders quieter while preserving bordered buttons, accessible labels, and existing screen insets.
