@@ -1,8 +1,5 @@
 package com.karuhundeveloper.androidvps.ui.screens
 
-import androidx.compose.foundation.border
-import com.karuhundeveloper.androidvps.ui.BorderedButton
-import com.karuhundeveloper.androidvps.ui.BorderedIconButton
 import com.karuhundeveloper.androidvps.ui.PageHeading
 import com.karuhundeveloper.androidvps.ui.Panel
 import com.karuhundeveloper.androidvps.ui.ScreenTitle
@@ -10,6 +7,7 @@ import com.karuhundeveloper.androidvps.ui.PageSpacing
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -18,7 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,19 +23,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -56,6 +56,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -73,6 +74,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -83,8 +86,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.karuhundeveloper.androidvps.R
 import com.karuhundeveloper.androidvps.core.DebianFiles
@@ -95,6 +103,9 @@ import com.karuhundeveloper.androidvps.core.ServerController
 import com.karuhundeveloper.androidvps.core.ServerState
 import com.karuhundeveloper.androidvps.ui.bytes
 import com.karuhundeveloper.androidvps.ui.theme.Accent
+import com.karuhundeveloper.androidvps.ui.theme.AndroidVpsTheme
+import com.karuhundeveloper.androidvps.ui.theme.AppTheme
+import com.karuhundeveloper.androidvps.ui.theme.Ink
 import com.karuhundeveloper.androidvps.ui.theme.Line
 import com.karuhundeveloper.androidvps.ui.theme.Surface
 import com.karuhundeveloper.androidvps.ui.theme.SurfaceRaised
@@ -276,16 +287,16 @@ internal fun FilesScreen(
                     columns = if (grid) GridCells.Adaptive(minimumTile) else GridCells.Fixed(1),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (grid) 8.dp else 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (grid) 8.dp else 0.dp),
                 ) {
                     if (listing.limited) item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.files_listing_limited), Modifier.padding(8.dp), color = TextSecondary)
                     }
                     if (!loading && names.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                        FileNotice(Icons.Outlined.FolderOpen, R.string.files_empty)
+                        FileEmptyState(filtered = query.isNotBlank())
                     }
-                    items(names, key = { it.name }) { entry ->
-                        FileEntryTile(entry, grid) {
+                    gridItemsIndexed(names, key = { _, entry -> entry.name }) { index, entry ->
+                        FileEntryTile(entry, grid, first = index == 0, last = index == names.lastIndex) {
                             when (entry.kind) {
                                 DebianFiles.Kind.DIRECTORY -> path = parts.plus(entry.name).debianPath()
                                 DebianFiles.Kind.FILE -> preview = entry.name
@@ -318,22 +329,19 @@ private fun FolderToolbar(
     var menu by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     LaunchedEffect(parts) { list.scrollToItem(parts.size) }
-    val shape = MaterialTheme.shapes.large
-    Column(Modifier.fillMaxWidth().clip(shape).background(Surface).border(1.dp, Line.copy(alpha = 0.57f), shape)) {
+    Column(Modifier.fillMaxWidth()) {
         LazyRow(
             state = list,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            contentPadding = PaddingValues(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             item {
                 if (parts.isEmpty()) {
                     BreadcrumbLabel(rootName, isRoot = true)
                 } else {
-                    BorderedButton(
-                        onClick = { onNavigate("/") },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { BreadcrumbLabel(rootName, isRoot = true, active = false) }
+                    BreadcrumbLink(onClick = { onNavigate("/") }) {
+                        BreadcrumbLabel(rootName, isRoot = true, active = false)
+                    }
                 }
             }
             itemsIndexed(parts) { i, part ->
@@ -341,16 +349,15 @@ private fun FolderToolbar(
                 if (i == parts.lastIndex) {
                     BreadcrumbLabel(part.visibleName())
                 } else {
-                    BorderedButton(
-                        onClick = { onNavigate(parts.take(i + 1).debianPath()) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { BreadcrumbLabel(part.visibleName(), active = false) }
+                    BreadcrumbLink(onClick = { onNavigate(parts.take(i + 1).debianPath()) }) {
+                        BreadcrumbLabel(part.visibleName(), active = false)
+                    }
                 }
             }
         }
-        HorizontalDivider(color = Line.copy(alpha = 0.42f))
         Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
@@ -380,6 +387,8 @@ private fun FolderToolbar(
                         DropdownMenuItem(
                             text = { Text(stringResource(choice.label), color = if (choice == sort) Accent else TextPrimary) },
                             leadingIcon = { Icon(Icons.Outlined.Sort, null) },
+                            modifier = Modifier.semantics { selected = choice == sort },
+                            trailingIcon = if (choice == sort) { { Icon(Icons.Outlined.Check, null, tint = Accent) } } else null,
                             onClick = { menu = false; onSort(choice) },
                         )
                     }
@@ -397,7 +406,18 @@ private fun FolderToolbar(
                 }
             }
         }
+        HorizontalDivider(color = Line.copy(alpha = 0.32f))
     }
+}
+
+@Composable
+private fun BreadcrumbLink(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp).padding(horizontal = 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) { content() }
 }
 
 @Composable
@@ -409,20 +429,24 @@ private fun BreadcrumbLabel(label: String, isRoot: Boolean = false, active: Bool
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (isRoot) Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp), tint = color)
-        Text(label, Modifier.widthIn(max = 156.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = color, style = if (active) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge)
+        Text(label,
+            Modifier.widthIn(max = 156.dp).then(if (active) Modifier.semantics { heading() } else Modifier),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = color, style = if (active) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
     }
 }
 
 @Composable
 private fun ToolIcon(icon: ImageVector, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
-    BorderedIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp), quiet = true) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(icon, stringResource(label), tint = if (enabled) Accent else TextSecondary)
     }
 }
 
 @Composable
-private fun FileEntryTile(entry: DebianFiles.Entry, grid: Boolean, onOpen: () -> Unit) {
+private fun FileEntryTile(
+    entry: DebianFiles.Entry, grid: Boolean, first: Boolean, last: Boolean, onOpen: () -> Unit,
+) {
     val enabled = entry.kind == DebianFiles.Kind.FILE || entry.kind == DebianFiles.Kind.DIRECTORY
     val icon = when (entry.kind) {
         DebianFiles.Kind.DIRECTORY -> Icons.Outlined.Folder
@@ -440,12 +464,17 @@ private fun FileEntryTile(entry: DebianFiles.Entry, grid: Boolean, onOpen: () ->
         else -> stringResource(R.string.files_special_skipped)
     }
     val name = entry.name.visibleName()
-    val shape = if (grid) MaterialTheme.shapes.large else MaterialTheme.shapes.small
-    val clickable = Modifier.fillMaxWidth().clip(shape).clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
+    val shape: Shape = when {
+        grid || (first && last) -> MaterialTheme.shapes.large
+        first -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+        last -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+        else -> RectangleShape
+    }
+    val clickable = Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
     val tint = if (entry.kind == DebianFiles.Kind.DIRECTORY) Accent else TextSecondary
     if (grid) {
         Column(
-            clickable.background(SurfaceRaised).border(1.dp, Line, shape).heightIn(min = 98.dp).padding(12.dp),
+            Modifier.fillMaxWidth().clip(shape).background(SurfaceRaised).then(clickable).heightIn(min = 98.dp).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(icon, null, Modifier.size(26.dp), tint = tint)
@@ -453,25 +482,45 @@ private fun FileEntryTile(entry: DebianFiles.Entry, grid: Boolean, onOpen: () ->
             Text(detail, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
         }
     } else {
-        Row(
-            clickable.background(Surface).border(1.dp, Line.copy(alpha = 0.55f), shape)
-                .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small)
-                .background(tint.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, Modifier.size(20.dp), tint = tint)
+        Column(Modifier.fillMaxWidth().clip(shape).background(Surface)) {
+            if (!first) HorizontalDivider(Modifier.padding(start = 58.dp, end = 12.dp), color = Line.copy(alpha = 0.25f))
+            Row(
+                clickable.heightIn(min = 58.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small)
+                    .background(tint.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, Modifier.size(20.dp), tint = tint)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (entry.kind == DebianFiles.Kind.FILE && date.isNotEmpty()) "$detail · $date" else detail,
+                        color = TextSecondary, style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (enabled) Icon(Icons.Outlined.ChevronRight, null, Modifier.size(16.dp), tint = TextSecondary)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (entry.kind == DebianFiles.Kind.FILE && date.isNotEmpty()) "$detail · $date" else detail,
-                    color = TextSecondary, style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            if (enabled) Icon(Icons.Outlined.ChevronRight, null, Modifier.size(16.dp), tint = TextSecondary)
         }
+    }
+}
+
+@Composable
+private fun FileEmptyState(filtered: Boolean) {
+    val icon = if (filtered) Icons.Outlined.Search else Icons.Outlined.FolderOpen
+    val title = if (filtered) R.string.files_empty else R.string.files_empty_folder
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(48.dp).clip(MaterialTheme.shapes.medium).background(SurfaceRaised),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(24.dp), tint = Accent)
+        }
+        Text(stringResource(title), style = MaterialTheme.typography.bodyLarge,
+            color = TextSecondary, textAlign = TextAlign.Center)
     }
 }
 
@@ -540,3 +589,35 @@ private fun List<String>.debianPath(): String = joinToString("/", prefix = "/")
 private fun String.visibleName(): String = map {
     if (Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt()) '\uFFFD' else it
 }.joinToString("")
+
+
+@Preview(name = "Folders · Indonesian narrow", widthDp = 320, heightDp = 288, locale = "in-rID", fontScale = 1.5f)
+@Composable
+private fun NarrowFileManagerPreview() {
+    PreviewFileFolder(dark = false)
+}
+
+@Preview(name = "Folders · Dark", widthDp = 390, heightDp = 288, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun DarkFileManagerPreview() {
+    PreviewFileFolder(dark = true)
+}
+
+@Composable
+private fun PreviewFileFolder(dark: Boolean) {
+    AndroidVpsTheme(if (dark) AppTheme.DARK else AppTheme.LIGHT, dark) {
+        Column(
+            Modifier.fillMaxSize().background(Ink).padding(PageSpacing.Content),
+            verticalArrangement = Arrangement.spacedBy(PageSpacing.Gap),
+        ) {
+            FolderToolbar(
+                parts = listOf("home", "sample"),
+                rootName = stringResource(R.string.files_root),
+                total = 0, grid = false, sort = SortFiles.NAME, showParentAction = true,
+                onNavigate = {}, onUp = {}, onFilter = {}, onLayout = {}, onSort = {},
+                onRefresh = {}, onCopy = {},
+            )
+            FileEmptyState(filtered = false)
+        }
+    }
+}

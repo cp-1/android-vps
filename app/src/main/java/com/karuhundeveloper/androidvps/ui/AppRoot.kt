@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -300,6 +301,7 @@ internal fun AppRoot(
                     onBack = goUp,
                     backLabel = backLabel,
                     onMenu = null,
+                    flatTools = page == AppPage.FILES || (page == AppPage.PROJECTS && projectFiles),
                     onGuide = { guideVisible = true },
                     content = renderPage,
                 )
@@ -331,6 +333,7 @@ internal fun AppRoot(
                     onMenu = { scope.launch { drawer.open() } },
                     showBottomNav = !imeVisible && maxHeight >= 420.dp,
                     onSelectPage = choosePage,
+                    flatTools = page == AppPage.FILES || (page == AppPage.PROJECTS && projectFiles),
                     onGuide = { guideVisible = true },
                     content = renderPage,
                 )
@@ -386,6 +389,7 @@ private fun PageScaffold(
     backLabel: Int,
     onMenu: (() -> Unit)?,
     onGuide: () -> Unit,
+    flatTools: Boolean = false,
     showBottomNav: Boolean = false,
     onSelectPage: (AppPage) -> Unit = {},
     content: @Composable () -> Unit,
@@ -402,12 +406,11 @@ private fun PageScaffold(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onBack != null) {
-                        BorderedIconButton(onClick = onBack, quiet = true) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = stringResource(backLabel), tint = TextPrimary)
+                        ScaffoldTool(onClick = onBack, flat = flatTools) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(backLabel), tint = TextPrimary)
                         }
                     } else if (onMenu != null) {
-                        BorderedIconButton(onClick = onMenu, quiet = true) {
+                        ScaffoldTool(onClick = onMenu, flat = flatTools) {
                             Icon(Icons.Outlined.Menu, contentDescription = stringResource(R.string.ui_open_sidebar), tint = TextPrimary)
                         }
                     }
@@ -419,7 +422,7 @@ private fun PageScaffold(
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                     )
-                    BorderedIconButton(onClick = onGuide, quiet = true) {
+                    ScaffoldTool(onClick = onGuide, flat = flatTools) {
                         Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.page_guide_title, stringResource(page.label)), tint = Accent)
                     }
                 }
@@ -434,6 +437,12 @@ private fun PageScaffold(
             }
         }
     }
+}
+
+@Composable
+private fun ScaffoldTool(onClick: () -> Unit, flat: Boolean, icon: @Composable () -> Unit) {
+    if (flat) IconButton(onClick = onClick, content = icon)
+    else BorderedIconButton(onClick = onClick, quiet = true, content = icon)
 }
 
 @Composable

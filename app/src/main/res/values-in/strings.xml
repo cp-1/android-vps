@@ -628,4 +628,21 @@
     <string name="terminal_toolbar_keyboard">Papan ketik</string>
     <string name="terminal_toolbar_options">Opsi</string>
     <string name="ui_show_logs">Tampilkan log</string>
+    <string name="files_empty_folder">Folder ini kosong.</string>
+    <string name="metrics_cpu">CPU</string>
+    <string name="metrics_cpu_scope">Proses Debian · dari semua inti perangkat</string>
+    <string name="metrics_memory">RAM</string>
+    <string name="metrics_memory_scope">Memori perangkat</string>
+    <string name="metrics_storage_scope">Sistem berkas yang dipakai AndroidVPS</string>
+    <string name="metrics_network_scope">Trafik seluruh perangkat · bita per detik</string>
+    <string name="metrics_percent">%1$d%%</string>
+    <string name="metrics_no_reading">Belum ada data</string>
+    <string name="metrics_collecting">Mengumpulkan sampel…</string>
+    <string name="metrics_unavailable">Data grafik tidak tersedia</string>
+    <string name="metrics_rx">↓ Terima · %1$s</string>
+    <string name="metrics_tx">↑ Kirim · %1$s</string>
+    <string name="metrics_window">60 detik terakhir</string>
+    <string name="metrics_scale">Skala atas: %1$s</string>
+    <string name="metrics_chart_description">%1$s selama 60 detik terakhir. Skala dari nol sampai %2$s.</string>
+    <string name="metrics_network_chart_description">%1$s selama 60 detik terakhir. Terima bergaris utuh; kirim bergaris putus-putus. Skala dari nol sampai %2$s.</string>
 </resources>

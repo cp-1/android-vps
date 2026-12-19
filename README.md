@@ -123,6 +123,12 @@ Back restores the Settings list at its previous position. Action groups wrap on
 small screens instead of hiding buttons horizontally. See the
 [mobile control audit and device checklist](docs/mobile-controls.md).
 
+Home shows separate CPU, RAM, Storage and Network cards. Each charts up to 60 seconds
+of real in-memory samples; Network shows receive and send separately. CPU reflects Debian
+processes, RAM and network are device-wide, and storage shows the filesystem used by the app.
+Missing measurements are shown as unavailable. File Manager uses quiet icon actions and
+flat breadcrumbs, with different messages for an empty folder and a filter with no results.
+
 The app supports System, Light, Dark and AMOLED themes. Page titles live in the toolbar; action groups use compact icon-and-text buttons or balanced columns when space allows. Log cards put Copy in the upper-right when available, and the Terminal chevron cycles through the shortcut keys. For layout and accessibility decisions, see the [UI design brief](docs/ui-design.md).
 
 ## App appearance

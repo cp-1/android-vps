@@ -1,5 +1,11 @@
 # AndroidVPS fork change log
 
+## 2026-12-19 · File Manager and live metrics
+
+- Replace boxed File Manager controls with quiet icons, flat breadcrumbs, grouped list rows and a separate empty-folder state. Keep read-only access, sorting, search and project-folder navigation.
+- Split Home metrics into CPU, RAM, Storage and Network cards with genuine rolling charts, known measurement scopes, and explicit missing readings. Receive and send share one labeled network scale.
+- Add synthetic File Manager previews and source regression checks. No APK, app ID, version or signing change.
+
 ## AndroidVPS 0.8.7 signed build (2026-12-19 UTC)
 
 - Package the nine-screenshot UI audit as versionCode 18. Keep the stable application ID and permanent signing certificate unchanged.

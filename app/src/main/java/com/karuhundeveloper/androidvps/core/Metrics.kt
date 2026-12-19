@@ -3,6 +3,8 @@ package com.karuhundeveloper.androidvps.core
 import android.net.TrafficStats
 import android.os.StatFs
 import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -13,9 +15,20 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 
+internal const val METRIC_WINDOW_MS = 60_000L
+
+data class MetricFrame(
+    val atMs: Long,
+    val cpuPercent: Float?,
+    val memoryPercent: Float?,
+    val storagePercent: Float?,
+    val rxRate: Long?,
+    val txRate: Long?,
+)
+
 data class Metrics(
     val cpuPercent: Float = 0f,
-    val cpuHistory: List<Float> = emptyList(),
+    val history: List<MetricFrame> = emptyList(),
     val cores: Int = 1,
     val processCount: Int = 0,
     val memUsed: Long = 0,
@@ -44,10 +57,12 @@ class MetricsSampler(
     private val _state = MutableStateFlow(Metrics(cores = Runtime.getRuntime().availableProcessors()))
     val state: StateFlow<Metrics> = _state.asStateFlow()
 
-    private var lastTicks: Long? = null
+    private val ticksPerSecond = runCatching { Os.sysconf(OsConstants._SC_CLK_TCK) }
+        .getOrNull()?.takeIf { it > 0 }
+    private var lastTicks: Map<Int, Long>? = null
     private var lastNet: NetTimes? = null
-    private var lastAt = 0L
-    private val cpuHistory = ArrayDeque<Float>()
+    private var lastAt: Long? = null
+    private val history = ArrayDeque<MetricFrame>()
 
     fun start(scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) {
@@ -59,53 +74,72 @@ class MetricsSampler(
     }
 
     private fun sample() {
-        val now = System.currentTimeMillis()
-        val elapsed = if (lastAt == 0L) 1f else ((now - lastAt).coerceAtLeast(1) / 1000f)
-        lastAt = now
+        val now = SystemClock.elapsedRealtime()
+        val elapsed = lastAt?.let { (now - it) / 1000.0 }?.takeIf { it > 0 && it <= METRIC_WINDOW_MS / 1000.0 }
 
         val pids = Proc.trees(rootPids())
-        var ticks = 0L
-        for (pid in pids) ticks += Proc.statTicks(pid) ?: 0L
-        val cpuPercent = if (lastTicks != null) {
-            val delta = (ticks - lastTicks!!).coerceAtLeast(0)
-            (delta.toFloat() / (elapsed * 100f * Runtime.getRuntime().availableProcessors()))
-                .coerceIn(0f, 100f) * 100f
-        } else 0f
-        lastTicks = ticks
-        cpuHistory.addLast(cpuPercent)
-        while (cpuHistory.size > 60) cpuHistory.removeFirst()
+        val stats = pids.mapNotNull { pid -> Proc.statTicks(pid)?.let { pid to it } }.toMap()
+        // Only compare the same process in adjacent samples; a new PID's lifetime is not usage in this interval.
+        val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val cpuPercent = elapsed?.let { seconds ->
+            when {
+                pids.isEmpty() -> 0f
+                else -> lastTicks?.let { before ->
+                    val deltas = stats.mapNotNull { (pid, ticks) ->
+                        before[pid]?.let { ticks - it }?.takeIf { it >= 0 }
+                    }
+                    val clock = ticksPerSecond
+                    if (deltas.isEmpty() || clock == null) null
+                    else (100.0 * deltas.sum() / (seconds * cores * clock)).toFloat().coerceIn(0f, 100f)
+                }
+            }
+        }
 
         val mem = readMem()
+        val memTotal = mem?.total ?: 0L
+        val memUsed = (memTotal - (mem?.available ?: 0L)).coerceIn(0L, memTotal)
         val net = readNet()
-        val rxRate = if (net != null && lastNet != null) {
-            ((net.rx - lastNet!!.rx).coerceAtLeast(0) / elapsed).toLong()
-        } else 0L
-        val txRate = if (net != null && lastNet != null) {
-            ((net.tx - lastNet!!.tx).coerceAtLeast(0) / elapsed).toLong()
-        } else 0L
-        lastNet = net
+        val rxRate = bytesPerSecond(net?.rx, lastNet?.rx, elapsed)
+        val txRate = bytesPerSecond(net?.tx, lastNet?.tx, elapsed)
 
-        val stat = StatFs(paths.files.path)
-        val total = stat.blockCountLong * stat.blockSizeLong
-        val available = stat.availableBytes
+        val storage = runCatching { StatFs(paths.files.path) }.getOrNull()
+        val total = storage?.totalBytes ?: 0L
+        val available = storage?.availableBytes ?: 0L
+        val diskUsed = (total - available).coerceIn(0L, total)
+        lastTicks = stats
+        lastNet = net
+        lastAt = now
+
+        history.addLast(MetricFrame(now, cpuPercent, percent(memUsed, memTotal),
+            percent(diskUsed, total), rxRate, txRate))
+        val cutoff = now - METRIC_WINDOW_MS
+        while (history.size > 61 || (history.firstOrNull()?.atMs ?: now) < cutoff) history.removeFirst()
 
         _state.value = Metrics(
-            cpuPercent = cpuPercent,
-            cpuHistory = cpuHistory.toList(),
-            cores = Runtime.getRuntime().availableProcessors(),
+            cpuPercent = cpuPercent ?: 0f,
+            history = history.toList(),
+            cores = cores,
             processCount = pids.size,
-            memUsed = (mem?.total ?: 0L) - (mem?.available ?: 0L),
-            memTotal = mem?.total ?: 0L,
+            memUsed = memUsed,
+            memTotal = memTotal,
             swapUsed = (mem?.swapTotal ?: 0L) - (mem?.swapFree ?: 0L),
             swapTotal = mem?.swapTotal ?: 0L,
-            diskUsed = (total - available).coerceAtLeast(0),
+            diskUsed = diskUsed,
             diskTotal = total,
-            rxRate = rxRate,
-            txRate = txRate,
+            rxRate = rxRate ?: 0L,
+            txRate = txRate ?: 0L,
             rxTotal = net?.rx ?: 0L,
             txTotal = net?.tx ?: 0L,
             uptimeSeconds = SystemClock.elapsedRealtime() / 1000,
         )
+    }
+
+    private fun percent(used: Long, total: Long): Float? =
+        if (total <= 0) null else (100.0 * used / total).toFloat().coerceIn(0f, 100f)
+
+    private fun bytesPerSecond(current: Long?, previous: Long?, seconds: Double?): Long? {
+        if (current == null || previous == null || seconds == null || current < previous) return null
+        return ((current - previous) / seconds).toLong()
     }
 
     private data class MemInfo(val total: Long, val available: Long, val swapTotal: Long, val swapFree: Long)
@@ -119,9 +153,11 @@ class MetricsSampler(
                 if (value != null) values[parts[0]] = value * 1024
             }
         }
+        val total = values["MemTotal"]?.takeIf { it > 0 } ?: return@runCatching null
+        val available = values["MemAvailable"]?.takeIf { it in 0L..total } ?: return@runCatching null
         MemInfo(
-            total = values["MemTotal"] ?: 0L,
-            available = values["MemAvailable"] ?: 0L,
+            total = total,
+            available = available,
             swapTotal = values["SwapTotal"] ?: 0L,
             swapFree = values["SwapFree"] ?: 0L,
         )

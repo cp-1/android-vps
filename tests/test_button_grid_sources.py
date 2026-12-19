@@ -23,7 +23,9 @@ class ButtonGridSources(unittest.TestCase):
     def test_app_buttons_share_borders_and_48dp_target(self):
         for screen in (UI / "screens").glob("*.kt"):
             with self.subTest(screen=screen.name):
-                self.assertNotRegex(screen.read_text(), r"(?<!\w)(TextButton|Button|IconButton)\(")
+                # File Manager's secondary tools deliberately use a quiet native IconButton.
+                pattern = r"(?<!\w)(TextButton|Button)\(" if screen.name == "FilesScreen.kt" else r"(?<!\w)(TextButton|Button|IconButton)\("
+                self.assertNotRegex(screen.read_text(), pattern)
         component = (UI / "Components.kt").read_text()
         self.assertIn("border = actionBorder(enabled", component)
         self.assertIn("selectedBorderWidth = 1.dp", component)

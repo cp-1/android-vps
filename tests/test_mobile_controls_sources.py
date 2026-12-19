@@ -21,7 +21,7 @@ class MobileControlSources(unittest.TestCase):
         app = read("AppRoot.kt")
         self.assertIn("settingsKey = null; guideVisible = false", app)
         self.assertIn("goUp?.invoke()", app)
-        self.assertIn("BorderedIconButton(onClick = onBack", app)
+        self.assertIn("ScaffoldTool(onClick = onBack", app)
 
     def test_button_targets_can_grow_and_actions_wrap(self):
         common = read("Components.kt")

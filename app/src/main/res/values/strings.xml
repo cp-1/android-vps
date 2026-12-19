@@ -630,4 +630,21 @@
     <string name="terminal_toolbar_keyboard">Keyboard</string>
     <string name="terminal_toolbar_options">Options</string>
     <string name="ui_show_logs">Show logs</string>
+    <string name="files_empty_folder">This folder is empty.</string>
+    <string name="metrics_cpu">CPU</string>
+    <string name="metrics_cpu_scope">Debian processes · share of all device cores</string>
+    <string name="metrics_memory">RAM</string>
+    <string name="metrics_memory_scope">Device memory</string>
+    <string name="metrics_storage_scope">Filesystem used by AndroidVPS</string>
+    <string name="metrics_network_scope">Device-wide traffic · bytes per second</string>
+    <string name="metrics_percent">%1$d%%</string>
+    <string name="metrics_no_reading">No reading</string>
+    <string name="metrics_collecting">Collecting real samples…</string>
+    <string name="metrics_unavailable">No chart data available</string>
+    <string name="metrics_rx">↓ Receive · %1$s</string>
+    <string name="metrics_tx">↑ Send · %1$s</string>
+    <string name="metrics_window">Last 60 seconds</string>
+    <string name="metrics_scale">Top: %1$s</string>
+    <string name="metrics_chart_description">%1$s over the last 60 seconds. Scale from zero to %2$s.</string>
+    <string name="metrics_network_chart_description">%1$s over the last 60 seconds. Receive is solid; send is dashed. Scale from zero to %2$s.</string>
 </resources>

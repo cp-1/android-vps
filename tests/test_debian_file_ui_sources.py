@@ -29,3 +29,15 @@ class DebianFileUiSources(unittest.TestCase):
         self.assertIn("SortFiles.RECENT", source)
         self.assertIn("SortFiles.SIZE", source)
         self.assertIn("it.name.contains(query.trim(), ignoreCase = true)", source)
+
+
+    def test_file_tools_and_rows_use_hierarchy_without_boxing_every_action(self):
+        source = SCREEN.read_text()
+        self.assertNotIn("BorderedIconButton", source)
+        self.assertNotIn("BorderedButton", source)
+        self.assertIn("IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp))", source)
+        self.assertIn("BreadcrumbLink(onClick", source)
+        self.assertIn("if (!first) HorizontalDivider", source)
+        self.assertIn("if (filtered) R.string.files_empty else R.string.files_empty_folder", source)
+        app = (SCREEN.parents[1] / "AppRoot.kt").read_text()
+        self.assertIn("flatTools = page == AppPage.FILES || (page == AppPage.PROJECTS && projectFiles)", app)
