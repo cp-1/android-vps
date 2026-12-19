@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## AndroidVPS 0.8.8 signed build (2026-12-19 UTC)
+
+- Package the File Manager improvements and live two-column Home metrics as versionCode 19. Preserve the stable application ID and permanent signing certificate.
+- Produce a signed CI artifact without public release. Device installation and UI checks are not included in package verification.
+
 ## 2026-12-19 · Two-column Home metrics grid
 
 - Show CPU and RAM together, then Storage and Network, in equal-width pairs on normal phone widths. Stack the full cards when the available width or font scale calls for it. The original sampling and 60-second chart history are unchanged.
