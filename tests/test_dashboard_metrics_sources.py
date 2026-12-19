@@ -53,7 +53,7 @@ class DashboardMetricsTests(unittest.TestCase):
         self.assertIn("height(IntrinsicSize.Min)", UI)
         self.assertIn("first(Modifier, false)", UI)
         self.assertIn("second(Modifier, false)", UI)
-        for width, font, paired in [(320, 1.0, False), (360, 1.0, True), (390, 1.15, True),
+        for width, font, paired in [(320, 1.0, False), (360, 1.0, True), (390, 1.15, False), (400, 1.15, True),
                                     (390, 1.3, False), (400, 1.5, False), (600, 1.5, True)]:
             with self.subTest(width=width, font=font):
                 self.assertEqual(width - 40 >= 2 * 148 * font + 12, paired)
