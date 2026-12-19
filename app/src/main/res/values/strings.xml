@@ -24,7 +24,7 @@
     <string name="guide_line_21">"A project folder cannot be moved in place. Create a new project to change storage locations."</string>
     <string name="guide_line_22">"Open a Debian shell to inspect files, runtimes, or processes."</string>
     <string name="guide_line_23">"Tap the terminal or keyboard icon and type directly. Try pwd or nano /tmp/note.txt."</string>
-    <string name="guide_line_24">"Use CTRL then O to save in Nano, or CTRL then X to exit. The › button shows extra keys."</string>
+    <string name="guide_line_24">"Use CTRL then O to save in Nano, or CTRL then X to exit. The » button advances through the shortcut keys."</string>
     <string name="guide_line_25">"Use the ⋮ menu for themes, text size, paste, or transcript copy. You can also pinch to zoom."</string>
     <string name="guide_line_26">"Scroll to read history, then choose Jump to latest to return to live output."</string>
     <string name="guide_line_27">"Restarting ends the active shell. Save editor changes first and review any multiline paste."</string>
@@ -422,8 +422,8 @@
     <string name="ui_shell_input_failed_your_draft">"Shell input failed. Your draft was kept."</string>
     <string name="ui_show">"Show"</string>
     <string name="ui_show_all_loaded_modules">"Show all loaded modules"</string>
-    <string name="ui_show_common_keys">"Show common keys"</string>
-    <string name="ui_show_extra_keys">"Show extra keys"</string>
+    <string name="ui_show_common_keys">"Back to the first shortcut keys"</string>
+    <string name="ui_show_extra_keys">"Next shortcut keys"</string>
     <string name="ui_show_runtime_log">"Show runtime log"</string>
     <string name="ui_site_mode_uses_the_default">"Site mode uses the default PHP-FPM version; change it in Runtimes."</string>
     <string name="ui_site_ports_live_in_projects">"Site ports live in Projects. PHP-FPM uses a Unix socket; Cron, Supervisor and Tunnel do not need an inbound port."</string>

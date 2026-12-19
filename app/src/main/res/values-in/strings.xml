@@ -23,7 +23,7 @@
     <string name="guide_line_21">"Lokasi proyek tidak bisa diubah langsung. Buat proyek baru bila perlu pindah penyimpanan."</string>
     <string name="guide_line_22">"Selesaikan pemasangan Debian di Beranda sebelum membuka Terminal."</string>
     <string name="guide_line_23">"Ketuk terminal atau ikon keyboard lalu ketik langsung. Coba pwd atau nano /tmp/catatan.txt."</string>
-    <string name="guide_line_24">"Di Nano, ketuk CTRL lalu O untuk menyimpan, atau CTRL lalu X untuk keluar. Tombol › menampilkan pintasan tambahan."</string>
+    <string name="guide_line_24">"Di Nano, ketuk CTRL lalu O untuk menyimpan, atau CTRL lalu X untuk keluar. Ketuk » untuk melihat pintasan berikutnya."</string>
     <string name="guide_line_25">"Menu ⋮ menyediakan tema, ukuran teks, tempel, dan salin transkrip. Kamu juga bisa mencubit untuk memperbesar."</string>
     <string name="guide_line_26">"Gulir untuk membaca riwayat, lalu pilih Ke output terbaru untuk kembali ke output langsung."</string>
     <string name="guide_line_27">"Mulai ulang akan menghentikan shell aktif. Simpan perubahan di editor dan periksa tempelan beberapa baris."</string>
@@ -421,8 +421,8 @@
     <string name="ui_shell_input_failed_your_draft">"Perintah gagal dikirim. Draf tetap tersimpan."</string>
     <string name="ui_show">"Tampilkan"</string>
     <string name="ui_show_all_loaded_modules">"Tampilkan semua modul yang dimuat"</string>
-    <string name="ui_show_common_keys">"Tampilkan tombol umum"</string>
-    <string name="ui_show_extra_keys">"Tampilkan tombol tambahan"</string>
+    <string name="ui_show_common_keys">"Kembali ke pintasan pertama"</string>
+    <string name="ui_show_extra_keys">"Pintasan berikutnya"</string>
     <string name="ui_show_runtime_log">"Tampilkan log runtime"</string>
     <string name="ui_site_mode_uses_the_default">"Mode situs memakai versi PHP-FPM bawaan. Ubah versinya di Runtime."</string>
     <string name="ui_site_ports_live_in_projects">"Atur port situs di Proyek. PHP-FPM memakai soket Unix. Cron, Supervisor, dan Tunnel tidak memerlukan port masuk."</string>

@@ -7,8 +7,8 @@ The new renderer handles cursor-addressed cells, the alternate screen, Unicode, 
 ## Controls
 
 - Tap the terminal or the keyboard icon to type directly into the shell or editor.
-- Tap **CTRL**, then a character, for shortcuts such as Ctrl+C, Ctrl+O, and Ctrl+X. **ALT** works the same way. Use **ESC**, **TAB**, and the arrow keys beside them.
-- Swipe the shortcut row to see keys on narrow screens. **›** switches to Home, End, Page Up, Page Down, and Delete. A hardware keyboard also works through the native terminal view.
+- Tap **CTRL**, then a character, for shortcuts such as Ctrl+C, Ctrl+O, and Ctrl+X. **ALT** works the same way. Use **ESC**, **TAB**, and the arrow keys in the shortcut strip.
+- Tap **»** to advance through the arrows and the Home, End, Page Up, Page Down, and Delete keys. The last page shows **«** to return to the beginning. ESC, CTRL, and ALT remain on every page. A hardware keyboard also works through the native terminal view.
 - Pinch to change text size or use **⋮ → Smaller text / Larger text**. Use **⋮ → Theme** to choose System, Dark, or Light. The terminal remembers your font size and theme.
 - Long-press to select and copy text. **⋮ → Copy transcript** copies the active buffer, with Android clipboard size limits. Multiline paste from the menu or selection toolbar asks for confirmation. Terminal escape sequences cannot overwrite the Android clipboard.
 - **⋮ → Jump to latest** returns to live output. **Clear scrollback** clears history, without ending the session or modifying files.
