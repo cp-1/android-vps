@@ -20,7 +20,7 @@ class FullLayoutAuditSources(unittest.TestCase):
                                      (520, 1.5, False), (560, 1.5, True), (640, 2, False)]:
             with self.subTest(width=width, font=font):
                 self.assertEqual(inline, width - 72 >= 300 * font)
-        for file in ("MetricsView.kt", "screens/SettingsScreen.kt", "screens/TunnelScreen.kt", "screens/SchedulesSection.kt"):
+        for file in ("screens/SettingsScreen.kt", "screens/TunnelScreen.kt", "screens/SchedulesSection.kt"):
             self.assertIn("AdaptivePair(", source(file))
 
     def test_navigation_and_inline_forms_respect_insets(self):

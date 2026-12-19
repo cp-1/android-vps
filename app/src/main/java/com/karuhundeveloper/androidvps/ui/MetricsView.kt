@@ -2,6 +2,11 @@ package com.karuhundeveloper.androidvps.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -17,6 +22,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -50,25 +56,50 @@ fun MetricsPanel(metrics: Metrics) {
                 )
             }
         }
-        AdaptivePair(inlineAt = 560.dp, balanced = true, primary = {
+        MetricsRow(first = { modifier, paired ->
             PercentMetricCard(
                 R.string.metrics_cpu, R.string.metrics_cpu_scope,
-                current?.cpuPercent, null, history, MetricFrame::cpuPercent,
+                current?.cpuPercent, null, history, MetricFrame::cpuPercent, modifier, paired,
             )
-        }, secondary = {
+        }, second = { modifier, paired ->
             PercentMetricCard(
                 R.string.metrics_memory, R.string.metrics_memory_scope, current?.memoryPercent,
                 if (current?.memoryPercent != null) "${bytes(metrics.memUsed)} / ${bytes(metrics.memTotal)}" else null,
-                history, MetricFrame::memoryPercent,
+                history, MetricFrame::memoryPercent, modifier, paired,
             )
         })
-        AdaptivePair(inlineAt = 560.dp, balanced = true, primary = {
+        MetricsRow(first = { modifier, paired ->
             PercentMetricCard(
                 R.string.ui_storage, R.string.metrics_storage_scope, current?.storagePercent,
                 if (current?.storagePercent != null) "${bytes(metrics.diskUsed)} / ${bytes(metrics.diskTotal)}" else null,
-                history, MetricFrame::storagePercent,
+                history, MetricFrame::storagePercent, modifier, paired,
             )
-        }, secondary = { NetworkMetricCard(history) })
+        }, second = { modifier, paired -> NetworkMetricCard(history, modifier, paired) })
+    }
+}
+
+/** Two equal-width, equal-height cards if each has room for its full, scaled labels. */
+@Composable
+private fun MetricsRow(
+    first: @Composable (Modifier, Boolean) -> Unit,
+    second: @Composable (Modifier, Boolean) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 12.dp
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val minimumCardWidth = 148.dp * fontScale
+        if (maxWidth >= minimumCardWidth * 2 + gap) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(gap)) {
+                first(Modifier.weight(1f).fillMaxHeight(), true)
+                second(Modifier.weight(1f).fillMaxHeight(), true)
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                first(Modifier, false)
+                second(Modifier, false)
+            }
+        }
     }
 }
 
@@ -80,9 +111,11 @@ private fun PercentMetricCard(
     detail: String?,
     history: List<MetricFrame>,
     sample: (MetricFrame) -> Float?,
+    modifier: Modifier,
+    paired: Boolean,
 ) {
     val title = stringResource(label)
-    Panel(verticalSpace = 6.dp) {
+    Panel(modifier = modifier, verticalSpace = 6.dp) {
         MetricCardHeading(title, stringResource(scope))
         Text(
             percent?.let { stringResource(R.string.metrics_percent, it.roundToInt()) }
@@ -91,12 +124,13 @@ private fun PercentMetricCard(
             color = TextPrimary,
         )
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        if (paired) Spacer(Modifier.weight(1f))
         MetricChart(title, history, listOf(ChartSeries(history.map(sample), Accent)), 100f, "100%")
     }
 }
 
 @Composable
-private fun NetworkMetricCard(history: List<MetricFrame>) {
+private fun NetworkMetricCard(history: List<MetricFrame>, modifier: Modifier, paired: Boolean) {
     val title = stringResource(R.string.ui_network)
     val current = history.lastOrNull()
     val rx = history.map { it.rxRate?.toFloat() }
@@ -104,7 +138,7 @@ private fun NetworkMetricCard(history: List<MetricFrame>) {
     // Both directions use the same scale within this card, including genuine idle zeroes.
     val scale = maxOf(1f, rx.filterNotNull().maxOrNull() ?: 0f, tx.filterNotNull().maxOrNull() ?: 0f)
     val missing = stringResource(R.string.metrics_no_reading)
-    Panel(verticalSpace = 6.dp) {
+    Panel(modifier = modifier, verticalSpace = 6.dp) {
         MetricCardHeading(title, stringResource(R.string.metrics_network_scope))
         Text(
             stringResource(R.string.metrics_rx, current?.rxRate?.let(::rate) ?: missing),
@@ -116,6 +150,7 @@ private fun NetworkMetricCard(history: List<MetricFrame>) {
             style = MaterialTheme.typography.bodyMedium,
             color = Success,
         )
+        if (paired) Spacer(Modifier.weight(1f))
         MetricChart(title, history, listOf(ChartSeries(rx, Accent), ChartSeries(tx, Success, dashed = true)),
             scale, rate(scale.toLong()), network = true)
     }

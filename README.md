@@ -123,7 +123,7 @@ Back restores the Settings list at its previous position. Action groups wrap on
 small screens instead of hiding buttons horizontally. See the
 [mobile control audit and device checklist](docs/mobile-controls.md).
 
-Home shows separate CPU, RAM, Storage and Network cards. Each charts up to 60 seconds
+Home shows CPU, RAM, Storage and Network in a two-column grid that stacks on narrow screens or at larger text sizes. Each charts up to 60 seconds
 of real in-memory samples; Network shows receive and send separately. CPU reflects Debian
 processes, RAM and network are device-wide, and storage shows the filesystem used by the app.
 Missing measurements are shown as unavailable. File Manager uses quiet icon actions and

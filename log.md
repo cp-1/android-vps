@@ -1,5 +1,10 @@
 # AndroidVPS fork change log
 
+## 2026-12-19 · Two-column Home metrics grid
+
+- Show CPU and RAM together, then Storage and Network, in equal-width pairs on normal phone widths. Stack the full cards when the available width or font scale calls for it. The original sampling and 60-second chart history are unchanged.
+- Source-only verification; no APK, package ID, version or signing changes.
+
 ## 2026-12-19 · File Manager and live metrics
 
 - Replace boxed File Manager controls with quiet icons, flat breadcrumbs, grouped list rows and a separate empty-folder state. Keep read-only access, sorting, search and project-folder navigation.

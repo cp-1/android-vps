@@ -8,7 +8,7 @@ AndroidVPS is a native Android control panel for a Debian environment, not a mar
 - Processes, Runtimes, Databases, Schedules, Manage ports and PHP Extensions use the same heading component and page insets, including when no services/packages are installed. The toolbar still provides a back button and help. Settings uses the same margins for the index and every subpage.
 - Main cards use the shared Panel frame. Confirmation dialogs, form dialogs, page help and log dialogs use the same Material frame with a scrollable body and separate action area, with high-contrast button borders, a visible keyboard focus edge and wrapping labels. File list entries, breadcrumb chips, and terminal key caps intentionally stay compact.
 
-Avoid sharing width between a long description and a button on compact panes. Use the shared text-first adaptive pair for those rows and stack the four metrics cards on compact widths and pair them only when width and system font allow. Settings and Tunnel forms leave room for the keyboard; inline port validation stays with its field. File preview metadata and contents use one vertical scroll, not competing scroll panes.
+Avoid sharing width between a long description and a button on compact panes. Use the shared text-first adaptive pair for those rows and show Home metrics in two equal-width, equal-height cards per row when the content width meets the 148 dp-per-card threshold scaled by font size, plus a 12 dp gap. On narrow or enlarged layouts, reflow to one column in the same order: CPU, RAM, Storage, Network. Settings and Tunnel forms leave room for the keyboard; inline port validation stays with its field. File preview metadata and contents use one vertical scroll, not competing scroll panes.
 
 ## Style and interaction
 

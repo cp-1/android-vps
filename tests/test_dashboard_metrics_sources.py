@@ -46,3 +46,14 @@ class DashboardMetricsTests(unittest.TestCase):
             self.assertIn(name, UI)
         self.assertIn("val scale = maxOf(1f, rx.filterNotNull().maxOrNull()", UI)
         self.assertIn("set.values.count { it != null } >= 4", UI)
+
+    def test_dashboard_pairs_fit_normal_phones_and_reflow_with_large_fonts(self):
+        self.assertIn("val minimumCardWidth = 148.dp * fontScale", UI)
+        self.assertIn("if (maxWidth >= minimumCardWidth * 2 + gap)", UI)
+        self.assertIn("height(IntrinsicSize.Min)", UI)
+        self.assertIn("first(Modifier, false)", UI)
+        self.assertIn("second(Modifier, false)", UI)
+        for width, font, paired in [(320, 1.0, False), (360, 1.0, True), (390, 1.15, True),
+                                    (390, 1.3, False), (400, 1.5, False), (600, 1.5, True)]:
+            with self.subTest(width=width, font=font):
+                self.assertEqual(width - 40 >= 2 * 148 * font + 12, paired)
